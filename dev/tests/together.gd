@@ -539,7 +539,8 @@ func _prints() -> void:
 	var f: Dictionary = kit.field()
 	f.start = [[0, 0, 0], [4, 0, 0]]
 	var g = _group(f, ["driver", "scout"])
-	var one := func(n: int, age: int) -> Array: return [n, 0.5 * n, -12.25, 1.57, "steps", 0.8, 900.0, "" if age < 0 else "limps", age]
+	g.guests[0].news("")
+	var one := func(n: int, age: int) -> Array: return [100000 + n, 0.5 * n, -12.25, 1.57, "steps", 0.8, 900.0, "" if age < 0 else "limps", age]
 	g.w.tell("p2", {"kind": "tracks", "points": [one.call(9999, -1)]})
 	g.w.tell("p2", {"kind": "tracks", "all": true, "points": range(3000).map(func(n): return one.call(n, -1))})
 	g.w.tell("p2", {"kind": "tracks", "points": [one.call(2999, 60)]})
@@ -555,10 +556,11 @@ func _prints() -> void:
 					has = {}
 					firsts += 1
 				for p in e.points:
-					has[p[0]] = p
+					if p[0] >= 100000:		# the world may have prints of its own
+						has[p[0]] = p
 	print("      3000 prints: %d KB, largest packet %d" % [(g.back[0].sent - before) / 1000, g.back[0].most])
-	kit.ok("all prints arrive, the old ones are forgotten first", has.size() == 3000 and firsts == 1 and has.get(7) == one.call(7, -1))
-	kit.ok("the newest word on one counts", has.get(2999) == one.call(2999, 60))
+	kit.ok("all prints arrive, the old ones are forgotten first", has.size() == 3000 and firsts == 1 and has.get(100007) == one.call(7, -1))
+	kit.ok("the newest word on one counts", has.get(102999) == one.call(2999, 60))
 	kit.ok("in packets that go through in one piece", g.back[0].most < 1200)
 	var shape = kit.lib.of("together/shape")
 	kit.ok("a print that is none is refused", not shape.fits_news({"kind": "tracks", "points": [[1, 2, 3]]}) and not shape.fits_news({"kind": "tracks", "points": [[1, INF, 3, 0, "steps", 1, 1, "", -1]]}))
