@@ -13,6 +13,8 @@ extends RefCounted
 const VERSION := 1              # raise it when an older save can't go on with the rules any more
 ## What an order and a task may say, where they say it.
 const DOES := {"kind": TYPE_STRING, "target": TYPE_STRING, "at": TYPE_VECTOR2, "run": TYPE_BOOL, "how": TYPE_STRING, "label": TYPE_STRING, "seconds": TYPE_FLOAT, "left": TYPE_FLOAT}
+## Without these it can't be carried out.
+const NEEDS := {"go": ["at", "run"], "use": ["target", "how"], "doing": ["how", "label", "seconds", "done", "target"]}
 const DEEPEST := 24
 const MOST := 400000            # values in a save
 const HUGE := 1000000.0         # no number of ours comes near it. One that does would keep a loop busy for ever
@@ -200,13 +202,18 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 	for n in MOST_EACH:
 		if (from.get(n) is Dictionary or from.get(n) is Array) and from[n].size() > MOST_EACH[n]:
 			return null
-	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit", "snow", "tracks"])
+	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit", "dark", "snow", "tracks"])
 	if s == null or not s.get("course") is Dictionary or not s.course.keys().all(func(id): return id is String):
 		return null
 	if not s.goals.all(func(g): return g is Dictionary and g.get("id") is String and g.get("text") is String and g.get("done") is bool):
 		return null
 	if not s.get("lit") is Dictionary or not s.lit.keys().all(func(id): return id is String and s.lit[id] is bool) or s.lit.size() > w.scene.get("buildings", []).size():
 		return null
+	s.dark = {}
+	if from.get("dark") is Dictionary:
+		for id in from.dark:
+			if w.scene.get("lights", []).any(func(l): return l.get("from", "") is String and l.get("from", "") == str(id)):
+				s.dark[str(id)] = true
 	# snow and tracks: a save from before there were any begins with those of the scene
 	for n in ["snow", "tracks"]:
 		s[n] = pattern[n].duplicate(true) if not from.has(n) else from[n].duplicate(true) if _is_snow(n, from[n], w) else null
@@ -287,7 +294,7 @@ static func _is_table(x, kind: int) -> bool:
 
 
 static func _hero(w, from, pattern: Dictionary):
-	var h = _like(from, pattern, ["weapon", "other", "bag", "seen", "spots", "things", "doors", "heard"])
+	var h = _like(from, pattern, ["weapon", "other", "bag", "seen", "spots", "things", "doors", "heard", "tracks", "told"])
 	if h == null or not w.roles.has(h.role) or not h.state in ["up", "grabbed", "down", "dead"]:
 		return null
 	for n in ["weapon", "other"]:
@@ -313,6 +320,8 @@ static func _hero(w, from, pattern: Dictionary):
 				break
 		if not h[n].is_empty() and not (h[n].get("kind", h[n].get("how")) is String):
 			h[n] = {}
+		elif not h[n].is_empty() and not NEEDS.get(h[n].get("kind", "doing"), []).all(func(k): return h[n].has(k)):
+			h[n] = {}
 	h.held = h.held.filter(func(id): return id is String)
 	# what was seen is only for the eyes: whatever isn't there any more is left out, never a reason to refuse
 	for id in h.seen.keys():
@@ -331,6 +340,15 @@ static func _hero(w, from, pattern: Dictionary):
 		var e = h.heard[id]
 		if not e is Dictionary or not e.get("at") is Vector2 or not _is_number(e.get("off")) or not _is_number(e.get("time")):
 			h.heard.erase(id)
+	# which prints were looked at, and which hints were given
+	h.tracks = {}
+	h.told = {}
+	if from.get("tracks") is Dictionary:
+		for n in from.tracks:
+			if n is int and from.tracks[n] is int and n >= 0:
+				h.tracks[n] = from.tracks[n]
+	if from.get("told") is Dictionary and from.told.size() < 100:
+		h.told = from.told.duplicate(true)
 	return h
 
 

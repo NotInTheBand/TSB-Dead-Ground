@@ -39,7 +39,7 @@ const PARTS := {
 	"weapon_kept": {"id": "weapon", "rounds": "n"}, "bag": {"thing": "thing", "count": "n"}, "doing": {"what": "t", "label": "l", "share": "n", "target": "t"},
 	"heard": {"at": "p", "off": "n", "age": "n"}, "hand": {"target": "t", "label": "l", "verbs": [VERB, 12]},
 	"choice": {"id": "t", "text": "l", "answers": ["l", 12], "mine": "b", "left": "n"},
-	"in_car": {"id": "t", "name": "t", "drives": "b", "speed": "n", "health": "n", "state": "t", "engine": "b", "starting?": "b", "fuel?": "*", "seats": "i", "sits": ["t", 60]},
+	"in_car": {"id": "t", "kind": "t", "loud": "b", "name": "t", "drives": "b", "speed": "n", "health": "n", "state": "t", "engine": "b", "starting?": "b", "fuel?": "*", "seats": ["t", 60], "sits": ["t", 60]},
 	"man": {"id": "t", "name": "t", "does": "t", "fire": "b", "health": "n", "is": "t", "left": "n", "rounds": "n", "most": "n", "at": "p"},
 	"counter": {"men": ["t", 40], "draft": {"*": "t"}, "price": "n", "rubles": "n", "to_place": ["t", 40], "ready": "b"}}
 const NEWS := {

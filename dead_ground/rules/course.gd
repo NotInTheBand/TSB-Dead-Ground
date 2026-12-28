@@ -79,6 +79,8 @@ static func _all(w, when: Dictionary, who: Dictionary) -> bool:
 				yes = n >= int(v[1])
 			"players":
 				yes = w.players.size() >= int(v)
+			"dark":
+				yes = w.s.dark.has(v)
 			"flag":
 				yes = w.s.flags.has(v)
 			_:
@@ -117,6 +119,10 @@ static func do(w, all: Array, who: String) -> void:
 			w.s.offers.append({"id": d.offer, "label": d.label, "do": d.do})
 		elif d.has("flag"):
 			w.s.flags[d.flag] = true
+		elif d.has("lights_out"):
+			w.light.switch(w, d.lights_out, false)
+		elif d.has("lights_on"):
+			w.light.switch(w, d.lights_on, true)
 		elif d.has("tide"):
 			w.tide.add(w, int(d.tide))
 		elif d.has("choice"):

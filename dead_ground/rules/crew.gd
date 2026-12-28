@@ -164,6 +164,10 @@ func unfit(from: Dictionary, s: Dictionary) -> String:
 		for id in s.crew.hired:
 			if not men_data().has(id) or not s.crew.men.has(id):
 				return "somebody hired whom nobody knows"
+			if not s.crew.hired[id] is Dictionary or not s.crew.hired[id].get("order") in hired.ORDERS or not s.crew.hired[id].get("is") in ["up", "down", "dead"]:
+				return "an order that nobody knows"
+		if not s.crew.hired.is_empty():
+			no = shape.each(s.crew.hired, hired.fresh(s.crew.hired.keys()[0]))
 	return no
 
 
@@ -267,9 +271,10 @@ func _guard() -> void:
 		next[id] = _w.time + GUARDS.every * (0.8 + 0.4 * world.roll())
 		var best := ""
 		var least: float = GUARDS.reach
+		var at_: Vector2 = world.at(id)
 		for foe in world.foes_near(world.at(id), GUARDS.reach):
 			var far: float = world.at(foe).distance_to(world.at(id))
-			if far < least and world.is_after(foe) and not world.wall_between(world.at(id), world.at(foe)):
+			if far < least and world.is_after(foe) and world.is_light_enough(at_, foe) and not world.wall_between(world.at(id), world.at(foe)):
 				best = foe
 				least = far
 		if best == "" or may_fire.is_valid() and not may_fire.call(id, best):
@@ -426,12 +431,54 @@ func _says(o: Dictionary) -> String:
 		"giver": world.name_of(jobs.jobs[o.job].giver)})
 
 
+## An order for several (`who`: ids with commas between). Hired men get theirs here. The first one of all gets the place that was
+## named, and `what.at` becomes the place of the player's own person. {"no": ""} if one of the men heard it, {} without any men.
+func order(_w2, h: Dictionary, what: Dictionary) -> Dictionary:
+	var mine: Array = hiring.men_of(h.id).filter(func(id): return hired.m.has(id) and hired.m[id].is == "up")
+	var who: Array = Array(str(what.who).split(",", false)).filter(func(id): return id == h.id or id in mine)
+	var men := who.filter(func(id): return id != h.id)
+	if men.is_empty():
+		return {}
+	var do := str(what.get("do", ""))
+	var target := str(what.get("target", ""))
+	var to: Variant = what.get("at", Vector2.INF)
+	var how := ""
+	match do:
+		"follow":
+			how = "come"
+		"fire", "hold_fire", "hold":
+			how = do
+			to = Vector2.INF
+		"go", "attack":
+			if target == "" or do == "go":
+				if not to.is_finite():
+					return {"no": "Where to?"}
+				to = hired.places(who, to)
+				what.at = to.get(h.id, what.at)
+			elif not world.is_foe(target):
+				return {"no": "You don't see that"}
+			how = "hold" if do == "go" else do
+		"look":
+			if not to.is_finite():
+				return {"no": "Where to?"}
+			how = "watch"
+		"help":
+			if not world.needs_help(target):
+				return {"no": "Do that yourself"}
+			men.sort_custom(func(a, b): return world.at(a).distance_squared_to(world.at(target)) < world.at(b).distance_squared_to(world.at(target)))
+			men = [men[0]]
+			how = "help"
+		"counter":
+			return {}
+		_:
+			return {"no": "Do that yourself"}
+	return {"no": "" if not hired.order(h.id, men, how, to, target, what.get("run")).is_empty() else "Too far to hear you"}
+
+
 ## null: isn't about the crew, the world goes on with it.
 func wish(w, h: Dictionary, what: Dictionary):
 	var how: String = what.get("how", "")
 	match str(what.get("do", "")):
-		"men":
-			return _order(h, str(what.get("who", "")).split(",", false), how, what.get("at", Vector2.INF))
 		"counter":
 			return _counter(h, how, str(what.get("target", "")), str(what.get("to", "")))
 		"use":
@@ -461,15 +508,6 @@ func wish(w, h: Dictionary, what: Dictionary):
 		"go", "attack", "help":
 			w.s.crew.treats.erase(h.id)
 	return null
-
-
-func _order(h: Dictionary, who: Array, how: String, at: Vector2) -> String:
-	if how not in hired.ORDERS:
-		return "Nobody knows that order"
-	if how == "watch" and not at.is_finite():
-		return "Where to?"
-	hired.order(h.id, hiring.men_of(h.id) if who.is_empty() else who, how, at)
-	return ""
 
 
 func _counter(h: Dictionary, how: String, man: String, hero: String) -> String:
@@ -504,13 +542,21 @@ func me(w, h: Dictionary) -> Dictionary:
 		if hired.m.has(id) and hired.m[id].is != "dead":
 			var now: Dictionary = hired.m[id]
 			men.append({"id": id, "name": world.name_of(id), "does": "watch" if now.get("watch", false) else now.order, "fire": now.fire, "health": roundi(now.health), "is": now.is,
-				"left": snappedf(now.left, 0.1), "rounds": int(now.rounds), "most": int(hired.kind(id).rounds), "at": w.plain(world.at(id))})
+				"left": snappedf(now.left, 0.1), "rounds": int(now.rounds), "most": int(hired.kind(id).rounds), "at": w.plain(world.at(id)),
+				"target": now.target, "to": w.plain(now.at) if now.order in ["hold", "attack"] and world.at(id).distance_to(now.at) > 1.0 else null})
 	if not men.is_empty():
 		out.men = men
 	if jobs.m.earned > 0:
 		out.rubles = int(jobs.m.rubles)
 	if jobs.m.hands.has(h.id):
 		out.hands = jobs.m.hands[h.id].what
+	var signs := []
+	for s in jobs.signs(h.id):
+		signs.append([w.plain(s[0]), "%s has work" % world.name_of(jobs.jobs[s[1]].giver) if s[2] == "giver" else str(words.jobs.get(s[1], s[1])), s[2] == "next"])
+	if world.has_place("counter") and not hiring.waiting().is_empty():
+		signs.append([w.plain(world.place("counter")), "Men for hire", false])
+	if not signs.is_empty():
+		out.signs = signs
 	if h.id in w.s.crew.at_counter:
 		out.counter = hiring.view()
 	if posts.cloths.has(h.id):
@@ -553,7 +599,7 @@ func do(w, d: Dictionary, who: String) -> bool:
 				w.things.give(w, h, d.give, 1)
 				break
 	elif d.has("send"):
-		var many: int = int(d.send) + int(d.get("each_more", 0)) * (w.players.size() - 1)
+		var many := maxi(1, roundi((int(d.send) + int(d.get("each_more", 0)) * (w.players.size() - 1)) * float(level().get("send", 1.0))))
 		for i in many:
 			w.s.crew.sending.append({"at": w.time + float(d.get("within", 0.0)) * i / many, "from": d.from[i % d.from.size()], "to": d.to,
 				"kind": d.kinds[i % d.kinds.size()] if d.has("kinds") else "stander"})
@@ -562,11 +608,25 @@ func do(w, d: Dictionary, who: String) -> bool:
 	return true
 
 
+## What the scene changes at the level that is played: {"send": share of those who are sent, "awake": so many of them at once for a
+## lone player, "awake_more": for each further one}. Asked anew each time, because the level may change in a match.
+func level() -> Dictionary:
+	return _w.scene.get("crew", {}).get("levels", {}).get(str(_w.get("level")), {})
+
+
+func most_awake() -> int:
+	var l := level()
+	return mini(AWAKE_MOST, int(l.awake) + int(l.get("awake_more", 0)) * (_w.players.size() - 1)) if l.has("awake") else AWAKE_MOST
+
+
+## Whoever is due comes once there is room. Nobody is left out, so a wave with little room takes longer.
 func _send() -> void:
-	if _w.s.crew.sending.is_empty() or _w.turn % 4 != 0 or _w.s.infected.values().filter(func(i): return _w.infected.is_awake(i)).size() >= AWAKE_MOST:
+	if _w.s.crew.sending.is_empty() or _w.turn % 4 != 0:
 		return
+	var room: int = most_awake() - _w.s.infected.values().filter(func(i): return _w.infected.is_awake(i)).size()
 	for one in _w.s.crew.sending.duplicate():
-		if _w.time >= one.at:
+		if room > 0 and _w.time >= one.at:
+			room -= 1
 			_w.s.crew.sending.erase(one)
 			_w.s.crew.sent += 1
 			var id := "sent_%d" % _w.s.crew.sent

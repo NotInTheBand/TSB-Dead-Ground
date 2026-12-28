@@ -5,9 +5,12 @@ extends RefCounted
 ## An order is spoken. Near by it is quiet, far away it has to be shouted, and too far off nobody hears it.
 
 const EAR := 3.0  ## m, what somebody notices all around
-const ORDERS := ["come", "hold", "watch", "fire", "hold_fire", "get_in", "get_out"]
+const ORDERS := ["come", "hold", "watch", "fire", "hold_fire", "get_in", "get_out", "attack", "help"]
 const SPOKEN := 12.0  ## m that an order carries without a shout
 const SHOUTED := 40.0
+const SAID := {"get_out": "come", "attack": "fire", "help": "player_down"}  ## what he answers with, where there are no lines of its own
+const APART := 1.8  ## m between two who were sent to the same place
+const TRIES := [1.2, 1.8, 2.6, 3.4]  ## m around it, where a place beside is in a wall
 
 
 var w
@@ -15,7 +18,7 @@ var barks  ## barks.gd
 var hiring  ## hiring.gd
 var kinds := {}  ## data: sniper, gunner, rifleman
 var men := {}  ## data: id -> {kind, ...}
-## man -> {order, at, look, fire, health, is: "up" | "down" | "dead", left, rounds, next, seen, called, still, lost}
+## man -> {order, at, run: null (as he likes), true or false, target, look, fire, health, is: "up" | "down" | "dead", left, rounds, next, seen, called, still, lost}
 var m := {}
 ## Whom a man's eyes serve, as the scene says: "owner" (only the player he belongs to), "everyone", or for single men {man: ...}.
 var sight: Variant = "owner"
@@ -41,9 +44,13 @@ func leader(man: String) -> String:
 
 ## He has been paid and goes with his player.
 func join(man: String) -> void:
-	m[man] = {"order": "come", "at": w.at(man), "look": 0.0, "fire": true, "health": 100.0, "is": "up", "left": 0.0,
-		"rounds": int(kind(man).rounds), "next": 0.0, "seen": {}, "called": {}, "still": 0.0, "lost": 0.0, "quiet": w.time, "react": 0.0}
+	m[man] = fresh(man)
 	barks.say(man, "hired")
+
+
+func fresh(man: String) -> Dictionary:
+	return {"order": "come", "at": w.at(man), "run": null, "target": "", "helps": 0.0, "look": 0.0, "fire": true, "health": 100.0, "is": "up", "left": 0.0,
+		"rounds": int(kind(man).rounds), "next": 0.0, "seen": {}, "called": {}, "still": 0.0, "lost": 0.0, "quiet": w.time, "react": 0.0}
 
 
 ## A new leader. He stays with what he was told until he hears something else, except that he comes along.
@@ -53,9 +60,53 @@ func handed(man: String) -> void:
 		barks.answer(man, "come")
 
 
-## Gives an order to some of one's own men. Gives back who heard it.
-func order(hero: String, who: Array, what: String, to := Vector2.INF) -> Array:
-	if what not in ORDERS or not w.is_up(hero) or (what == "watch" and not to.is_finite()):
+## A place for each of these who are sent to one spot: the first one gets the spot, the others stand beside and behind, and
+## whoever is on the left now stays on the left. id -> place, all of them in reach of the spot without a wall between.
+func places(who: Array, to: Vector2) -> Dictionary:
+	if who.is_empty():
+		return {}
+	var out := {who[0]: to}
+	var others := who.slice(1)
+	if others.is_empty():
+		return out
+	var middle := Vector2.ZERO
+	for id in who:
+		middle += w.at(id) / who.size()
+	var ahead: Vector2 = (to - middle).normalized() if to.distance_to(middle) > 0.5 else Vector2.from_angle(w.look(who[0]))
+	var right := ahead.rotated(PI / 2.0)
+	var free := []
+	for i in others.size():
+		var row := (i + 2) / 4  # two beside the first one, then four in each row behind
+		var n := i if row == 0 else (i + 2) % 4
+		var side: float = [-1.0, 1.0][n] if row == 0 else [-0.5, 0.5, -1.5, 1.5][n]
+		free.append(Vector2(side, -row) * APART)
+	free.sort_custom(func(a, b): return a.x < b.x or a.x == b.x and a.y > b.y)
+	others.sort_custom(func(a, b): return (w.at(a) - middle).dot(right) < (w.at(b) - middle).dot(right))
+	for i in others.size():
+		out[others[i]] = _free_place(to, to + right * free[i].x + ahead * free[i].y, out.values())
+	return out
+
+
+func _free_place(to: Vector2, wished: Vector2, taken: Array) -> Vector2:
+	var fits := func(p: Vector2) -> bool:
+		return taken.all(func(q): return q.distance_to(p) > 1.0) and w.way_free(to, p) and w.nearest_free(p) == p
+	if fits.call(wished):
+		return wished
+	var best := to
+	var least := INF
+	for far in TRIES:
+		for i in 12:
+			var p: Vector2 = to + Vector2.from_angle(i * TAU / 12.0) * far
+			if p.distance_to(wished) < least and fits.call(p):
+				best = p
+				least = p.distance_to(wished)
+	return best
+
+
+## Gives an order to some of one's own men. Gives back who heard it. `to`: a place, or {man: place}. `target`: whom to attack or to
+## help. `run`: null leaves it to them.
+func order(hero: String, who: Array, what: String, to: Variant = Vector2.INF, target := "", run: Variant = null) -> Array:
+	if what not in ORDERS or not w.can_speak(hero) or (what == "watch" and not to.is_finite()):
 		return []
 	var heard := []
 	var farthest := 0.0
@@ -78,7 +129,18 @@ func order(hero: String, who: Array, what: String, to := Vector2.INF) -> Array:
 				now.fire = what == "fire"
 			"hold":
 				now.order = "hold"
-				now.at = _beside(to, i) if to.is_finite() else w.at(man)
+				now.at = to.get(man, w.at(man)) if to is Dictionary else _beside(to, i) if to.is_finite() else w.at(man)
+				now.run = run
+				now.lost = 0.0
+				now.goes_until = w.time + 4.0
+			"attack", "help":
+				now.order = what
+				now.target = target
+				now.at = w.at(target) if target != "" else to.get(man, w.at(man)) if to is Dictionary else to if to.is_finite() else w.at(man)
+				now.run = run
+				now.lost = 0.0
+				now.helps = 0.0
+				now.sighted = w.time
 			"watch":
 				if now.order != "hold":
 					now.at = w.at(man)
@@ -92,7 +154,7 @@ func order(hero: String, who: Array, what: String, to := Vector2.INF) -> Array:
 			now.watch = false
 		# Only the nearest one answers for all. The others nod.
 		if i == 0:
-			barks.answer(man, "come" if what == "get_out" else what, "say" if now.fire else "whisper")
+			barks.answer(man, SAID.get(what, what), "say" if now.fire else "whisper")
 		else:
 			w.tell("nod", {"who": man})
 		i += 1
@@ -243,18 +305,20 @@ static func direction(from: Vector2, look: float, to: Vector2) -> String:
 func _walk(man: String, now: Dictionary, dt: float) -> void:
 	var at: Vector2 = w.at(man)
 	var hero := leader(man)
-	if now.order == "hold":
-		if at.distance_to(now.at) > 1.0:
-			now.still = 0.0
-			w.walk(man, now.at, float(kind(man).runs) if at.distance_to(now.at) > 8.0 else float(kind(man).walks))
-		else:
-			w.stop(man)
-			now.still += dt
+	if now.order == "attack":
+		_attack(man, now, dt)
 		return
 	# Whoever has one of them at his throat doesn't turn his back, unless he was just called away.
 	if w.time > float(now.get("goes_until", 0.0)) and now.seen.keys().any(func(f): return w.is_foe(f) and w.at(f).distance_to(at) < 2.2):
 		w.stop(man)
 		return
+	match now.order:
+		"hold":
+			_go_to(man, now, now.at, 1.0 if now.run == null else 0.4, dt)
+			return
+		"help":
+			_help(man, now, now.target, dt)
+			return
 	if now.order == "get_in":
 		w.board(man, hero)
 		return
@@ -265,7 +329,11 @@ func _walk(man: String, now: Dictionary, dt: float) -> void:
 	var far := at.distance_to(to)
 	if not w.is_up(hero):
 		# His player is down: he stands over them and keeps the others off.
-		if far > 3.0:
+		var near: Array = hiring.men_of(hero).filter(func(id): return m.has(id) and m[id].is == "up" and m[id].order in ["come", "help"])
+		near.sort_custom(func(a, b): return w.at(a).distance_squared_to(to) < w.at(b).distance_squared_to(to))
+		if w.needs_help(hero) and near.front() == man and not w.danger(to, 7.0):
+			_help(man, now, hero, dt)
+		elif far > 3.0:
 			w.walk(man, to, float(kind(man).runs))
 		else:
 			w.stop(man)
@@ -294,6 +362,73 @@ func _walk(man: String, now: Dictionary, dt: float) -> void:
 		now.goes = false
 		w.stop(man)
 		now.still += dt
+
+
+## Walks to a place and stays there. True once he is there, or as near as he gets.
+func _go_to(man: String, now: Dictionary, to: Vector2, near: float, dt: float) -> bool:
+	var far: float = w.at(man).distance_to(to)
+	if far <= near or now.lost > 4.0:
+		w.stop(man)
+		now.still += dt
+		return true
+	now.still = 0.0
+	if not w.can_reach(man, to):
+		now.lost += dt
+	var runs: bool = far > 8.0 if now.run == null else now.run
+	w.walk(man, to, float(kind(man).runs if runs else kind(man).walks))
+	return false
+
+
+## One target: near enough for a shot, or for the butt if he was told not to shoot. A place: there, but he stands and fights as
+## long as he has somebody in sight. Afterwards he stays where he is.
+func _attack(man: String, now: Dictionary, dt: float) -> void:
+	var at: Vector2 = w.at(man)
+	var reach: float = float(kind(man).reach) * 0.7 if now.fire and int(now.rounds) > 0 else 1.5
+	if now.target == "":
+		if now.seen.keys().any(func(f): return w.is_foe(f) and w.at(f).distance_to(at) < maxf(reach, 2.0)):
+			w.stop(man)
+			now.still += dt
+		elif _go_to(man, now, now.at, 0.6, dt):
+			_stay(now, at)
+		return
+	if now.seen.has(now.target):
+		now.sighted = w.time
+		now.at = w.at(now.target)
+	if not w.is_foe(now.target) or w.time - float(now.get("sighted", 0.0)) > 6.0:
+		w.stop(man)
+		_stay(now, at)
+	elif now.seen.has(now.target) and at.distance_to(now.at) < reach:
+		w.stop(man)
+		now.still += dt
+	elif _go_to(man, now, now.at, 1.0, dt):
+		_stay(now, at)
+
+
+func _stay(now: Dictionary, at: Vector2) -> void:
+	now.order = "hold"
+	now.target = ""
+	now.at = at
+	now.run = null
+
+
+## Gets a player who is down onto their feet again. It takes him longer than a friend.
+func _help(man: String, now: Dictionary, whom: String, dt: float) -> void:
+	if not w.needs_help(whom):
+		if now.order == "help":
+			_stay(now, w.at(man))
+		return
+	if w.at(man).distance_to(w.at(whom)) > 1.4:
+		now.helps = 0.0
+		now.still = 0.0
+		w.walk(man, w.at(whom), float(kind(man).runs))
+		return
+	w.stop(man)
+	now.still += dt
+	now.helps += dt
+	if w.help(man, whom, now.helps):
+		now.helps = 0.0
+		now.order = "come"
+		now.target = ""
 
 
 ## Men follow in a row of their own, not on the player's heels: two abreast in the open, one after the other where it is narrow.
@@ -332,6 +467,8 @@ func _fight(man: String, now: Dictionary, dt: float) -> void:
 		var worth := -far + (15.0 if w.is_after(foe) else 0.0)
 		if leader(man) != "" and w.at(foe).distance_to(w.at(leader(man))) < 6.0:
 			worth += 20.0
+		if foe == now.target:
+			worth += 200.0
 		if worth > best_worth:
 			best = foe
 			best_worth = worth
@@ -343,6 +480,8 @@ func _fight(man: String, now: Dictionary, dt: float) -> void:
 		return
 	var to: Vector2 = w.at(best)
 	var far := at.distance_to(to)
+	if now.helps > 0.0 and far > 1.8:
+		return
 	if far < 1.8:
 		# Too close for a shot. The butt is quiet and takes time, whatever he was told about shooting.
 		w.turn(man, (to - at).angle(), dt)

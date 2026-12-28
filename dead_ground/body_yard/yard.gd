@@ -4,7 +4,6 @@ extends Node
 
 const TICK := 0.05
 const LOOK_EVERY := 0.1		# seconds between two looks at the most
-const SCENE := "cooper_street"
 
 var lib
 var menu
@@ -19,6 +18,8 @@ var beside
 var first				# body_yard/first_minute.gd
 var players := []
 var me := "p1"				# our person. A friend who joined is another one
+var scenes					# body_yard/scenes.gd: which one is played, and who is in it
+var plates					# body_yard/crew_screen.gd
 var party					# body_yard/party.gd: who plays with us
 var lobby					# body_yard/lobby_page.gd
 var running := false
@@ -51,11 +52,16 @@ func _ready() -> void:
 	_over.add_child(voices)
 	first = lib.of("body_yard/first_minute").new()
 	_over.add_child(first)
+	plates = lib.of("body_yard/crew_screen").new()
+	_over.add_child(plates)
+	plates.wished.connect(wish)
 	var top := CanvasLayer.new()
 	top.layer = 5
 	add_child(top)
 	menu = lib.of("body_yard/menu").new()
 	top.add_child(menu)
+	scenes = lib.of("body_yard/scenes").new()
+	scenes.setup(menu)
 	_fps = Label.new()
 	_fps.position = Vector2(8, 4)
 	_fps.visible = false
@@ -87,6 +93,7 @@ func _ready() -> void:
 
 ## The empty street behind the first page.
 func _behind() -> void:
+	scenes.playing = scenes.FIRST
 	_picture()
 	picture.sight.show_all(true)
 	picture.focus = Vector2(4, 62)
@@ -122,7 +129,7 @@ func _picture() -> void:
 
 
 func scene() -> Dictionary:
-	return lib.json("data/scenes/" + SCENE)
+	return scenes.data(lib)
 
 
 ## Alone, or as the host.
@@ -132,21 +139,25 @@ func begin() -> void:
 	var name_of: String = menu.set.name if menu.set.name != "" else "You"
 	players = party.side.players() if party.kind == "host" else [{"id": "p1", "name": name_of, "role": menu.set.role}]
 	me = "p1"
-	var s := scene()
 	_stop()
+	scenes.choose(menu.set.scene)
+	var s := scene()
 	ground = lib.of("body_yard/ground").new()
+	ground.wheels = lib.of("body_yard/wheels")
 	ground.setup(s)
 	world = lib.of("rules/world").new()
 	world.setup(lib, ground, s, players, randi())
+	scenes.fill(lib, world, randi())
 	if party.kind == "host":
 		party.side.begin(world, s.id)
 	_show(s)
 
 
 ## The host has begun: their rules, our ground for the own steps and for what hides what.
-func join(_scene: String) -> void:
-	var s := scene()
+func join(which: String) -> void:
 	_stop()
+	scenes.choose(which)
+	var s := scene()
 	world = party.side
 	me = world.me
 	ground = lib.of("body_yard/ground").new()
@@ -172,6 +183,8 @@ func _show(s: Dictionary) -> void:
 		voices.faces = screen.face_of
 		if screen.has_signal("map_pressed"):
 			screen.map_pressed.connect(func(at: Vector2): picture.pan = at - picture._me.b)
+	first.third = scenes.third()
+	plates.setup(lib, s, lib.json("data/scenes/%s.words" % s.id))
 	running = true
 	paused = false
 	_late = 0.0
@@ -185,11 +198,14 @@ func _stop() -> void:
 	voices.wipe()
 	marks.wipe()
 	first.visible = false
+	plates.wipe()
 	if screen != null:
 		screen.queue_free()
 		screen = null
+	scenes.empty(lib)
 	world = null
 	ground = null
+	_doors = []
 	party.driven = false
 
 
@@ -225,12 +241,15 @@ func _step() -> void:
 		screen.news(list)
 		first.hear(view, list, screen.key_name("take"), TICK)
 		first.place(_card_top(), menu.set.text / 100.0)
+		plates.show_view(view, me, world.players[0].id if "players" in world else "p1")
+		plates.place(_card_top(), menu.set.text / 100.0)
 	if not world.over.is_empty():
 		running = false
 		party.driven = false
 		voices.wipe()
 		marks.wipe()
 		first.visible = false
+		plates.wipe()
 		_rest_screen(true)
 		menu.end_page(world.over, me, "" if party.kind == "guest" else "Again")
 
@@ -283,6 +302,7 @@ func _process(dt: float) -> void:
 		voices.keep_off = goals.solid[0] if goals != null and goals.visible and not goals.solid.is_empty() else Rect2()
 		picture.frame(dt if not paused or party.is_shared() else 0.0, clampf(_late / TICK, 0.0, 1.0))
 		_put_beside(dt)
+		plates.mark(picture.camera, picture.view, _card_top())
 
 
 ## The window with the verbs goes where the thing is that one stands at.
@@ -294,8 +314,12 @@ func _put_beside(dt: float) -> void:
 	var id := ""
 	if w.kind == "hand" and picture.view.at_hand != null:
 		id = picture.view.at_hand.target
+		if id in lib.of("rules/guests").ALL:		# done where one stands, not at a thing
+			id = me
 	elif w.kind == "doing" and picture.view.me.doing != null:
 		id = str(picture.view.me.doing.target)
+		if id in lib.of("rules/guests").ALL:
+			id = me
 	elif w.kind == "held":
 		id = me
 	var at: Vector2 = picture.on_screen(id) if id != "" else Vector2.INF
@@ -318,7 +342,7 @@ func _card_top() -> float:
 # ------------------------------------------------------------------ what the player does
 
 func _over_plate(at: Vector2) -> bool:
-	return screen != null and screen.under_pointer(at) and not _over_beside(at)
+	return screen != null and (screen.under_pointer(at) or plates.covers(at)) and not _over_beside(at)
 
 
 ## The window beside a thing stands in the middle of the ground. So it only takes left clicks: a right click still sends

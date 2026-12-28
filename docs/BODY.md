@@ -7,7 +7,7 @@ Places are `Vector2(x, z)` in metres, x to the east, z to the south. Angles are 
 Scripts have no `class_name` and no `preload`. `lib.gd` hands them out.
 
 ## Tests
-`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `save` that a loaded match goes on exactly like the one that was saved, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). Run `duels` and `bots` after changing a number in `data/`.
+`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `whole` that a loaded match goes on exactly like the one that was saved, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). Run `duels` and `bots` after changing a number in `data/`.
 
 ## Rules: `rules/world.gd`
 ```
@@ -293,6 +293,20 @@ Further for `town`: `"zones": [{"name", "at", "reach", "floor", "words"}]`, part
 
 A town, crew or refugees that aren't needed any more: `close()`, the last one first. They and the world hold on to each other.
 
+## Night: `rules/light.gd`
+
+Only scenes with `"light": {"night": true}`; everywhere else nothing of this changes anything. Picture and rules read the same list.
+
+- **Scene, `lights`:** `[{"id", "kind": "lamp|window|lantern|fire|candle|flood", "at": [x, z], "high": m, "reach": m, "from": "echo"}]`. `from` is what the light hangs on (a generator, the town's current); all with the same one go out and on together. Without `from` it always burns.
+- **What burns now:** `w.light.all(w)` gives the scene's lights, the torches (`look`, `wide` in radians) and the headlights of cars that are driven. `is_lit(w, at)` asks for one place, with walls in the way.
+- **State:** `w.s.dark` has the sources that are off, so a save keeps them. In a view it is `dark: ["town"]`, and the news is `{"kind": "lights", "from", "on"}`. A player who comes later reads `dark`.
+- **Course:** `do` `{"lights_out": from}`, `{"lights_on": from}`; `when` `{"dark": from}`.
+- **What a player sees:** `numbers.json`, `night.far` metres without light, `night.lit` where light falls, `night.torch` in the torch's beam, `torch_wide` degrees wide. Hired men see `night.men` without light.
+- **How the infected notice somebody,** times the usual distance: `shows_beam` when a torch shines at them, `shows_torch` seen from the side, `shows_lit` in the light of a lamp, `shows_dark` in the dark.
+- **A crank** (`defence.crank`: `at`, `from`, `seconds`, `gives`): gives the light back for `gives` seconds, once it is out. Nobody has to.
+
+Echo's evening: the town goes dark as the third wave begins, Echo's own lamps when the car hits the generator. In `echo_home` they are out until the job `generator` is done.
+
 ## The crew: safehouse, hired men, posts
 `rules/crew.gd` joins jobs, rubles, hiring, orders, triage, soldiers who stand around, posts with stances and thin ice, for a scene with a part `crew`:
 ```
@@ -305,7 +319,22 @@ crew.setup(w, kept = {})                       # after w.setup. kept: what crew.
   "posts": {id: {...}}, "ice": [x, z, wide, deep], "deck": [...] }                # as in data/scenes/front.json
 ```
 - **At hand:** target `crew`, with the verbs that fit (`how` is a key such as `take soup`, `counter`, `post raise`). A man who is down: his id, verb `triage`, needs a `triage_kit`.
-- **Wishes:** `{"do": "men", "who": "a,b", "how": order, "at"}` for one's own hired men. `{"do": "counter", "how": "pick|drop|give|buy|close", "target": man, "to": player}`; only the host picks and buys.
+- **Wishes:** `{"do": "counter", "how": "pick|drop|give|buy|close", "target": man, "to": player}`; only the host picks and buys.
+- **Several units, one wish:** every order takes `who`, the ids of the chosen ones with commas between: `{"do": "go", "at", "run", "who": "p1,timur,yegor"}`. Without `who`, or with one's own id alone, it is for one's own person as ever. Ids that aren't one's own are left out without a word. Their order counts: the first one gets the place that was clicked, the others places beside and behind, and nobody has to cross over.
+
+| `do` | Hired men |
+|---|---|
+| `go` `at` `run` | Each to his place, and he stays there. |
+| `follow` (only with `who`) | Behind one's own person again. A right click on that person, too: `{"do": "follow", "who"}`. |
+| `attack` `target` | Goes near enough, shoots until it falls, or strikes it if he was told not to shoot. |
+| `attack` `at` | Goes there and fights whatever comes in sight on the way. |
+| `hold` | Stops where he is. |
+| `look` `at` | Looks there from where he stands, until he gets another order. This is the order Look, sent once. What the pointer sends all the time goes without `who`, only while one's own person is chosen; when they are chosen no more, send `{"do": "look"}` once without `at`, and they look where they go. |
+| `help` `target` | The nearest one gets a player up. For a hired man who is down it takes one's own person and a triage kit. |
+| `use` `target` (a car), `how: "ride"` | Not built yet: hired men stay beside the road. |
+| `fire`, `hold_fire` (only with `who`) | May shoot, or not. |
+
+  The answer is "" if anybody can do it. Whoever is more than 40 m away doesn't hear it: news `not_heard`. Choosing, the box and the camera belong to the window, the rules know nothing of them.
 - **`me`:** `men` [{id, name, does, fire, health, is, ...}], `rubles`, `hands` (what one carries), `counter` (null: not there), `cloth`.
 - **`eyes(player)`:** [{at, facing, ...}] of the men whose eyes this player gets.
 - **Course, `when`:** `"job": id`, `"hired": n`, `"post": [post, "may_pass|truce|post_fell|warning_shot|called_out"]`, `"peace": true`. **`do`:** `{"happened": event}`, `{"give": thing, "near": [x, z, metres]}`, `{"send": n, "each_more", "from": [[x, z]], "to", "within": seconds}` for infected who come.

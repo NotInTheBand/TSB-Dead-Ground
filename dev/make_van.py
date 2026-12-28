@@ -179,6 +179,7 @@ words = {
         "lamp_out": [["tied", "shout", "Light. Light. Light."]],
         "torch_left": [["text", "", "He has turned his face to the torch."]],
         "double": [["voice_1", "radio", "{me} here. Is the bridge still open?"], ["aska", "radio", "{me}, don't ask that on the net."],
-                   ["voice_1", "radio", "Sorry. We've a cart. We're slow."], ["aska", "radio", "Then be slow. But keep on."]]}}
+                   ["voice_1", "radio", "Sorry. We've a cart. We're slow."], ["aska", "radio", "Then be slow. But keep on."]]},
+    "end": {"card": "Out of town", "sub": "The van runs. Nobody said a word about the man in the cellar."}}
 with open(os.path.join(SCENES, "the_van.words.json"), "w", encoding="utf-8") as f:
     f.write(json.dumps(words, ensure_ascii=False, indent=1) + "\n")

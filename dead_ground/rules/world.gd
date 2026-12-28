@@ -28,6 +28,11 @@ var tide
 var snow
 var liar
 var coming
+var light
+
+var level: String:          # "easy" | "normal" | "hard". Lies in `s`, so that it is saved and can change in a match
+	get:
+		return s.get("level", "hard")
 
 var s := {}
 var saved := {}             # `s` as it was at the last stove
@@ -69,6 +74,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 	snow = lib.of("rules/snow")
 	liar = lib.of("rules/liar")
 	coming = lib.of("rules/coming")
+	light = lib.of("rules/light")
 	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
 	s = {"heroes": {}, "infected": {}, "next": 1}
 	for p in players:

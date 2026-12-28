@@ -106,6 +106,40 @@ func offers(hero: String) -> Array:
 	return out
 
 
+## Where a player finds something to do: [[place, job, "giver" | "next"]]. `next`: what they have taken on goes on there.
+func signs(hero: String) -> Array:
+	var out := []
+	for id in jobs:
+		var now: Dictionary = m.jobs.get(id, {})
+		var state := str(now.get("is", ""))
+		if state == "lost" or state == "done" and not (jobs[id].get("again", false) and w.time >= float(now.get("rest_until", 0.0))):
+			continue
+		if state in ["", "done", "told"] or hero not in now.who:
+			if w.is_there(jobs[id].giver):
+				out.append([w.at(jobs[id].giver), id, "giver"])
+			continue
+		var step := _step(id)
+		match step.get("do"):
+			"carry":
+				if m.hands.has(hero):
+					out.append([w.place(step.to), id, "next"])
+				elif int(now.get("waiting", 0)) > 0:
+					out.append([w.place(step.from), id, "next"])
+				for lying in now.get("lying", []):
+					out.append([lying, id, "next"])
+			"work", "go", "guard":
+				out.append([w.place(step.at), id, "next"])
+			"find":
+				for spot in step.spots:
+					if spot not in now.get("looked", []):
+						out.append([w.place(spot), id, "next"])
+			"with":
+				out.append([w.place(step.to), id, "next"])
+			"choose":
+				out.append([w.at(step.get("who", jobs[id].giver)), id, "next"])
+	return out
+
+
 func _can_help(now: Dictionary, step: Dictionary, at: Vector2) -> bool:
 	match step.get("do"):
 		"work":

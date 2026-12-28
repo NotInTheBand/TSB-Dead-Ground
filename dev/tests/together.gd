@@ -315,6 +315,7 @@ func _hears_only() -> void:
 			for o in g.w.s.heroes.values() + g.w.s.infected.values():
 				if o.id != "p2" and not me.seen.has(o.id) and me.at.distance_to(o.at) > 1.0 and text.contains(JSON.stringify(g.w.plain(o.at))):
 					exact += 1
+					print("      told: ", o.id, " ", o.at, " ", kind, " ", text.left(600))
 	kit.ok("%d packets: no exact place of anybody out of sight (%d)" % [looks, exact], looks > 500 and exact == 0)
 	kit.ok("but words from there are heard (%d)" % heard, heard > 0)
 
@@ -966,7 +967,12 @@ func _nonsense_to_host() -> void:
 	g.pass_time(0.5)
 	kit.ok("3000 orders at once don't hold anybody up (%d ms)" % (Time.get_ticks_msec() - began), Time.get_ticks_msec() - began < 1500)
 	kit.ok("most aren't even read (%d)" % (g.host.told.refused - before), g.host.told.refused - before > 2500)
-	kit.ok("one's own person only", g.host.clean_wish(g.host._shape, {"do": "go", "at": [1.0, 2.0], "player": "p1", "who": "p1"}).keys() == ["do", "at"])
+	kit.ok("one's own person only", g.host.clean_wish(g.host._shape, {"do": "go", "at": [1.0, 2.0], "player": "p1", "by": "p1"}).keys() == ["do", "at"])
+	kit.ok("several units by their ids", g.host.clean_wish(g.host._shape, {"do": "go", "at": [1.0, 2.0], "who": "p2,timur"}).get("who") == "p2,timur"
+		and g.host.clean_wish(g.host._shape, {"do": "go", "at": [1.0, 2.0], "who": "p2, [b]"}).is_empty() and g.host.clean_wish(g.host._shape, {"do": "go", "at": [1.0, 2.0], "who": ["p2"]}).is_empty())
+	before = g.w.s.heroes.p1.want.hash()
+	g.w.wish("p2", {"do": "go", "at": Vector2(1, 2), "who": "p1"})
+	kit.ok("somebody else's person doesn't listen", g.w.s.heroes.p1.want.hash() == before)
 
 
 func _nonsense_to_guest() -> void:

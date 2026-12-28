@@ -88,6 +88,29 @@ func is_up(id: String) -> bool:
 	return h != null and h.state == "up"
 
 
+## Whether somebody can still tell others what to do.
+func can_speak(id: String) -> bool:
+	var h = _hero(id)
+	return h != null and h.state != "dead"
+
+
+func needs_help(id: String) -> bool:
+	var h = _hero(id)
+	return h != null and h.state == "down"
+
+
+## Somebody kneels beside a player who is down, for so long already. True once the player is up.
+func help(by: String, id: String, seconds: float) -> bool:
+	var h = _hero(id)
+	h.left = maxf(h.left, 0.5)  # nobody bleeds away under his hands
+	w.act(by, "kneel")
+	if seconds < w.numbers.down.help_hired:
+		return false
+	w.act(by, "stand")
+	w.hero.get_up(w, h, 100.0 * w.numbers.down.back_with, by)
+	return true
+
+
 func at(id: String) -> Vector2:
 	for part in [men, w.s.heroes, w.s.infected]:
 		if part.has(id):
@@ -217,9 +240,14 @@ func sees(id: String, look_: float, other: String, reach: float, wide: float) ->
 		return false
 	var from := at(id)
 	var d := at(other) - from
-	if d.length() > reach or (d.length() > 2.0 and absf(angle_difference(look_, d.angle())) > deg_to_rad(wide / 2.0)):
+	if d.length() > reach or not is_light_enough(from, other) or (d.length() > 2.0 and absf(angle_difference(look_, d.angle())) > deg_to_rad(wide / 2.0)):
 		return false
 	return w.body.sees(from, from + d)
+
+
+## Without light nobody shoots at what is far off.
+func is_light_enough(from: Vector2, other: String) -> bool:
+	return not w.light.is_night(w) or from.distance_to(at(other)) < w.numbers.night.men or w.light.is_lit(w, at(other))
 
 
 ## Somebody infected who is on their feet. Whoever lies there or only gets up isn't one yet.

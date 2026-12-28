@@ -178,7 +178,7 @@ func _find_still(scene: Dictionary) -> void:
 				c + Vector2(half.x, half.y).rotated(turn), c + Vector2(-half.x, half.y).rotated(turn)]
 			for i in 4:
 				_still.append([e[i], e[(i + 1) % 4]])
-	for d in scene.get("doors", []):
+	for d in scene.get("doors", []).filter(func(x): return x.get("hides", true)):
 		_doors[d.id] = [_v(d.from), _v(d.to), d.get("open", false)]
 
 

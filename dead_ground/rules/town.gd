@@ -447,12 +447,24 @@ func _verb(how: String, label: String, seconds: float, loud: float, can: bool, w
 
 
 ## For `me.car` in the view. {} on foot.
+## Headlights of whoever drives or stands with a running engine.
+func lights(n: Dictionary) -> Array:
+	var out := []
+	for c in traffic.all:
+		if c.engine and c.state != "burnt":
+			out.append({"id": c.id, "kind": "headlights", "at": c.at + c.nose * c.half, "reach": float(n.headlights), "look": c.nose.angle(), "wide": deg_to_rad(n.headlights_wide)})
+	return out
+
+
 func me(_w2, h: Dictionary) -> Dictionary:
 	var c = traffic.cars.get(h.get("car", ""))
 	if c == null:
 		return {}
-	return {"car": {"id": c.id, "name": traffic._d.kinds[c.kind].label, "drives": c.driver == h.id, "speed": snappedf(absf(c.speed), 0.1), "health": roundi(c.health),
-		"state": c.state, "engine": c.engine, "starting": c.mode == "starting", "fuel": c.fuel, "seats": c.seats, "sits": traffic._sits(c)}}
+	var seats: Array = [c.driver] + c.riders
+	while seats.size() < mini(4, c.seats):
+		seats.append("")		# free
+	return {"car": {"id": c.id, "kind": c.kind, "loud": c.engine, "name": traffic._d.kinds[c.kind].label, "drives": c.driver == h.id, "speed": snappedf(absf(c.speed), 0.1), "health": roundi(c.health),
+		"state": c.state, "engine": c.engine, "starting": c.mode == "starting", "fuel": c.fuel, "seats": seats, "sits": traffic._sits(c)}}
 
 
 # ---------------------------------------------------------------- the scene's course

@@ -81,3 +81,28 @@ func _try_hunted() -> void:
 	_report("hunted")
 	kit.ok("most get in all the same", w.s.refugees.in >= 10)
 	kit.ok("not everybody (%d)" % w.s.refugees.lost, w.s.refugees.lost >= 1)
+
+
+func _try_dark() -> void:
+	_start()
+	w.scene.light = {"night": true}
+	var wire := Vector2(-31, 6)
+	kit.ok("the wire lies in the light", w.light.is_lit(w, wire))
+	kit.ok("the street too", w.light.is_lit(w, Vector2(-106, 0)))
+	w.light.switch(w, "town", false)
+	kit.ok("the town goes dark, and Echo doesn't", not w.light.is_lit(w, Vector2(-106, 0)) and w.light.is_lit(w, wire))
+	var h: Dictionary = w.s.heroes.p1
+	w.wish("p1", {"do": "go", "at": w.scene.defence.crank.at, "run": true})
+	kit.run(w, 12.0)
+	var cranks := func():
+		var hand = defence.at_hand(w, h)
+		return hand != null and hand.verbs.any(func(v): return v.how == "crank")
+	kit.ok("nobody cranks while the lamps burn", not cranks.call())
+	w.light.switch(w, "echo", false)
+	kit.ok("without the generator the wire is dark", not w.light.is_lit(w, wire))
+	kit.ok("then there is the crank", cranks.call())
+	w.wish("p1", {"do": "use", "target": defence.at_hand(w, h).target, "how": "crank"})
+	kit.run(w, 11.0)
+	kit.ok("ten seconds at it give light", w.light.is_lit(w, wire))
+	kit.run(w, 31.0)
+	kit.ok("for half a minute", not w.light.is_lit(w, wire))

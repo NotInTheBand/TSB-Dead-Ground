@@ -12,10 +12,14 @@ const RUBBER := Color("#1b1c1d")
 const CARS := [Color("#6a2b27"), Color("#384b64"), Color("#8d836a"), Color("#435645"), Color("#767975"), Color("#5c4d3b")]
 
 var K	# kit.gd
+var camp	# camp.gd, for what soldiers bring along
 
 
 func make(k, p: Dictionary, dice: RandomNumberGenerator) -> Dictionary:
 	var kind: String = p.kind
+	if camp != null and kind in camp.MADE:
+		camp.make(k, p, dice)
+		return {}
 	if p.get("state", "whole") == "burnt":
 		kind += "_burnt"
 	var w: float = p.get("size", [1, 1])[0]

@@ -29,7 +29,7 @@ const NEW_EVERY := 20.0		# seconds after which one more stranger may walk into a
 
 ## What a wish may hold. Everything else is left out.
 const WISHES := {"go": ["at", "run"], "attack": ["target", "at"], "hold": [], "stance": ["to"], "use": ["target", "how", "run"], "pocket": ["n", "target", "at"], "drop": ["n"],
-	"swap": [], "help": ["target"], "ability": ["at", "target"], "call": [], "say": ["text"], "choose": ["id", "n"], "men": ["who", "how", "at"], "counter": ["how", "target", "to"]}
+	"swap": [], "help": ["target"], "look": ["at"], "follow": [], "fire": [], "hold_fire": [], "counter": ["how", "target", "to"], "ability": ["at", "target"], "call": [], "say": ["text"], "choose": ["id", "n"], "men": ["who", "how", "at"]}
 
 var send: Callable
 var drop := Callable()
@@ -563,13 +563,16 @@ static func clean_wish(shape, v: Dictionary) -> Dictionary:
 	if not do is String or not WISHES.has(do):
 		return {}
 	var out := {"do": do}
-	for k in WISHES[do]:
+	for k in WISHES[do] + (["who"] if v.has("who") else []):
 		if not v.has(k) or v[k] == null:
 			continue
 		var x = v[k]
 		match k:
 			"at":
 				if not shape.fits(x, "p"):
+					return {}
+			"who":
+				if not x is String or x.length() > 200 or not Array(x.split(",")).all(func(id): return shape.is_name(id, true)):
 					return {}
 			"n":
 				if not (x is int or x is float) or x < -1 or x > 99:

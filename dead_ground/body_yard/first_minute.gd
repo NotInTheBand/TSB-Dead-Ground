@@ -10,6 +10,7 @@ const LINES := [
 const LEAST := 2.5			# seconds, so that a line can be read even if somebody does it at once
 
 var at := 0
+var third := ""			# in place of the third line, where a scene has nothing to search. Done with something in both hands
 
 var _shown := 0.0
 var _turned := 0.0
@@ -49,12 +50,12 @@ func hear(view: Dictionary, news: Array, key: String, dt: float) -> void:
 		_from = here
 	_did[0] = _did[0] or _turned > 2.5
 	_did[1] = _did[1] or here.distance_to(_from) > 3.0
-	_did[2] = _did[2] or news.any(func(n): return n.get("kind", "") == "found")
+	_did[2] = _did[2] or (news.any(func(n): return n.get("kind", "") == "found") if third == "" else me.get("hands", "") != "")
 	while at < LINES.size() and _did[at] and (_shown == 0.0 or _shown > LEAST):
 		at += 1
 		_shown = 0.0
 	if at < LINES.size():
-		text = LINES[at] % key if LINES[at].contains("%s") else LINES[at]
+		text = third if at == 2 and third != "" else LINES[at] % key if LINES[at].contains("%s") else LINES[at]
 	# whoever fights or lies on the ground has no time to read
 	visible = at < LINES.size() and me.state == "up"
 
