@@ -17,9 +17,10 @@ signal changed				# the seats have changed
 
 const MOST := 4
 const SEAT := {"id": "", "name": "", "role": "", "ready": false, "here": true, "token": "", "from": null, "quiet": 0.0, "loaded": false,
-	"n": 0, "base": 0, "sent": {}, "whole_at": -99.0, "looked": 0, "done": 0, "wishes": 0.0, "says": 0.0, "looks": 0.0, "packets": 150.0, "bad": 0}
+	"n": 0, "base": 0, "sent": {}, "whole_at": -99.0, "looked": 0, "done": 0, "wishes": 0.0, "says": 0.0, "looks": 0.0, "packets": 150.0, "bad": 0, "tracks": {}, "all_tracks": false}
 const BIG := 2048			# nobody has more to say to the host
 const KEPT := 60			# views that may be under way before one waits for an answer
+const TRACKS := 25			# prints in the snow in one packet: after coming back there can be thousands
 const QUIET := 8.0			# seconds without a word after which somebody counts as gone
 
 ## What a wish may hold. Everything else is left out.
@@ -167,6 +168,8 @@ func _afresh(s: Dictionary) -> void:
 	s.whole_at = -99.0
 	s.looked = 0
 	s.done = 0
+	s.tracks = {}
+	s.all_tracks = false
 
 
 func _send_begin(s: Dictionary) -> void:
@@ -218,6 +221,8 @@ func came(from, bytes: PackedByteArray) -> void:
 			var v = _wire.read(bytes, 1)
 			if v is int and running and v == _round:
 				s.loaded = true
+				if "_all_tracks" in world:
+					world._all_tracks[s.id] = true		# their screen begins anew
 			elif not v is int:
 				_nonsense(from, s)
 		"A":
@@ -445,6 +450,8 @@ func tick(dt: float) -> void:
 		if _turn % 100 == 0:
 			s.bad = maxi(0, s.bad - 1)
 		if s.from == null:
+			if running:
+				world.news(s.id)			# nobody wants to hear all of it on coming back
 			continue
 		s.quiet += dt
 		if s.quiet > QUIET:
@@ -467,7 +474,7 @@ func joined(from) -> void:
 
 
 func _show(s: Dictionary) -> void:
-	var news: Array = world.news(s.id)
+	var news := _tracks_slowly(s, world.news(s.id))
 	if not news.is_empty():
 		_to(s, _head("e") + PackedByteArray([_round]) + _wire_scene.pack([world.time, _wire_scene.plain(news)]), true)
 	var whole: bool = s.base == 0
@@ -490,6 +497,30 @@ func _show(s: Dictionary) -> void:
 		s.sent[s.n] = v
 		var change: PackedByteArray = _wire_scene.pack_change(s.sent[s.base], v)
 		_to(s, head + change, change.size() > 1100)
+
+
+## Prints in the snow come in crowds and nobody waits for them, so a few go along each time. The newest word on one counts.
+func _tracks_slowly(s: Dictionary, news: Array) -> Array:
+	var out := []
+	for e in news:
+		if e.kind != "tracks":
+			out.append(e)
+			continue
+		if e.get("all", false):
+			s.tracks = {}
+			s.all_tracks = true
+		for p in e.points:
+			s.tracks[p[0]] = p
+	if s.all_tracks or not s.tracks.is_empty():
+		var some: Array = s.tracks.keys().slice(0, TRACKS)
+		var e := {"kind": "tracks", "points": some.map(func(n): return s.tracks[n])}
+		for n in some:
+			s.tracks.erase(n)
+		if s.all_tracks:
+			e.all = true
+			s.all_tracks = false
+		out.append(e)
+	return out
 
 
 static func _four(n: int) -> PackedByteArray:
