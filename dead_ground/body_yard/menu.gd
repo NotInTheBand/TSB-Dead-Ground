@@ -135,7 +135,7 @@ func start_page() -> void:
 	_again = start_page
 	_begin(760)
 	_say("DEAD GROUND", 34)
-	_say("The Yard: a test bench in grey boxes. Is it fun to look over your shoulder?", 15, SOFT)
+	_say("The Yard: a test bench. Is it fun to look over your shoulder?", 15, SOFT)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", int(8 * _t()))
 	_in.add_child(row)
@@ -156,7 +156,7 @@ func start_page() -> void:
 		if r[0] == set.role:
 			_say(r[2], 15, INK)
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		_say("This PC draws the simple way (OpenGL). It is all there, with less light. A newer driver for the graphics card may help.", 14, Color("#e0a060"))
+		_say("This PC draws the simple way (OpenGL). Nothing is missing. If it is slow, choose the picture for a weak PC under Settings.", 14, Color("#e0a060"))
 	_say("Your person looks where the pointer is. You see only that. Right click: walk, hit, search, open. Twice: run. F1 shows all keys.", 15, INK)
 	_first = _button("Begin", true, func():
 		save()
