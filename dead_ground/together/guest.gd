@@ -90,7 +90,7 @@ func setup(lib, name_: String, role: String, mark_at := "") -> void:
 	_shape.learn(lib)
 	_hero = lib.of("rules/hero")
 	_numbers = lib.json("data/numbers")
-	_like_w = {"numbers": _numbers, "things": lib.of("rules/things"), "hold": true}
+	_like_w = {"numbers": _numbers, "things": lib.of("rules/things"), "hold": true, "level": "hard"}
 
 
 func hello() -> void:
@@ -260,6 +260,7 @@ func _view_came(bytes: PackedByteArray) -> void:
 	if _views.size() > VIEWS:
 		_views.pop_front()
 	_newest = v
+	_like_w.level = v.get("level", "hard") if v.get("level", "hard") in ["easy", "normal"] else "hard"
 	over = v.over
 	_ahead.append(float(v.time) - _clock)
 	if _ahead.size() > 20:
@@ -517,7 +518,7 @@ func _host_has_me() -> Vector2:
 
 func _turn(m: Dictionary, by_us: bool, dt: float) -> void:
 	var attacks: bool = _newest.orders.any(func(o): return o.id == "attack" and o.state == "now")
-	var most := deg_to_rad(_numbers.sight.turn) * dt
+	var most := deg_to_rad(_hero.lv(_like_w, "turn")) * dt
 	var to: float = m.facing
 	if by_us and not attacks:
 		if not _guess.is_empty() and _h.mode == "run" and _h.moved > 2.5:

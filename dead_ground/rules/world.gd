@@ -32,7 +32,8 @@ var light
 
 var level: String:          # "easy" | "normal" | "hard". Lies in `s`, so that it is saved and can change in a match
 	get:
-		return s.get("level", "hard")
+		return s.level if s.get("level") in LEVELS else "hard"
+const LEVELS := ["easy", "normal", "hard"]
 
 var s := {}
 var saved := {}             # `s` as it was at the last stove
@@ -47,7 +48,7 @@ var _all_tracks := {}       # who has to be told all tracks they know once more,
 var _acts := {}             # who does which movement, so that the body hears only of changes
 
 
-func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void:
+func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int, level_ := "hard") -> void:
 	lib = lib_
 	body = body_
 	scene = scene_
@@ -76,7 +77,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 	coming = lib.of("rules/coming")
 	light = lib.of("rules/light")
 	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
-	s = {"heroes": {}, "infected": {}, "next": 1}
+	s = {"heroes": {}, "infected": {}, "next": 1, "level": level_, "ups": 0, "reached": Vector2(scene.start[0][0], scene.start[0][1]), "reached_name": ""}
 	for p in players:
 		_news[p.id] = []
 		count.down[p.id] = 0
@@ -139,7 +140,25 @@ func wish(player: String, what: Dictionary) -> String:
 		return "It is over"
 	if not s.heroes.has(player):
 		return "Nobody by that name"
+	if what.get("do") is String and what.do == "level":
+		return _change_level(player, str(what.get("to", "")))
 	return hero.wish(self, s.heroes[player], _clean(what))
+
+
+## The first of the players says how hard it is, at any time. The copy at the stove follows, or falling would bring the old level back.
+func _change_level(player: String, to: String) -> String:
+	if player != players[0].id:
+		return "Whoever opened the match chooses that"
+	if to not in LEVELS:
+		return "There is no such level"
+	s.level = to
+	saved.level = to
+	return ""
+
+
+## What a number is at this level (`levels` in data/numbers.json). Never keep the answer: the level can change at any time.
+func lv(what: String):
+	return hero.lv(self, what)
 
 
 ## Wishes may come from another computer, so only the shapes that docs/BODY.md names get through.

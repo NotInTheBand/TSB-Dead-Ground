@@ -18,7 +18,7 @@ const BEGIN := {"scene": "t", "players": [{"id": "seat", "name": "t", "role": "r
 
 const VERB := {"how": "t", "label": "l", "seconds": "n", "loud": "n", "can": "b", "why": "l"}
 const VIEW := {
-	"time": "n", "scene": "t", "place": "l", "over": {"how?": "t", "card?": "l", "sub?": "l", "came?": "l", "next?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
+	"time": "n", "scene": "t", "level?": "t", "place": "l", "over": {"how?": "t", "card?": "l", "sub?": "l", "came?": "l", "next?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
 	"me": {"id": "t", "name": "t", "role": "role", "at": "p", "facing": "n", "act": "t", "state": "t", "left": "n", "health": "n", "most": "n", "wounds": "n", "breath": "n", "stance": "t",
 		"traits": {"*": "n"}, "conditions": ["t", 20], "weapon": {"id": "weapon", "rounds": "n", "spare": "n", "ways": ["t", 8], "missing": "t", "reloading?": "b", "clip?": "n"},
 		"other": "?weapon_kept", "bag": ["?bag", 12], "tag": "b", "doing": "?doing", "sight": {"wide": "n", "far": "n", "near": "n"}, "held": "n", "free": "n",
@@ -32,7 +32,7 @@ const VIEW := {
 	"doors": {"*": {"open": "b", "locked": "b", "broken": "b", "barred?": "b", "harm?": "n", "bags?": "n", "wrecked?": "b"}},
 	"at_hand": "?hand",
 	"orders": [{"id": "t", "state": "t", "why": "l"}, 24],
-	"goals": [{"id": "t", "text": "l", "done": "b"}, 60],
+	"goals": [{"id": "t", "text": "l", "done": "b", "at?": "p"}, 60],
 	"offers": [{"id": "t", "label": "l"}, 20],
 	"choice": "?choice"}
 const PARTS := {

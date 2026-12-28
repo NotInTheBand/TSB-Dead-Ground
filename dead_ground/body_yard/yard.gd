@@ -501,7 +501,7 @@ func _steer(dt: float) -> void:
 			_look_in = LOOK_EVERY
 			world.wish(me, {"do": "look"})		# without a place: looks where it walks
 	# what is under the pointer
-	var hit: Dictionary = picture.pick(on) if inside else {}
+	var hit: Dictionary = picture.pick(on) if inside and not hand.chosen.is_empty() else {}
 	picture.over = hit
 	cursor.at = on
 	cursor.show_shape(cursor.for_verb(hit.verb) if inside and not hit.is_empty() else "arrow")

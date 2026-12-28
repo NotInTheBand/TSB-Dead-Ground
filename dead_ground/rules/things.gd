@@ -113,7 +113,33 @@ static func give(w, h: Dictionary, thing: String, count: int, rounds := -1) -> i
 	return count
 
 
+## For something heavy: what matters least goes on the ground, so that nobody has to know that this needs two places.
+static func _make_room(w, h: Dictionary, places: int) -> void:
+	for thing in ["bottle", "overshoes", "tin", "pistol_rounds", "crowbar", "spade", "torch", "dressing"]:
+		for n in h.bag.size():
+			if h.bag.filter(func(b): return b.is_empty()).size() >= places:
+				return
+			if h.bag[n].get("thing", "") == thing:
+				w.tell(h.id, {"kind": "no", "text": "You put down: %s" % w.things_data.get(thing, w.weapons.get(thing, {})).get("name", thing)})
+				drop(w, h, n)
+
+
+## Whether at least one of it can be taken up. Otherwise it would only fall down again beside them.
+static func _has_room(w, h: Dictionary, t: Dictionary) -> bool:
+	var stack := int(w.things_data.get(t.thing, {}).get("stack", 1))
+	var places := int(w.things_data.get(t.thing, {}).get("places", 1))
+	if w.weapons.has(t.thing) and (h.weapon.is_empty() or h.other.is_empty()):
+		return true
+	if h.bag.filter(func(b): return b.is_empty()).size() >= places:
+		return places == 1 or has(h, t.thing) == 0
+	if places > 1 and w.lv("fights"):
+		return has(h, t.thing) == 0      # room is made for it
+	return not w.weapons.has(t.thing) and h.bag.any(func(b): return b.get("thing", "") == t.thing and b.count > 0 and b.count < stack)
+
+
 static func _found(w, h: Dictionary, thing: String, count: int, rounds := -1) -> void:
+	if int(w.things_data.get(thing, {}).get("places", 1)) > 1 and w.lv("fights") and has(h, thing) == 0:
+		_make_room(w, h, int(w.things_data[thing].places))
 	var left := give(w, h, thing, count, rounds)
 	if left < count:
 		w.count.found += count - left
@@ -302,7 +328,7 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 			"search":
 				if is_empty_for(w, h, x):
 					return []
-				return [_verb("search", "Search", x.seconds * quick, x.get("loud", 0.0))]
+				return [_verb("search", "Search", minf(x.seconds * quick, w.lv("search")), x.get("loud", 0.0))]
 			"read":
 				return [_verb("read", "Look", 0.6)]
 			"radio":
@@ -356,7 +382,7 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 		var t: Dictionary = w.s.things[target]
 		if t.thing == "set":
 			return [_verb("fetch", "Take the set", 0.8, 0.0, t.owner == h.id, "It isn't yours")]
-		return [_verb("take", "Take: %s" % w.things_data.get(t.thing, {}).get("name", t.thing), 0.3)]
+		return [_verb("take", "Take: %s" % w.things_data.get(t.thing, {}).get("name", t.thing), 0.3, 0.0, _has_room(w, h, t), "No room for it")]
 	if w.s.heroes.has(target) and target != h.id and w.s.heroes[target].state == "down":
 		var out := [_verb("help", "Get them up", _help_seconds(w, h))]
 		if h.role == "medic":
@@ -441,6 +467,8 @@ static func begin(w, h: Dictionary, target: String, how: String) -> void:
 		if v.can and (v.how == how or how == ""):
 			_do(w, h, v.how, v.label, v.seconds, target, place_of(w, target, h.at))
 			h.doing.loud = v.loud
+			if v.how == "search" and h.begun == target and w.lv("fights"):
+				h.doing.done = h.begun_share * h.doing.seconds       # goes on where they broke off
 			if v.how == "help":
 				h.doing.dressing = has(h, "dressing") > 0
 			if v.how in ["search"] + w.weapons.keys():
@@ -468,8 +496,12 @@ static func work(w, h: Dictionary, dt: float) -> void:
 			w.body.stop(o.id)
 		d.at = o.at
 	d.done += dt
+	if d.how == "search":
+		h.begun = d.target
+		h.begun_share = clampf(d.done / d.seconds, 0.0, 0.9)
 	if d.done < d.seconds:
 		return
+	h.begun = ""
 	h.doing = {}
 	w.act(h.id, "stand")
 	_finish(w, h, d)
@@ -548,7 +580,7 @@ static func _at_spot(w, h: Dictionary, x: Dictionary, how: String) -> void:
 				return
 			x.portions -= 1
 			x.took[h.id] = 1
-			for t in x.holds:
+			for t in x.holds + x.get("by_level", {}).get(w.level, []):
 				_found(w, h, t.thing, int(t.count))
 			if x.holds.is_empty():
 				w.tell(h.id, {"kind": "no", "text": "Empty"})

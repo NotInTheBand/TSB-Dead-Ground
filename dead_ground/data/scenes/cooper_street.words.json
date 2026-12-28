@@ -1,6 +1,8 @@
 {
 "talks": {
   "wake": [["text", "", "A cart, going away. One wheel squeaks."], ["text", "", "Nine people in a row. Somebody has folded their hands."]],
+  "spade": [["me", "near", "There was a spade by the wall."]],
+  "spade_again": [["me", "near", "The spade. By the wall, in the west."]],
   "sheet": [["text", "", "Number 35 is moving."]],
   "ilka": [["ilka", "near", "Not so loud. They're only standing."], ["ilka", "near", "Don't come up. My husband is on the landing."], ["ilka", "near", "He's no trouble. I talk to him through the door and he stays where he is."], ["ilka", "near", "They read names on the post office radio, every evening. If you get there. Lidia Sorina, number four."]],
   "ilka_offer": [["ilka", "near", "I've jars up here I'll never open. Say when, and I'll drop one."]],
@@ -33,10 +35,12 @@
   "nobody_answers": 3,
   "seconds": 25},
 "goals": {
-  "get_up": "Look around the yard",
+  "get_up": "Find something to hold",
   "street": "Get south to the post office",
   "ilka": "Have Lidia's name read",
   "all_in": "Get everybody inside",
+  "answer": "Stay by the handset",
+  "listen": "Listen to the radio",
   "handset": "Take the handset"},
 "end": {
   "card": "Roll Call",
@@ -52,7 +56,8 @@
   "krohn": "Matvey Karpovich",
   "semyon": "Semyon"},
 "back": {
-  "all": "Everybody fell. It begins again where it was last warm."},
+  "all": "Everybody fell. It begins again where it was last warm.",
+  "place": "You come round further back. What you carry is still there."},
 "choices": {
   "pockets": "Two things each",
   "bench": "The pistol, for good"}
