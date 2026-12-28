@@ -15,7 +15,7 @@
   "dead_1": "They will bring you to the next stove your friends reach.", "dead_2": "Half of what you carried stays behind.",
   "next": "Next: {weapon}", "next_two": "Next: quiet or strong", "next_two_short": "Quiet or strong", "needs": "Needs {what}", "ready": "Ready at a bench", "wound": "1 wound", "wounds": "{n} wounds", "more": "+{n}",
   "breath": "Breath", "no_tag": "Your dog tag is gone.", "tag": "Your dog tag.", "nothing": "Nothing in your hands", "rest": "/ {n}"},
- "conditions": {"wounded": "Wounded", "bandaged": "Bandaged", "tired": "Tired", "bleeding": "Bleeding", "grabbed": "Held fast", "slow": "Slowed down", "torch": "Torch", "overshoes": "Overshoes"},
+ "conditions": {"wounded": "Wounded", "bandaged": "Bandaged", "tired": "Tired", "bleeding": "Bleeding", "grabbed": "Held fast", "away": "Line is gone", "slow": "Slowed down", "torch": "Torch", "overshoes": "Overshoes"},
  "car": {"drive": "You drive", "ride": "You ride along", "state": "Car", "loud": "Loud", "off": "Engine off"},
  "cars": {"post_van": "Post van", "bus": "Town bus", "small_car": "Small old car", "ambulance": "Ambulance"},
  "orders": {

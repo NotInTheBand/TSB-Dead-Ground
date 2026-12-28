@@ -228,3 +228,29 @@ Lines of `how` = `near` and `typed` hang above heads, so whoever draws the groun
 - **`reach`** of a mesh says how far into a wall it may be and still count as seen. Too much, and it lights up through the wall; -1 means always live, for what the rules only send while it is seen.
 - **While a page is open** the card is switched off (`_rest_screen` in `yard.gd`), because it takes keys, Enter among them.
 - **Sounds:** every moment that wants one goes through `body_yard/sounds.gd`, which does nothing yet.
+
+## Playing together: `together/`
+The host runs `rules/world.gd` for everybody. A friend's computer runs no rules: it sends wishes and gets `view()` and `news()` of its own person, nothing else. So nobody can look up what their person doesn't know, not even with a changed program.
+```
+host.setup(lib, name, role)            host.send = func(to, bytes, sure)     host.drop = func(from)
+host.joined(from)  host.came(from, bytes)  host.gone(from)                   # `from` is whatever the carrier calls somebody
+host.players() -> Array                # for world.setup
+host.begin(world, scene_id)            # then host.tick(0.05) after every world.tick, and also while no match runs
+host.finish()  host.leave()  host.remove(seat)  host.seats  host.all_ready()  signal changed
+
+guest.setup(lib, name, role, token)    guest.send = func(bytes, sure)        guest.came(bytes)  guest.gone()  guest.hello()
+guest.seat(role, ready)  guest.leave()  guest.stage = "" | "room" | "match" | "over"  guest.why  signal changed
+signal begins(scene, players)          # give guest.ground, if there is one, then call guest.loaded(scene)
+guest.tick  guest.wish  guest.view  guest.news  guest.over          # as in rules/world.gd. view() is {} until the first has come
+```
+- **Carriers** move packets of bytes and know nothing of them. `sure`: has to arrive, in order. The others may be lost, late or, if a carrier can't do that, sure as well. `together/lan.gd` is the one of the Yard. What a new one has to do: `joined` and `gone`, and `drop` only after what was sent has arrived.
+- **Packets** begin with one letter. To the host: `H` hello (version, name, token), `S` role and ready, `L` scene loaded, `W` a wish with its number, `A` which view arrived last and where the person looks, `P` still here, `Q` goes. To a friend: `h` welcome with a token, `n` no, and why, `r` the room, `b` begin, `v` a view, `e` news, `q` the host has ended it.
+- **Views** go out 10 times a second as the difference to the last one that arrived, places in centimetres. Every word in the files of the scene travels as a number, so both sides need the same files: `same.gd` compares a print of rules, data and this folder at the start.
+- **A new field in a view or in news** needs nothing if it is plain data. If the screen would break on a wrong kind of value, give it a line in `shape.gd`. A field that has a line there and changes its kind is refused until the line is changed: `dev/tests/together.gd` notices.
+- **A new wish** needs its line in `WISHES` in `host.gd`, or the host throws it away.
+- **Everything from another computer is hostile.** `wire.gd` reads it with an end to every size, `shape.gd` says how it has to look, the host lets nobody send more than 12 wishes a second. Whoever sends nonsense again and again is thrown out.
+- **What the friend sees** runs 0.15 s behind, evenly between two views. The own person walks at once on `guest.ground`, and what the host says pulls it right. `view.me.really` is where the eyes were that saw `seen`; `rules/memory.gd` uses it.
+- **Somebody whose line is gone** stays as a person: `world.set_away(player, true)`. Nobody goes for them, nobody has to wait for them (`all_up`), and they come along to the next stove. With the token from the welcome they get their own person back. `friends[].away` says it to the others. It isn't in `w.s`, because it has nothing to do with a kept match. `host.keep()` gives the tokens for a kept match, `host.put_back(kept)` before `begin` holds those places.
+- With others the match doesn't stop for a break.
+
+Tests: `together` (packets, room, bytes, smoothness, what two do for each other, nonsense from both sides), `lan`, `programs` (two whole programs in one match, without windows), `together_bots` (test players through the whole street over a made-up bad line). `dev/tests/group.gd` and `line.gd` are their tools.

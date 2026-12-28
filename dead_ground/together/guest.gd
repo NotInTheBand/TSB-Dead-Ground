@@ -522,8 +522,7 @@ func _pull_right(v: Dictionary) -> void:
 		return
 	if _guess.is_empty():
 		return
-	if v.done < _guess.n:
-		return						# hasn't heard of it yet
+	var heard: bool = v.done >= _guess.n
 	var going: bool = v.orders.any(func(o): return o.id == "move" and o.state == "now") or _guess.till > 0.0 and v.me.doing == null and _clock - _guess.since < 20.0
 	var best := _pos
 	var least := _pos.distance_to(at)
@@ -541,10 +540,11 @@ func _pull_right(v: Dictionary) -> void:
 		line = _ahead.max() - (float(v.time) - _clock)
 	# how long ago we were there. The line there and back explains a good part of it
 	_h.lead = maxf(0.0, _clock - when - 0.5 - line)
-	if least > 2.5:
+	if least > 1.3:
+		# they went another way round something. Ours begins anew from there, and the picture glides over
 		told.snaps += 1
+		_off = (_off + _pos - at) if _pos.distance_to(at) < 6.0 else Vector2.ZERO
 		_pos = at
-		_off = Vector2.ZERO
 		_trail = []
 		_put()
 		_guess.erase("began")
@@ -556,6 +556,8 @@ func _pull_right(v: Dictionary) -> void:
 		_off += was - _pos
 		for t in _trail:
 			t[1] += _pos - was
+	if not heard:
+		return
 	if not going and _clock - _guess.since > 0.3 or _stands > 0.4 and (at.distance_to(_pos) < 0.1 or _stands > 2.0):
 		# the host has stopped, or both have arrived
 		_guess = {}

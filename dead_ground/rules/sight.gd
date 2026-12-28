@@ -107,7 +107,7 @@ static func view(w, h: Dictionary) -> Dictionary:
 			continue
 		var heard = h.heard.get(o.id)
 		var e := {"id": o.id, "name": o.name, "role": o.role, "health": roundi(o.health), "most": roundi(w.hero.most(w, o)), "state": o.state, "left": snappedf(o.left, 0.1),
-			"seen": h.seen.has(o.id), "heard": null}
+			"seen": h.seen.has(o.id), "heard": null, "away": w.away.has(o.id)}
 		if heard != null and w.time - heard.time < w.numbers.hearing.forget_friend and not e.seen:
 			e.heard = {"at": w.plain(heard.at), "off": snappedf(heard.off, 0.1), "age": snappedf(w.time - heard.time, 0.1)}
 		friends.append(e)

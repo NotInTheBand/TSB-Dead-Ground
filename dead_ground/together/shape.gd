@@ -21,7 +21,7 @@ const VIEW := {
 		"traits": {"*": "n"}, "conditions": ["t", 20], "weapon": {"id": "weapon", "rounds": "n", "spare": "n", "ways": ["t", 8], "missing": "t", "reloading?": "b", "clip?": "n"},
 		"other": "?weapon_kept", "bag": ["?bag", 12], "tag": "b", "doing": "?doing", "sight": {"wide": "n", "far": "n", "near": "n"}, "held": "n", "free": "n",
 		"ability": {"id": "t", "label": "l", "hint": "l", "state": "t"}, "car?": "?in_car"},
-	"friends": [{"id": "t", "name": "t", "role": "role", "health": "n", "most": "n", "state": "t", "left": "n", "seen": "b", "heard": "?heard"}, 3],
+	"friends": [{"id": "t", "name": "t", "role": "role", "health": "n", "most": "n", "state": "t", "left": "n", "seen": "b", "heard": "?heard", "away?": "b"}, 3],
 	"seen": {"*": {"kind": "kind", "look": "f", "at": "p", "facing": "n", "act": "t", "since": "n", "state": "t", "type?": "t", "from": "n", "speed?": "n", "sits?": ["t", 60], "name?": "t"}},
 	"spots": {"*": {"kind": "t", "at": "p", "label": "l", "searched": "b"}},
 	"things": {"*": {"thing": "thing", "count": "n", "at": "p"}},

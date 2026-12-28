@@ -5,7 +5,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 TOOLS = {"bot", "line", "group", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
-SLOW = {"bots", "leak", "speed"}
+SLOW = {"bots", "together_bots", "programs", "leak", "speed"}
 
 p = argparse.ArgumentParser()
 p.add_argument("--only", default="")

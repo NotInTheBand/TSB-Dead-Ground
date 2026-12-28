@@ -162,7 +162,7 @@ func room() -> void:
 			menu._say(r[2], 15, menu.INK)
 	var first: Button
 	if host:
-		var waits := seats.filter(func(s): return not s.ready or not s.here).map(func(s): return s.name)
+		var waits := seats.filter(func(s): return not s.ready and s.here).map(func(s): return s.name)
 		first = menu._button("Begin" if waits.is_empty() else "Waiting for " + ", ".join(waits), waits.is_empty(), func():
 			if party.side.all_ready():
 				begin.emit(), menu._in)

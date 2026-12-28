@@ -491,6 +491,14 @@ func _away() -> void:
 	g.pass_time(0.3)
 	g.w.hero.hurt(g.w, g.w.s.heroes.p1, 500.0, "")
 	g.pass_time(5.0)
+	# a kept match, begun again: the places wait for the same people
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(g.host.keep()))
+	var again = kit.lib.of("together/host").new()
+	again.setup(kit.lib, "Host", "driver")
+	again.put_back(kept)
+	kit.ok("a kept match knows who was who", again.players().size() == 2 and again.seats[1].name == "Friend 1" and again.all_ready())
+	again._hello(5, {"game": "dead_ground", "wire": 1, "print": again._print, "name": "x", "role": "medic", "token": token})
+	kit.ok("and gives them their place", again.seats.size() == 2 and again.seats[1].here and again.seats[1].from == 5)
 	kit.ok("the others fall: back to the stove", g.w.count.back == 1 and g.w.s.heroes.p1.state == "up")
 
 

@@ -73,8 +73,9 @@ func players() -> Array:
 	return out
 
 
+## A place that waits for somebody from a kept match keeps nobody from beginning.
 func all_ready() -> bool:
-	return seats.all(func(s): return s.ready and s.here)
+	return seats.all(func(s): return s.ready or not s.here)
 
 
 func set_me(role: String) -> void:
@@ -140,9 +141,9 @@ func keep() -> Dictionary:
 func put_back(kept: Dictionary) -> void:
 	for i in range(2, MOST + 1):
 		var k = kept.get("p%d" % i)
-		if k is Dictionary and seats.size() == i - 1:
+		if k is Dictionary and seats.size() == i - 1 and k.get("role", "") in _roles:
 			var s := SEAT.duplicate(true)
-			s.merge({"id": "p%d" % i, "name": _shape.name_of(str(k.get("name", "")), "Friend"), "role": str(k.get("role", "")), "token": str(k.get("token", "")), "here": false}, true)
+			s.merge({"id": "p%d" % i, "name": _shape.name_of(str(k.get("name", "")), "Friend"), "role": k.role, "token": str(k.get("token", "")), "here": false}, true)
 			seats.append(s)
 	changed.emit()
 
