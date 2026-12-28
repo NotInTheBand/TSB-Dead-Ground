@@ -1439,8 +1439,11 @@ func unfit(from: Dictionary, exact: bool) -> String:
 	return _unfit(self, from, "people", Person.new(), exact)
 
 
+static var library                # lib.gd, which puts itself here
+
+
 static func _unfit(rule, from: Dictionary, list: String, model: Object, exact: bool) -> String:
-	var shape = load("res://dead_ground/rules/shape.gd")
+	var shape = library.of("rules/shape")
 	var no: String = shape.wrong(from, rule.save(exact), [list])
 	if no != "":
 		return no

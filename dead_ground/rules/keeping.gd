@@ -19,6 +19,9 @@ const HUGE := 1000000.0         # no number of ours comes near it. One that does
 const MOST_EACH := {"infected": 1500, "things": 4000, "talks": 200, "goals": 200, "offers": 100, "flying": 200}
 
 
+static var library              # lib.gd, which puts itself here
+
+
 static func save(w, shades := {}) -> Dictionary:
 	var out := {"what": "dead_ground", "version": VERSION, "scene": w.scene.id, "print": print_of(w.scene), "time": w.time, "turn": w.turn,
 		"dice": w.rng.state, "seats": [], "now": _without_names(w.s), "stove": _without_names(w.saved), "over": w.over.duplicate(true), "count": w.count.duplicate(true),
@@ -138,7 +141,7 @@ static func from_text(text: String) -> Dictionary:
 
 
 static func _keep():
-	return load("res://dead_ground/rules/keep.gd").new()
+	return library.of("rules/keep").new()
 
 
 static func shade(d: Dictionary, player: String) -> Dictionary:
