@@ -24,6 +24,7 @@ With Godot 4.7.1: `godot --path .`. F1 shows the keys, F3 the pictures a second.
 - `dev/shots.gd` takes pictures of set moments in a made-up world, `dev/play.gd` plays the start with the real rules.
 - `dev/eyes.gd` takes pictures of what hired men see for a player, of grabs, tracks and the land behind the walls, and measures the eyes.
 - `dev/through.gd` lets a test player go through the whole scene in the real program and takes pictures on the way: `godot --path . --script dev/through.gd -- <folder> seed=1 habit=loud role=medic`.
+- `python3 dev/by_hand.py` lets an AI play the Yard with real mouse and keys, by nothing but pictures. Time stands still between two commands.
 - `dev/press.gd` tries mouse and keyboard, `dev/time.gd` measures how long the processor needs.
 
 `python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT`.
