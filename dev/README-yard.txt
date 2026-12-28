@@ -11,7 +11,7 @@ WHAT IT IS ABOUT
 Winter, Bondarnaya Street, somewhere cold. You start in a laundry yard and have to get through to the post at the end.
 You see only what your person looks at. The rest stays as you last saw it, in shade, and may be wrong by now.
 Noise wakes them. The living breathe in the cold, and the dead don't.
-One time through takes about 5 to 15 minutes.
+Our test player, who never stops to think, takes 5 minutes for it.
 
 KEYS (F1 shows them in the program, too)
 Pointer            your person looks there
