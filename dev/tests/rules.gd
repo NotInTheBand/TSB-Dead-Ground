@@ -1,0 +1,545 @@
+extends SceneTree
+## One try for each rule, mostly on an empty field. Numbers come from the data, so tuning doesn't break them.
+
+var kit
+var P := Vector2.ZERO
+
+
+func _init() -> void:
+	kit = load("res://dev/tests/kit.gd").new()
+	for t in [_walking, _breath, _sight, _hearing, _seen_by_them, _grab, _friend_frees, _helmet, _quiet_end, _pistol, _down, _back_at_stove, _everybody_down,
+			_stim, _search, _table, _doors, _bar_and_beating, _bench, _roles, _throw, _talks, _handset, _tide, _memory, _same_again]:
+		t.call()
+	kit.done(self)
+
+
+func _dead(id: String, x: float, z: float, facing := 0.0, more := {}) -> Dictionary:
+	var d := {"id": id, "kind": "stander", "at": [x, z], "facing": facing, "players": 1}
+	d.merge(more, true)
+	return d
+
+
+func _state(w, id: String) -> String:
+	return w.s.infected[id].state
+
+
+func _walking() -> void:
+	var n: Dictionary = kit.lib.json("data/numbers").walk
+	for how in ["walk", "creep", "run"]:
+		var w = kit.world(kit.field())
+		w.wish("p1", {"do": "stance", "to": "creep" if how == "creep" else "walk"})
+		w.wish("p1", {"do": "go", "at": [20, 0], "run": how == "run"})
+		kit.run(w, 3.0)
+		kit.ok("%s is as fast as it says" % how, absf(w.s.heroes.p1.at.x - n[how] * 3.0) < n[how] * 0.25)
+	var w = kit.world(kit.field())
+	w.wish("p1", {"do": "look", "at": [-20, 0]})
+	w.wish("p1", {"do": "go", "at": [20, 0]})
+	kit.run(w, 4.0)
+	kit.ok("backwards is slower", w.s.heroes.p1.at.x < n.walk * 4.0 * 0.8)
+	kit.ok("and still looks there", absf(angle_difference(w.s.heroes.p1.facing, PI)) < 0.1)
+
+
+func _breath() -> void:
+	var w = kit.world(kit.field({"size": [-60, -30, 60, 30]}))
+	w.wish("p1", {"do": "go", "at": [55, 0], "run": true})
+	var t: float = kit.until(w, 14.0, func(): return w.s.heroes.p1.tired)
+	kit.ok("breath runs out (%.1f s)" % t, t > 6.0 and t < 10.0)
+	kit.run(w, 0.5)
+	kit.ok("then they walk", w.s.heroes.p1.moved < 2.0)
+
+
+func _sight() -> void:
+	var house := {"walls": [{"from": [-20, 10], "to": [-10, 10], "height": 3}, {"from": [-10, 10], "to": [-10, 20], "height": 3}, {"from": [-20, 20], "to": [-10, 20], "height": 3}, {"from": [-20, 10], "to": [-20, 14], "height": 3}, {"from": [-20, 16], "to": [-20, 20], "height": 3}],
+		"buildings": [{"id": "hut", "name": "Hut", "rect": [-20, 10, 10, 10], "enter": true}]}
+	var f: Dictionary = kit.field(house)
+	f.infected = [_dead("ahead", 15, 0, 0), _dead("behind", -8, 0, PI), _dead("near_behind", -2.4, 0, PI), _dead("far", 0, 0), _dead("in_hut", -12, 15), ]
+	f.infected[3].at = [29, -13.5]
+	var w = kit.world(f)
+	kit.run(w, 0.3)
+	var seen: Dictionary = w.view("p1").seen
+	kit.ok("sees ahead", seen.has("ahead"))
+	kit.ok("not behind", not seen.has("behind"))
+	kit.ok("but what is close behind", seen.has("near_behind"))
+	kit.ok("sees 32 m far", seen.has("far") == (Vector2(29, 13.5).length() < 32.0))
+	w.wish("p1", {"do": "look", "at": [-20, 0]})
+	kit.run(w, 1.5)
+	seen = w.view("p1").seen
+	kit.ok("turns round", seen.has("behind") and not seen.has("ahead"))
+	kit.ok("not through walls", not seen.has("in_hut"))
+	w.body.shove("p1", Vector2(-22, 0))
+	w.body.bodies.p1.at = Vector2(-24, 15)
+	w.wish("p1", {"do": "look", "at": [-12, 15]})
+	kit.run(w, 1.5)
+	kit.ok("dark houses hide what is far inside", not w.view("p1").seen.has("in_hut"))
+	w.body.bodies.p1.at = Vector2(-19, 15)
+	kit.run(w, 0.3)
+	kit.ok("until one is near", w.view("p1").seen.has("in_hut"))
+
+
+func _hearing() -> void:
+	var n: Dictionary = kit.lib.json("data/numbers").loud
+	# they look away, so that only ears count
+	for case in [["walk", n.walk - 1.0, true], ["walk", n.walk + 1.5, false], ["creep", 2.0, false], ["run", n.run - 2.0, true], ["run", n.run + 2.0, false]]:
+		var w = kit.world(kit.field({"infected": [_dead("a", 5, case[1], PI / 2)], "start": [[2, 0, 0]]}))
+		w.wish("p1", {"do": "stance", "to": "creep" if case[0] == "creep" else "walk"})
+		w.wish("p1", {"do": "go", "at": [9, 0], "run": case[0] == "run"})
+		kit.run(w, 5.0)
+		kit.ok("%s at %.1f m: %s" % [case[0], case[1], "heard" if case[2] else "not heard"], (_state(w, "a") != "idle") == case[2])
+	var f: Dictionary = kit.field({"infected": [_dead("a", 0, -20, -PI / 2), _dead("b", 0, 20, PI / 2)], "walls": [{"from": [-30, -10], "to": [30, -10], "height": 3}]})
+	var w = kit.world(f)
+	w.noise.make(w, "test", Vector2.ZERO, 25.0)
+	kit.ok("a wall takes off some of it", _state(w, "a") == "idle" and _state(w, "b") != "idle")
+	kit.run(w, 30.0)
+	kit.ok("it goes there", w.s.infected.b.at.length() < 6.0)
+	kit.run(w, 25.0)
+	kit.ok("and calms down", _state(w, "b") == "idle")
+	w = kit.world(kit.field(), ["driver", "driver"])
+	w.wish("p2", {"do": "look", "at": [0, 30]})
+	kit.run(w, 1.0)
+	w.news("p2")
+	w.wish("p1", {"do": "call"})
+	var e: Array = w.news("p2").filter(func(x): return x.kind == "noise" and x.what == "call")
+	kit.ok("others hear a call, but not where exactly", e.size() == 1 and e[0].off >= 0.0)
+	w.body.bodies.p1.at = Vector2(0, -15)
+	kit.run(w, 1.2)
+	w.wish("p1", {"do": "call"})
+	e = w.news("p2").filter(func(x): return x.kind == "noise" and x.what == "call")
+	kit.ok("unseen: at least 3 m wrong", e.size() == 1 and e[0].off >= 3.0)
+	kit.ok("and the friend is marked as heard", w.view("p2").friends[0].heard != null and not w.view("p2").friends[0].has("at"))
+
+
+func _seen_by_them() -> void:
+	var w = kit.world(kit.field({"infected": [_dead("a", 3.2, 0, PI), _dead("b", 0, 12, -PI / 2)]}))
+	kit.ok("one who stands 3 m before you gets sure of it", kit.until(w, 6.0, func(): return _state(w, "a") == "hunt") < 6.0)
+	kit.ok("one 12 m away doesn't", _state(w, "b") == "idle")
+	w = kit.world(kit.field({"infected": [_dead("a", 4.0, 0, 0)]}))
+	kit.run(w, 10.0)
+	kit.ok("one who looks away doesn't", _state(w, "a") == "idle")
+	# loses track behind a wall
+	w = kit.world(kit.field({"infected": [_dead("a", 12, 0, PI)], "walls": [{"from": [3, 4], "to": [3, 30], "height": 3}]}))
+	w.noise.make(w, "test", Vector2(6, 0), 20.0)
+	kit.run(w, 4.0)
+	w.wish("p1", {"do": "go", "at": [-20, 20], "run": true})
+	kit.run(w, 45.0)
+	kit.ok("loses track in the end", _state(w, "a") in ["linger", "idle", "come"])
+
+
+func _grab() -> void:
+	var lost := []
+	for pulls in [false, true]:
+		var w = kit.world(kit.field({"infected": [_dead("a", 2.5, 0, PI)]}))
+		w.wish("p1", {"do": "look", "at": [-9, 0]})
+		var t: float = kit.until(w, 10.0, func(): return w.s.heroes.p1.state == "grabbed")
+		kit.ok("somebody unarmed gets caught", t < 10.0)
+		kit.ok("who is held can't walk", w.wish("p1", {"do": "go", "at": [9, 9]}) != "")
+		var held: float = 0.0
+		while w.s.heroes.p1.state == "grabbed" and held < 9.0:
+			if pulls:
+				w.wish("p1", {"do": "attack"})
+			kit.run(w, 0.05)
+			held += 0.05
+		lost.append(100.0 - w.s.heroes.p1.health)
+		kit.ok("gets free (%.1f s, %.0f lost)" % [held, lost[-1]], held < 5.0)
+	kit.ok("pulling helps %s" % [lost], lost[1] < lost[0] * 0.75)
+
+
+func _friend_frees() -> void:
+	var w = kit.world(kit.field({"infected": [_dead("a", 1.5, 0, PI)], "start": [[0, 0, PI], [1.5, 1.6, -PI / 2]]}), ["driver", "driver"])
+	w.things.give(w, w.s.heroes.p2, "spade", 1)
+	kit.until(w, 10.0, func(): return w.s.heroes.p1.state == "grabbed")
+	w.s.infected.a.health = 500.0
+	w.wish("p2", {"do": "attack", "target": "a"})
+	var t: float = kit.until(w, 9.0, func(): return w.s.heroes.p1.state == "up")
+	kit.ok("a friend's blow frees at once (%.1f s)" % t, t < 2.4)
+
+
+func _helmet() -> void:
+	for front in [true, false]:
+		var w = kit.world(kit.field({"infected": [_dead("a", 1.4, 0, PI if front else 0.0, {"kind": "stander_helmet"})]}))
+		w.things.give(w, w.s.heroes.p1, "spade", 1)
+		w.wish("p1", {"do": "attack", "target": "a"})
+		kit.until(w, 3.0, func(): return w.s.infected.a.health < 114.9)
+		var lost: float = w.kinds.stander_helmet.health - w.s.infected.a.health
+		kit.ok("Helmet hit from %s: %.0f" % ["the front" if front else "behind", lost], lost < 20.0 if front else lost > 60.0)
+
+
+func _quiet_end() -> void:
+	var w = kit.world(kit.field({"infected": [_dead("a", 1.3, 0, 0, {"lying": true}), _dead("b", 1.3, 9, 0)]}))
+	w.things.give(w, w.s.heroes.p1, "spade", 1)
+	w.infected.rise(w, "a")
+	kit.run(w, 2.0)
+	w.wish("p1", {"do": "attack", "target": "a"})
+	kit.run(w, 1.0)
+	kit.ok("one blow ends it while it rises", _state(w, "a") == "dead")
+	kit.ok("the others heard nothing", _state(w, "b") == "idle")
+	w = kit.world(kit.field({"infected": [_dead("a", 5, 0, 0, {"lying": true})]}))
+	w.infected.rise(w, "a")
+	kit.run(w, w.kinds.stander.rise - 0.5)
+	kit.ok("it needs its time to rise", _state(w, "a") == "rising")
+	kit.run(w, 1.0)
+	kit.ok("then it is up", w.infected.is_awake(w.s.infected.a))
+
+
+func _pistol() -> void:
+	var w = kit.world(kit.field({"infected": [_dead("a", 12, 0, 0), _dead("b", -25, 0, PI)]}))
+	var h: Dictionary = w.s.heroes.p1
+	w.things.give(w, h, "pistol", 1)
+	w.things.give(w, h, "pistol_rounds", 10)
+	kit.ok("so many rounds in it", h.weapon.rounds == w.weapons.pistol.starts)
+	w.wish("p1", {"do": "attack", "target": "a"})
+	kit.until(w, 5.0, func(): return w.count.shots == 1)
+	kit.ok("one round less", h.weapon.rounds == w.weapons.pistol.starts - 1)
+	kit.ok("everybody around heard it", _state(w, "b") != "idle")
+	kit.until(w, 30.0, func(): return _state(w, "a") == "dead")
+	kit.ok("it falls in the end", _state(w, "a") == "dead")
+	var far: Dictionary = {"at": Vector2(26, 0), "inside": "", "state": "idle", "reel": 0.0}
+	var near: Dictionary = {"at": Vector2(4, 0), "inside": "", "state": "idle", "reel": 0.0}
+	kit.ok("near is surer than far", w.fight.chance(w, h, near, w.weapons.pistol) > w.fight.chance(w, h, far, w.weapons.pistol) + 0.3)
+	kit.ok("the long one is surer far away", w.fight.chance(w, h, far, w.weapons.pistol_long) > w.fight.chance(w, h, far, w.weapons.pistol) + 0.15)
+	h.weapon.rounds = 0
+	w.wish("p1", {"do": "pocket", "n": 0})
+	kit.run(w, 3.0)
+	kit.ok("loads from the bag", h.weapon.rounds > 0 and w.things.has(h, "pistol_rounds") < 10)
+
+
+func _down() -> void:
+	var w = kit.world(kit.field(), ["driver", "driver"])
+	var a: Dictionary = w.s.heroes.p1
+	var b: Dictionary = w.s.heroes.p2
+	w.hero.hurt(w, a, 200, "")
+	kit.ok("down, not dead", a.state == "down" and w.view("p1").me.state == "down")
+	kit.run(w, 0.3)
+	kit.ok("sees only a little", w.view("p1").me.sight.far <= 5.0)
+	w.wish("p1", {"do": "go", "at": [0, -9]})
+	kit.run(w, 2.0)
+	kit.ok("crawls", a.at.y < -0.4 and a.at.y > -1.2)
+	w.wish("p2", {"do": "help", "target": "p1"})
+	kit.until(w, 9.0, func(): return not b.doing.is_empty())
+	var t: float = kit.until(w, 9.0, func(): return a.state == "up")
+	kit.ok("a friend needs %.1f s" % t, absf(t - w.numbers.down.help) < 0.3)
+	kit.ok("one wound more, little health", a.wounds == 1 and a.health == 30.0)
+	w.hero.hurt(w, a, 200, "")
+	kit.ok("each wound leaves less time", a.left <= w.numbers.down.seconds - w.numbers.down.each_wound)
+	w.things.give(w, b, "dressing", 1)
+	w.wish("p2", {"do": "help", "target": "p1"})
+	kit.until(w, 9.0, func(): return not b.doing.is_empty())
+	t = kit.until(w, 9.0, func(): return a.state == "up")
+	kit.ok("quicker with a dressing (%.1f s)" % t, absf(t - w.numbers.down.help_dressing) < 0.3 and w.things.has(b, "dressing") == 0)
+
+
+const STOVE := {"buildings": [{"id": "hut", "name": "Hut", "rect": [10, -5, 10, 10], "enter": true}],
+	"props": [{"id": "s", "kind": "stove", "at": [18, 0], "size": [1, 1], "height": 1, "blocks": "walk", "light": true}],
+	"spots": [{"id": "stove", "kind": "stove", "at": [18, 0], "label": "Stove", "seconds": 5, "holds": []}]}
+
+
+func _back_at_stove() -> void:
+	var w = kit.world(kit.field(STOVE), ["driver", "driver"])
+	var a: Dictionary = w.s.heroes.p1
+	for t in ["tin", "torch", "stim", "bottle"]:
+		w.things.give(w, a, t, 1)
+	w.things.spend(a, "stim", 1)
+	w.hero.hurt(w, a, 200, "")
+	a.left = 0.2
+	kit.run(w, 1.0)
+	kit.ok("too late: dead", a.state == "dead" and w.wish("p1", {"do": "go", "at": [1, 1]}) != "")
+	w.wish("p2", {"do": "go", "at": [15, 0]})
+	kit.until(w, 20.0, func(): return a.state == "up")
+	kit.ok("the others reach a stove and bring them back", a.state == "up" and a.at.distance_to(Vector2(18, 0)) < 4.0)
+	kit.ok("without half of what they had", a.bag.filter(func(b): return not b.is_empty()).size() == 1)
+	w.hero.hurt(w, a, 200, "")
+	a.left = 0.2
+	var t: float = kit.until(w, 40.0, func(): return a.state == "up")
+	kit.ok("an old stove does it, too, after a while (%.0f s)" % t, t > w.numbers.down.dead_least - 1.0 and t < 30.0)
+
+
+func _everybody_down() -> void:
+	var f: Dictionary = kit.field(STOVE)
+	f.infected = [_dead("a", -20, 0, PI), _dead("b", -20, 9, PI)]
+	f.doors = [{"id": "d", "from": [-10, -1], "to": [-10, 1], "open": false}]
+	var w = kit.world(f)
+	var a: Dictionary = w.s.heroes.p1
+	w.infected.hurt(w, w.s.infected.b, 500.0, Vector2.ZERO, "p1")
+	w.wish("p1", {"do": "go", "at": [15, 0]})
+	kit.run(w, 12.0)
+	kit.ok("kept at the stove", w.s.stove == "stove")
+	w.things.give(w, a, "tin", 1)
+	w.wish("p1", {"do": "go", "at": [-10.8, 0]})
+	kit.run(w, 16.0)
+	w.doors.swing(w, "d", true, "p1")
+	w.infected.hurt(w, w.s.infected.a, 500.0, Vector2.ZERO, "p1")
+	w.hero.hurt(w, a, 200, "")
+	kit.run(w, 6.0)
+	a = w.s.heroes.p1
+	kit.ok("back at the stove", a.state == "up" and a.at.x > 9.0 and w.body.where("p1").x > 9.0)
+	kit.ok("with what was in the bag there", w.things.has(a, "tin") == 0)
+	kit.ok("doors, too", not w.s.doors.d.open and not w.body.is_open("d"))
+	kit.ok("who fell since stands again, who fell before doesn't", _state(w, "a") == "idle" and _state(w, "b") == "dead")
+	kit.ok("the count knows", w.count.back == 1)
+	kit.ok("and the player is told", w.news("p1").any(func(e): return e.kind == "back"))
+	w.wish("p1", {"do": "go", "at": [5, 5]})
+	kit.run(w, 9.0)
+	kit.ok("it goes on from there", a.at.distance_to(Vector2(5, 5)) < 1.0)
+
+
+func _stim() -> void:
+	var w = kit.world(kit.field(), ["medic"])
+	var a: Dictionary = w.s.heroes.p1
+	kit.ok("a medic alone has a stim", w.things.has(a, "stim") == 1)
+	w.hero.hurt(w, a, 200, "")
+	kit.run(w, 8.0)
+	kit.ok("alone with a stim it isn't over yet", a.state == "down" and w.count.back == 0)
+	w.wish("p1", {"do": "pocket", "n": 0})
+	kit.run(w, 2.5)
+	kit.ok("up by oneself, once", a.state == "up" and w.things.has(a, "stim") == 0)
+
+
+func _search() -> void:
+	var f: Dictionary = kit.field({"spots": [
+		{"id": "box", "kind": "search", "at": [4, 0], "label": "Box", "seconds": 3, "holds": [{"thing": "tin", "count": 1}, {"thing": "parts", "count": 1}]},
+		{"id": "guns", "kind": "search", "at": [4, 6], "label": "Guns", "seconds": 1, "holds": [{"thing": "pistol", "count": 1}], "for_each_two": true}]})
+	var w = kit.world(f, ["scout", "scout", "scout"])
+	var a: Dictionary = w.s.heroes.p1
+	for k in 5:
+		w.things.give(w, a, "torch", 1)
+	kit.run(w, 0.5)
+	kit.ok("known once seen", w.view("p1").spots.has("box"))
+	w.wish("p1", {"do": "use", "target": "box", "how": "search"})
+	kit.until(w, 5.0, func(): return not a.doing.is_empty())
+	kit.ok("shows what they do", w.view("p1").me.doing != null and w.view("p1").me.doing.what == "search")
+	w.wish("p1", {"do": "look", "at": [-20, 0]})
+	kit.run(w, 1.0)
+	kit.ok("eyes on the box", absf(a.facing) < 0.3)
+	var t: float = kit.until(w, 5.0, func(): return a.doing.is_empty())
+	kit.ok("takes its time", absf(t + 1.0 - 3.0) < 0.3)
+	kit.ok("one fits, the other lies there", w.things.has(a, "tin") == 1 and w.things.has(a, "parts") == 0 and w.s.things.size() == 1)
+	kit.run(w, 0.5)
+	kit.ok("and can be seen lying there", w.view("p1").things.size() == 1)
+	kit.ok("empty now", w.view("p1").spots.box.searched and w.wish("p1", {"do": "use", "target": "box", "how": "search"}) != "")
+	kit.ok("two pistols for three", w.s.spots.guns.portions == 2)
+	w.wish("p1", {"do": "drop", "n": 0})
+	kit.ok("something can be put down", a.bag[0].is_empty() and w.s.things.size() == 2)
+
+
+func _table() -> void:
+	var w = kit.world(kit.street())
+	var h: Dictionary = w.s.heroes.p1
+	w.body.bodies.p1.at = Vector2(8.5, 7.2)
+	w.wish("p1", {"do": "look", "at": [9, 6]})
+	kit.run(w, 1.0)
+	kit.ok("the table can be used", w.wish("p1", {"do": "use", "target": "pockets", "how": "search"}) == "")
+	kit.until(w, 6.0, func(): return not h.choice.is_empty())
+	var c = w.view("p1").choice
+	kit.ok("offers what lies there", c != null and c.mine and c.answers.size() == 5)
+	w.wish("p1", {"do": "choose", "id": "pockets", "n": 1})
+	w.wish("p1", {"do": "choose", "id": "pockets", "n": 1})
+	kit.ok("two things, then it is over", h.choice.is_empty() and w.view("p1").me.bag.filter(func(b): return b != null).size() == 2)
+	kit.ok("and not again", w.wish("p1", {"do": "use", "target": "pockets", "how": "search"}) != "")
+
+
+func _door_field(d: Dictionary) -> Dictionary:
+	var e := {"id": "d", "from": [5, -0.7], "to": [5, 0.7], "open": false}
+	e.merge(d, true)
+	return kit.field({"doors": [e], "walls": [{"from": [5, -30], "to": [5, -0.7], "height": 3}, {"from": [5, 0.7], "to": [5, 30], "height": 3}]})
+
+
+func _doors() -> void:
+	var w = kit.world(_door_field({}))
+	kit.run(w, 0.5)
+	kit.ok("a shut door is known", w.view("p1").doors.has("d"))
+	w.wish("p1", {"do": "use", "target": "d", "how": "open"})
+	kit.run(w, 4.0)
+	kit.ok("opens", w.s.doors.d.open and w.body.sees(Vector2(4, 0), Vector2(8, 0)))
+	w.wish("p1", {"do": "use", "target": "d", "how": "close"})
+	kit.run(w, 1.0)
+	kit.ok("shuts", not w.s.doors.d.open)
+	w = kit.world(_door_field({"locked": true, "key": "chemist_key"}))
+	var h: Dictionary = w.s.heroes.p1
+	kit.run(w, 0.5)
+	kit.ok("locked: not without a key", w.wish("p1", {"do": "use", "target": "d", "how": "key"}) != "" and w.wish("p1", {"do": "use", "target": "d", "how": "force"}) != "")
+	w.things.give(w, h, "chemist_key", 1)
+	w.wish("p1", {"do": "use", "target": "d", "how": "key"})
+	kit.run(w, 5.0)
+	kit.ok("the key fits", w.s.doors.d.open)
+	for case in [["driver", "pick", false], ["scout", "force", true]]:
+		var f := _door_field({"locked": true})
+		f.infected = [_dead("a", 0, 16, PI / 2)]
+		w = kit.world(f, [case[0]])
+		w.things.give(w, w.s.heroes.p1, "crowbar", 1)
+		w.wish("p1", {"do": "stance", "to": "creep"})
+		kit.run(w, 0.5)
+		if case[1] == "pick":
+			w.wish("p1", {"do": "ability", "target": "d"})
+		else:
+			w.wish("p1", {"do": "use", "target": "d", "how": "force"})
+		var t: float = kit.until(w, 20.0, func(): return w.s.doors.d.open)
+		kit.ok("%s opens it (%.0f s), %s" % [case[0], t, "loudly" if case[2] else "quietly"], t < 20.0 and (_state(w, "a") != "idle") == case[2])
+	w = kit.world(_door_field({"kind": "wedged"}))
+	kit.run(w, 0.5)
+	w.wish("p1", {"do": "use", "target": "d"})
+	kit.run(w, 6.0)
+	kit.ok("the chair can be taken away", w.s.doors.d.open)
+
+
+func _bar_and_beating() -> void:
+	var times := []
+	for barred in [false, true]:
+		var f := _door_field({"bar": true, "open": true})
+		f.buildings = [{"id": "hut", "name": "Hut", "rect": [-20, -20, 25, 40], "enter": true}]
+		for k in 4:
+			f.infected.append(_dead("a%d" % k, 12, k * 2, 0))
+		var w = kit.world(f)
+		kit.run(w, 0.5)
+		w.wish("p1", {"do": "use", "target": "d", "how": "bar" if barred else "close"})
+		kit.run(w, 7.0)
+		kit.ok("shut%s" % (" and barred" if barred else ""), not w.s.doors.d.open and w.s.doors.d.barred == barred)
+		w.noise.make(w, "test", Vector2(3, 0), 60.0)
+		times.append(kit.until(w, 150.0, func(): return w.s.doors.d.open))
+	kit.ok("four break a door in %.0f s, a barred one in %.0f s" % times, times[0] < 30.0 and times[1] > 50.0 and times[1] < 110.0)
+
+
+func _bench() -> void:
+	var f: Dictionary = kit.field({"spots": [{"id": "bench", "kind": "bench", "at": [3, 0], "label": "Bench", "seconds": 6, "holds": []}]})
+	var w = kit.world(f)
+	var h: Dictionary = w.s.heroes.p1
+	w.things.give(w, h, "pistol", 1)
+	kit.run(w, 0.5)
+	kit.ok("not without parts", w.wish("p1", {"do": "use", "target": "bench", "how": "pistol_quiet"}) != "")
+	w.things.give(w, h, "parts", 1)
+	w.wish("p1", {"do": "use", "target": "bench", "how": "pistol_quiet"})
+	kit.run(w, 10.0)
+	kit.ok("for good", h.weapon.id == "pistol_quiet" and h.weapon.rounds == w.weapons.pistol.starts and w.things.has(h, "parts") == 0 and w.view("p1").me.weapon.ways.is_empty())
+	kit.ok("a third as loud", w.weapons.pistol_quiet.loud <= w.weapons.pistol.loud * 0.4)
+
+
+func _roles() -> void:
+	var w = kit.world(kit.field({"infected": [_dead("a", 0, 20, PI / 2)]}), ["signaller"])
+	w.wish("p1", {"do": "ability", "at": [1, 0]})
+	kit.ok("the set lies there", w.s.things.size() == 1)
+	kit.run(w, 2.0)
+	kit.ok("they come to it", _state(w, "a") != "idle")
+	w.wish("p1", {"do": "ability"})
+	kit.ok("off from afar", not w.s.things.values()[0].on)
+	w.wish("p1", {"do": "use", "target": w.s.things.keys()[0], "how": "fetch"})
+	kit.run(w, 3.0)
+	kit.ok("taken up again", w.s.things.is_empty() and w.view("p1").me.ability.state == "can")
+	w = kit.world(kit.field({"size": [-30, -30, 80, 30], "infected": [_dead("a", 50, 0, 0)]}), ["scout"])
+	kit.run(w, 0.3)
+	kit.ok("too far for bare eyes", not w.view("p1").seen.has("a"))
+	w.wish("p1", {"do": "ability"})
+	kit.run(w, 0.3)
+	var v: Dictionary = w.view("p1")
+	kit.ok("not for the scope, but narrow", v.seen.has("a") and v.me.sight.wide < 0.8)
+	w.wish("p1", {"do": "go", "at": [3, 0]})
+	kit.run(w, 0.3)
+	kit.ok("walking ends it", not w.view("p1").seen.has("a"))
+	w = kit.world(kit.field(), ["medic", "scout"])
+	w.hero.hurt(w, w.s.heroes.p2, 200, "")
+	w.wish("p1", {"do": "ability", "target": "p2"})
+	kit.run(w, 3.0)
+	w.wish("p1", {"do": "go", "at": [12, 0]})
+	kit.run(w, 6.0)
+	kit.ok("the medic pulls a friend along", w.s.heroes.p2.at.x > 3.0)
+	kit.until(w, 9.0, func(): return w.s.heroes.p2.state == "up")
+	kit.ok("and works on them meanwhile", w.s.heroes.p2.state == "up")
+
+
+func _throw() -> void:
+	var w = kit.world(kit.field({"infected": [_dead("a", 12, 18, 0)], "walls": [{"from": [-30, -8], "to": [30, -8], "height": 3}]}))
+	var h: Dictionary = w.s.heroes.p1
+	w.things.give(w, h, "bottle", 2)
+	w.wish("p1", {"do": "pocket", "n": 0, "at": [12, 0]})
+	kit.run(w, 2.0)
+	kit.ok("they go where it breaks", _state(w, "a") == "come" and w.s.infected.a.place.distance_to(Vector2(12, 0)) < 5.0)
+	w.wish("p1", {"do": "pocket", "n": 0, "at": [0, -17]})
+	kit.ok("it breaks at the first wall", w.s.flying[0].at.y > -8.1)
+
+
+func _talks() -> void:
+	var f: Dictionary = kit.street()
+	var w = kit.world(f, ["scout", "medic"])
+	w.players[0].name = "{p2}"
+	w.s.heroes.p1.name = "{p2}"
+	kit.ok("a name that looks like ours stays as it is", w.course.fill(w, "{me} {p1} {p2} {number} {x}", w.s.heroes.p1) == "{p2} {p2} Player 2 31 {x}")
+	kit.run(w, 12.0)
+	var said: Array = w.news("p1").filter(func(e): return e.kind == "say")
+	kit.ok("the first talk is heard", said.size() >= 2 and said[0].text.begins_with("A cart"))
+	kit.run(w, 31.0)
+	kit.ok("after 40 s the sheet moves", _state(w, "number_35") == "rising")
+
+
+func _handset() -> void:
+	var f: Dictionary = kit.street()
+	f.start = [[0, 186, 1.57]]
+	var w = kit.world(f)
+	w.wish("p1", {"do": "go", "at": [0, 196]})
+	kit.run(w, 5.0)
+	kit.ok("no handset before the roll", not w.view("p1").spots.has("handset"))
+	var t: float = kit.until(w, 90.0, func(): return w.s.flags.has("roll_over"))
+	kit.ok("the roll is read (%.0f s)" % t, t < 60.0)
+	kit.ok("the stove brought them to a safe place", w.s.stove == "stove_2")
+	w.wish("p1", {"do": "look", "at": [0, 199]})
+	kit.run(w, 1.0)
+	w.wish("p1", {"do": "use", "target": "handset"})
+	kit.until(w, 8.0, func(): return not w.s.question.is_empty())
+	var c = w.view("p1").choice
+	kit.ok("two answers for whoever never met Lidia", c != null and c.answers.size() == 2 and c.mine)
+	w.wish("p1", {"do": "choose", "id": "question", "n": 0})
+	t = kit.until(w, 60.0, func(): return not w.over.is_empty())
+	kit.ok("through", w.over.get("how", "") == "through" and w.view("p1").over.count.has("minutes"))
+
+
+func _tide() -> void:
+	var f: Dictionary = kit.field({"tide": {"budget": 20, "awake_most": 6, "from": [[28, 28], [-28, -28], [10, 0]], "pause": [1, 2]}})
+	var w = kit.world(f)
+	var most := 0
+	var in_sight := 0
+	var known := {}
+	for k in 1200:
+		kit.run(w, 0.05)
+		w.s.heroes.p1.health = 100.0
+		var awake := 0
+		for i in w.s.infected.values():
+			if w.infected.is_awake(i):
+				awake += 1
+			if not known.has(i.id):
+				known[i.id] = true
+				if i.at.distance_to(w.s.heroes.p1.at) < 12.0:
+					in_sight += 1
+		most = maxi(most, awake)
+	kit.ok("the tide comes (%d), at most 6 awake (%d)" % [known.size(), most], known.size() >= 6 and most <= 6)
+	kit.ok("nobody appears beside a player", in_sight == 0)
+	w = kit.world(kit.field())
+	kit.run(w, 20.0)
+	kit.ok("without a budget nobody comes", w.s.infected.is_empty())
+
+
+func _memory() -> void:
+	var w = kit.world(kit.field({"infected": [_dead("a", 10, 0, 0)]}))
+	var m = kit.lib.of("rules/memory").new()
+	kit.run(w, 0.3)
+	m.keep(w.view("p1"), w.body.sees)
+	kit.ok("in sight: nothing in shade", m.stale().is_empty())
+	w.wish("p1", {"do": "look", "at": [-10, 0]})
+	kit.run(w, 2.0)
+	m.keep(w.view("p1"), w.body.sees)
+	kit.ok("out of sight: a copy, with its age", m.stale().has("a") and m.stale().a.age > 0.5)
+	w.body.bodies.a.at = Vector2(10, 25)
+	kit.run(w, 0.3)
+	m.keep(w.view("p1"), w.body.sees)
+	kit.ok("the copy doesn't move", m.stale().a.at[1] == 0.0)
+	w.wish("p1", {"do": "look", "at": [10, -3]})
+	kit.run(w, 2.0)
+	m.keep(w.view("p1"), w.body.sees)
+	kit.ok("it goes once somebody looks", m.stale().is_empty())
+
+
+func _same_again() -> void:
+	var out := []
+	for k in 2:
+		var w = kit.world(kit.street(), ["scout", "driver"], 7)
+		w.doors.swing(w, "yard_gate", true, "p1")
+		w.wish("p1", {"do": "go", "at": [0, 60], "run": true})
+		w.wish("p2", {"do": "go", "at": [0, 40]})
+		kit.run(w, 40.0)
+		out.append(JSON.stringify([w.view("p1"), w.view("p2"), w.news("p1")]))
+	kit.ok("same seed and wishes, same result", out[0] == out[1])

@@ -1,0 +1,6 @@
+.godot/
+build/
+*.import
+*.uid
+# These say "keep": Godot leaves our pictures and letters as plain files, also in an exported project
+!dead_ground/art/**/*.import

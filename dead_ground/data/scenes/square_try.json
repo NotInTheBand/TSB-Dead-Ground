@@ -1,0 +1,196 @@
+{
+ "id": "square_try",
+ "name": "The square, a try",
+ "size": [-70, -70, 70, 70],
+ "light": {
+  "hour": 11.0,
+  "dark": 0.0
+ },
+ "start": [[12, -20, 0], [12, -22, 0], [14, -20, 0], [14, -22, 0]],
+ "ground": [
+  {"kind": "grass", "rect": [-70, -70, 140, 140]},
+  {"kind": "pavement", "rect": [-6.5, -70, 13, 140]},
+  {"kind": "pavement", "rect": [-70, 3.5, 140, 13]},
+  {"kind": "pavement", "rect": [-46.5, -41.5, 46.5, 13]},
+  {"kind": "pavement", "rect": [-46.5, -41.5, 13, 48]},
+  {"kind": "pavement", "rect": [6.5, -36, 41.5, 39.5]},
+  {"kind": "road", "rect": [-3.5, -70, 7, 140]},
+  {"kind": "road", "rect": [-70, 6.5, 140, 7]},
+  {"kind": "road", "rect": [-43.5, -38.5, 40, 7]},
+  {"kind": "road", "rect": [-43.5, -38.5, 7, 45]},
+  {"kind": "yard", "rect": [3.5, -31, 2.4, 29]},
+  {"kind": "yard", "rect": [16, 13.5, 30, 2.4]}
+ ],
+ "walls": [
+  {"from": [9, -48], "to": [27, -48], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [27, -48], "to": [27, -36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [27, -36], "to": [9, -36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [9, -36], "to": [9, -48], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [29, -48], "to": [45, -48], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [45, -48], "to": [45, -36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [45, -36], "to": [29, -36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [29, -36], "to": [29, -48], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [48, -34], "to": [62, -34], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [62, -34], "to": [62, 0], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [62, 0], "to": [48, 0], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [48, 0], "to": [48, -34], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-33, -28], "to": [-7, -28], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-7, -28], "to": [-7, -16], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-7, -16], "to": [-33, -16], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-33, -16], "to": [-33, -28], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-33, -12], "to": [-7, -12], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-7, -12], "to": [-7, 2], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-7, 2], "to": [-33, 2], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-33, 2], "to": [-33, -12], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-34, 20], "to": [-8, 20], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-8, 20], "to": [-8, 36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-8, 36], "to": [-34, 36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-34, 36], "to": [-34, 20], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [10, 20], "to": [40, 20], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [40, 20], "to": [40, 36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [40, 36], "to": [10, 36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [10, 36], "to": [10, 20], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-36, -60], "to": [-8, -60], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-8, -60], "to": [-8, -44], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-8, -44], "to": [-36, -44], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-36, -44], "to": [-36, -60], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-34, 46], "to": [-8, 46], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-8, 46], "to": [-8, 62], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-8, 62], "to": [-34, 62], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-34, 62], "to": [-34, 46], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [10, 46], "to": [40, 46], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [40, 46], "to": [40, 62], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [40, 62], "to": [10, 62], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [10, 62], "to": [10, 46], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-64, -30], "to": [-48, -30], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-48, -30], "to": [-48, 0], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-48, 0], "to": [-64, 0], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-64, 0], "to": [-64, -30], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-64, 20], "to": [-44, 20], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-44, 20], "to": [-44, 36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-44, 36], "to": [-64, 36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-64, 36], "to": [-64, 20], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [46, 20], "to": [64, 20], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [64, 20], "to": [64, 36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [64, 36], "to": [46, 36], "height": 6.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [46, 36], "to": [46, 20], "height": 6.5, "kind": "house", "hides": true, "stops": true}
+ ],
+ "windows": [],
+ "buildings": [
+  {"id": "bakery", "name": "Bread", "rect": [9, -48, 18, 12], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "chemist", "name": "Chemist", "rect": [29, -48, 16, 12], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_1", "name": "No. 1", "rect": [48, -34, 14, 34], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_3", "name": "No. 3", "rect": [-33, -28, 26, 12], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_5", "name": "No. 5", "rect": [-33, -12, 26, 14], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_7", "name": "No. 7", "rect": [-34, 20, 26, 16], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_9", "name": "No. 9", "rect": [10, 20, 30, 16], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_2", "name": "No. 2", "rect": [-36, -60, 28, 16], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_11", "name": "No. 11", "rect": [-34, 46, 26, 16], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_13", "name": "No. 13", "rect": [10, 46, 30, 16], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_15", "name": "No. 15", "rect": [-64, -30, 16, 30], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_17", "name": "No. 17", "rect": [-64, 20, 20, 16], "enter": false, "height": 6.5, "rooms": []},
+  {"id": "no_19", "name": "No. 19", "rect": [46, 20, 18, 16], "enter": false, "height": 6.5, "rooms": []}
+ ],
+ "doors": [],
+ "props": [
+  {"id": "fountain", "kind": "fountain", "at": [25.5, -14], "size": [6, 6], "height": 0.8, "turn": 0, "blocks": "walk"},
+  {"id": "kiosk", "kind": "kiosk", "at": [12, -1.5], "size": [3, 2.4], "height": 2.6, "turn": 0, "blocks": "both"},
+  {"id": "shelter", "kind": "bus_shelter", "at": [-6.05, -17.4], "size": [0.8, 2.4], "height": 2.4, "turn": 0, "blocks": "walk"},
+  {"id": "bench_1", "kind": "bench", "at": [18, -24], "size": [1.8, 0.5], "height": 0.5, "turn": 0, "blocks": "none"},
+  {"id": "bench_2", "kind": "bench", "at": [33, -24], "size": [1.8, 0.5], "height": 0.5, "turn": 0, "blocks": "none"},
+  {"id": "bench_3", "kind": "bench", "at": [18, -4.5], "size": [1.8, 0.5], "height": 0.5, "turn": 0, "blocks": "none"},
+  {"id": "bench_4", "kind": "bench", "at": [33, -4.5], "size": [1.8, 0.5], "height": 0.5, "turn": 0, "blocks": "none"},
+  {"id": "bench_5", "kind": "bench", "at": [40, -14], "size": [1.8, 0.5], "height": 0.5, "turn": 1.571, "blocks": "none"},
+  {"id": "tree_1", "kind": "tree", "at": [10, -30], "size": [0.5, 0.5], "height": 7, "turn": 0, "blocks": "walk"},
+  {"id": "tree_2", "kind": "tree", "at": [44, -31], "size": [0.5, 0.5], "height": 7, "turn": 0, "blocks": "walk"},
+  {"id": "tree_3", "kind": "tree", "at": [44, -1], "size": [0.5, 0.5], "height": 7, "turn": 0, "blocks": "walk"},
+  {"id": "tree_4", "kind": "tree", "at": [10, -8], "size": [0.5, 0.5], "height": 7, "turn": 0, "blocks": "walk"},
+  {"id": "tree_5", "kind": "tree", "at": [17, -19], "size": [0.5, 0.5], "height": 7, "turn": 0, "blocks": "walk"},
+  {"id": "tree_6", "kind": "tree", "at": [34, -9.5], "size": [0.5, 0.5], "height": 7, "turn": 0, "blocks": "walk"}
+ ],
+ "spots": [],
+ "infected": [
+  {"id": "first", "kind": "stander", "at": [6, -66], "facing": 1.571, "lying": false, "players": 1}
+ ],
+ "roads": {
+  "points": {"north": [0, -70], "top": [0, -35], "cross": [0, 10], "south": [0, 70], "west": [-70, 10], "left": [-40, 10], "east": [70, 10], "corner": [-40, -35]},
+  "ways": [
+   {"from": "north", "to": "top", "speed": 11},
+   {"from": "top", "to": "cross", "speed": 11},
+   {"from": "cross", "to": "south", "speed": 11},
+   {"from": "west", "to": "left", "speed": 10},
+   {"from": "left", "to": "cross", "speed": 10},
+   {"from": "cross", "to": "east", "speed": 11},
+   {"from": "top", "to": "corner", "speed": 8},
+   {"from": "corner", "to": "left", "speed": 8}
+  ],
+  "in": ["north", "east", "west", "south"],
+  "out": ["north", "east", "west", "south"],
+  "flee": "south",
+  "gate": {"point": "south", "every": [1.8, 3.0]},
+  "moving": 12,
+  "follow": 14,
+  "every": [0.8, 2.4],
+  "stops": [
+   {"id": "square_stop", "at": [-1.6, -16]}
+  ],
+  "parking": [
+   {"id": "west_1", "at": [4.7, -9], "facing": -1.571},
+   {"id": "west_2", "at": [4.7, -20.5], "facing": -1.571},
+   {"id": "south_1", "at": [20, 14.7], "facing": 0},
+   {"id": "south_2", "at": [31, 14.7], "facing": 0},
+   {"id": "south_3", "at": [42, 14.7], "facing": 0}
+  ],
+  "lines": [
+   {"id": "4", "car": "bus", "in": "north", "out": "south", "stops": ["square_stop"], "first": 8, "every": 60, "driver": "anatoly", "riders": 5}
+  ]
+ },
+ "town": {
+  "tension": 0,
+  "keep": 30,
+  "places": {"square": [[12, -13], [13.1, -13], [31, -20], [32.1, -20.2], [20, -30], [21.1, -30.2], [37, -7], [37.6, -8], [14, -26], [15, -26.4], [30, -1], [31, -0.6]], "bench": [[17.55, -24], [18.45, -24], [32.55, -24], [33.45, -24], [17.55, -4.5], [18.45, -4.5], [32.55, -4.5], [33.45, -4.5], [40, -14.45], [40, -13.55]], "corners": [[-5, -3], [5.2, 4.6], [-20, 5], [22, 5], [5, 17.5], [30, 17.8], [-5, 18], [-5, -27], [42, 5], [8, -34], [5, 42], [-5, 44], [-30, 5], [-55, 5], [50, 15.5], [-34.8, -30], [-26, 15], [7.6, 34]], "square_stop": [-5, -15], "yard": [42.5, -29], "goods": [33.5, -34.6]},
+  "homes": [
+   {"id": "bakery", "at": [23, -35.2], "facing": 1.571, "room": 5, "shop": true},
+   {"id": "chemist", "at": [37, -35.2], "facing": 1.571, "room": 5, "shop": true},
+   {"id": "no_1a", "at": [47.2, -26], "facing": 3.142, "room": 5},
+   {"id": "no_1b", "at": [47.2, -8], "facing": 3.142, "room": 4},
+   {"id": "no_3a", "at": [-6.2, -22], "facing": 0, "room": 4},
+   {"id": "no_3b", "at": [-20, -28.8], "facing": -1.571, "room": 5},
+   {"id": "no_5a", "at": [-6.2, -6], "facing": 0, "room": 4},
+   {"id": "no_5b", "at": [-20, 2.8], "facing": 1.571, "room": 5},
+   {"id": "no_7a", "at": [-7.2, 28], "facing": 0, "room": 5},
+   {"id": "no_7b", "at": [-21, 19.2], "facing": -1.571, "room": 4},
+   {"id": "no_9a", "at": [9.2, 28], "facing": 3.142, "room": 5},
+   {"id": "no_9b", "at": [25, 19.2], "facing": -1.571, "room": 4}
+  ],
+  "queues": [
+   {"id": "bread", "at": [13, -35.2], "along": [-0.35, 1], "gap": 1.0, "serve": [7, 13]}
+  ],
+  "away": [[5, -69], [-5, -69], [5, 69], [-5, 69], [69, 5], [69, 15], [-69, 5], [-69, 15]]
+ },
+ "people": [
+  {"count": 6, "at": [13, -32], "day": "shopper"},
+  {"count": 9, "day": "talker"},
+  {"count": 6, "day": "stroller"},
+  {"count": 3, "at": [-5, -15], "day": "traveller"},
+  {"id": "ivan", "name": "Ivan", "keep": true, "at": [42.5, -29], "day": "worker", "look": {"model": "man_a", "coat": "#8d9095", "legs": "#8d9095", "hat": "#1f2022"}},
+  {"id": "semyon", "name": "Semyon", "keep": true, "at": [32.5, -24], "facing": 0, "family": "oleg", "look": {"model": "man_b", "coat": "#7a5233", "hat": "#5b4632"}, "day": [{"do": "sit", "at": [32.5, -24], "seconds": [60, 120]}], "lines": [["Твой ход.", "Your turn."], ["Не торопи.", "Don't rush me."]]},
+  {"id": "oleg", "name": "Oleg", "keep": true, "at": [33.5, -24], "facing": 3.142, "family": "semyon", "look": {"model": "man_b", "coat": "#6d4a48", "hat": "#4a4a44"}, "day": [{"do": "sit", "at": [33.5, -24], "seconds": [60, 120]}], "lines": [["Ты сдавал?", "Did you deal these?"]]},
+  {"id": "wife", "at": [31, -20], "day": "talker", "family": "husband", "home": "no_1a"},
+  {"id": "husband", "at": [32.1, -20.2], "day": "talker", "family": "wife", "home": "no_1a"}
+ ],
+ "cars": [
+  {"id": "beige_car", "kind": "small_car", "at": [4.7, -20.5], "facing": -1.571, "look": {"paint": "#c8b88f"}, "players": true},
+  {"id": "post_van", "kind": "post_van", "at": [40, -31.5], "facing": 0, "owner": "ivan", "players": true},
+  {"id": "old_estate", "kind": "estate", "at": [31, 14.7], "facing": 0, "state": "damaged", "players": true, "alarm": true},
+  {"id": "wreck", "kind": "small_car", "at": [-46, -20], "facing": 1.2, "state": "burnt"}
+ ],
+ "places": {
+  "square": {"rect": [6.5, -36, 41.5, 39.5], "name": "The square"},
+  "crossing": {"rect": [-7, 3, 14, 14], "name": "The crossing"}
+ },
+ "tide": {
+  "budget": 0
+ },
+ "course": []
+}

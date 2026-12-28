@@ -1,0 +1,475 @@
+extends Node3D
+## The 3D picture of one player's view. Everything here comes from the view and the news, never from the rules or the
+## ground directly, so it can't show what this person may not know.
+##   setup(lib, scene, settings)   show_view(view, sees)   news(list)   frame(dt, share)
+
+const PITCH := deg_to_rad(52.0)
+const ME := Color("#6fb0ff")
+const MARKS := [Color("#e8955a"), Color("#6cc5b0"), Color("#b79be8")]		# friends, as on the card
+
+var lib
+var scene := {}
+var settings := {}
+var town
+var sight
+var effects
+var voices			# set by yard.gd, lies over the picture
+var sounds
+var camera: Camera3D
+var view := {}
+var me_id := ""
+
+var focus := Vector2.ZERO
+var pan := Vector2.ZERO
+var zoom := 34.0
+var lead := Vector2.ZERO
+var bottom := 0.0		# where the card begins, in the window
+
+var _memory
+var _figures := {}		# id -> {fig, a, b, fa, fb, live}
+var _leaving := []
+var _things := {}		# id -> node
+var _spots := {}		# id -> node
+var _me := {"a": Vector2.ZERO, "b": Vector2.ZERO, "fa": 0.0, "fb": 0.0}
+var _sight := {"wide": 1.75, "far": 32.0, "near": 3.0}
+var _time := 0.0
+var _shake := 0.0
+var _first := true
+var _marker: MeshInstance3D
+var _env: Environment
+var _haze := 0.55
+
+
+func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
+	lib = new_lib
+	scene = new_scene
+	settings = new_settings
+	var good: bool = settings.get("quality", 1) > 0
+	_light(good)
+	town = lib.of("body_yard/town").new()
+	add_child(town)
+	town.setup(lib, scene, good)
+	sight = lib.of("body_yard/sight").new()
+	sight.setup(scene, self, _haze)
+	effects = lib.of("body_yard/effects").new()
+	add_child(effects)
+	effects.setup(lib)
+	_memory = lib.of("rules/memory").new()
+	camera = Camera3D.new()
+	camera.fov = 35.0
+	camera.near = 1.0
+	camera.far = 220.0
+	add_child(camera)
+	camera.current = true
+	_make_marker()
+
+
+func _light(good: bool) -> void:
+	var dark: float = scene.get("light", {}).get("dark", 0.4)
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color(0.012, 0.015, 0.018)
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color("#93a5b8")
+	_env.ambient_light_energy = lerpf(1.15, 0.7, dark)
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_exposure = 1.15
+	_env.tonemap_white = 2.5
+	_env.glow_enabled = good
+	_env.glow_intensity = 0.5
+	_env.glow_bloom = 0.04
+	_env.glow_hdr_threshold = 1.1
+	_env.ssao_enabled = good
+	_env.ssao_radius = 1.4
+	_env.ssao_intensity = 2.6
+	_env.ssao_power = 1.4
+	_env.adjustment_enabled = true
+	_env.adjustment_contrast = 1.06
+	_env.adjustment_saturation = 1.05
+	var w := WorldEnvironment.new()
+	w.environment = _env
+	add_child(w)
+	var sun := DirectionalLight3D.new()		# what is left of the day, from the upper left
+	sun.look_at_from_position(Vector3(-6, 8.5, -4.5), Vector3.ZERO)
+	sun.light_color = Color("#c3cbd6")
+	sun.light_energy = lerpf(1.5, 0.75, dark)
+	sun.shadow_enabled = true
+	sun.shadow_blur = 2.2
+	sun.shadow_opacity = 0.55		# overcast: the dark in the picture has to mean "not in sight", not "in the shade"
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if not good else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 95.0
+	add_child(sun)
+
+
+func _make_marker() -> void:
+	# a thin open ring under one's own person, with a point where they look
+	var K = lib.of("body_yard/kit")
+	var k = K.new()
+	for i in 20:
+		var a := TAU * i / 20.0
+		if absf(angle_difference(a, 0.0)) < 0.5:
+			continue
+		k.box(K.GLOW, Vector3(cos(a), 0, sin(a)) * 0.62, Vector3(0.05, 0.01, 0.2), ME, Basis(Vector3.UP, -a))
+	k.box(K.GLOW, Vector3(0.78, 0, 0), Vector3(0.24, 0.01, 0.05), ME)
+	_marker = k.build(self, {"reach": -1.0, "glow": -1.3})
+	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# ------------------------------------------------------------------ twenty times a second
+
+func show_view(v: Dictionary, sees := Callable()) -> void:
+	view = v
+	var me: Dictionary = v.me
+	me_id = me.id
+	var at := _v(me.at)
+	var jump: bool = _first or at.distance_to(_me.b) > 3.0
+	_me.a = at if jump else _me.b
+	_me.b = at
+	_me.fa = float(me.facing) if jump else _me.fb
+	_me.fb = float(me.facing)
+	if jump:
+		focus = at
+		_sight = {"wide": me.sight.wide, "far": me.sight.far, "near": me.sight.near}
+	for id in v.get("doors", {}):
+		var d: Dictionary = v.doors[id]
+		town.door(id, d.get("open", false) or d.get("broken", false), _first)
+		sight.door(id, d.get("open", false) or d.get("broken", false))
+	_memory.keep(v, sees)
+	var now: Dictionary = v.seen.duplicate()
+	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "mine": true}
+	var old: Dictionary = _memory.stale()
+	for id in now:
+		_show(id, now[id])
+	for id in _figures.keys():
+		if now.has(id):
+			continue
+		var f: Dictionary = _figures[id]
+		if old.has(id):
+			f.live = false
+			f.a = f.b
+			f.fa = f.fb
+			f.fig.shade(true)
+		else:
+			f.fig.fade_out()
+			_leaving.append(f.fig)
+			_figures.erase(id)
+	_lay_things(v.get("things", {}))
+	_mark_spots(v.get("spots", {}))
+	_open_houses(now)
+	_first = false
+
+
+func _show(id: String, e: Dictionary) -> void:
+	var at := _v(e.at)
+	if _figures.has(id):
+		var f: Dictionary = _figures[id]
+		if at.distance_to(f.b) > (0.7 if not f.live else 2.5):
+			# seen again somewhere else: the copy goes, and they are where they are
+			f.fig.fade_out()
+			_leaving.append(f.fig)
+			_figures.erase(id)
+	if not _figures.has(id):
+		var fig = lib.of("body_yard/car" if e.kind == "car" else "body_yard/figure").new()
+		var look: Dictionary = e.get("look", {}).duplicate()
+		fig.setup(lib, id, e.get("type", e.kind), look)
+		add_child(fig)
+		_figures[id] = {"fig": fig, "a": at, "b": at, "fa": float(e.facing), "fb": float(e.facing), "live": true}
+		fig.stand_at(at, e.facing)
+	var f: Dictionary = _figures[id]
+	if not f.live:
+		f.live = true
+		f.fig.shade(false)
+		f.fig.jump()
+		f.a = at
+		f.fa = float(e.facing)
+	else:
+		f.a = f.b
+		f.fa = f.fb
+	f.b = at
+	f.fb = float(e.facing)
+	f.kind = e.kind
+	f.fig.act(e.get("act", "stand"))
+	f.state = e.get("state", "")
+	if e.kind == "car":
+		f.fig.show_state(e)
+	if e.kind == "hero":
+		f.fig.hold(_in_hand(e.get("look", {}).get("weapon", "")))
+
+
+func _in_hand(id) -> String:
+	return "" if id == null or id == "hands" else str(id)
+
+
+func _open_houses(seen: Dictionary) -> void:
+	var people := [_me.b]
+	for id in seen:
+		if seen[id].get("state", "") != "dead":
+			people.append(_v(seen[id].at))
+	town.open_for(people, tan(PITCH))
+
+
+const THING_LOOK := {
+	"dressing": [Vector3(0.2, 0.12, 0.16), Color("#d5d2c6")], "stim": [Vector3(0.06, 0.05, 0.24), Color("#c9b45c")],
+	"tin": [Vector3(0.15, 0.16, 0.15), Color("#b78a3f")], "bottle": [Vector3(0.09, 0.28, 0.09), Color("#4d6f58")],
+	"torch": [Vector3(0.07, 0.07, 0.26), Color("#3c4448")], "overshoes": [Vector3(0.3, 0.14, 0.32), Color("#6c6658")],
+	"parts": [Vector3(0.28, 0.1, 0.2), Color("#71787a")], "pistol_rounds": [Vector3(0.18, 0.1, 0.12), Color("#a98d4b")],
+}
+
+
+func _lay_things(list: Dictionary) -> void:
+	for id in _things.keys():
+		if not list.has(id):
+			_things[id].queue_free()
+			_things.erase(id)
+	for id in list:
+		if not _things.has(id):
+			var K = lib.of("body_yard/kit")
+			var k = K.new()
+			var how: Array = THING_LOOK.get(list[id].thing, [Vector3(0.24, 0.12, 0.24), Color("#8a8a66")])
+			k.box(K.PLAIN, Vector3(0, how[0].y * 0.7, 0), how[0] * 1.35, how[1])
+			var m = k.build(self, {"reach": 0.3, "glow": 0.12})
+			m.position = Vector3(list[id].at[0], 0.1, list[id].at[1])
+			m.rotation.y = hash(id) % 7
+			_things[id] = m
+
+
+## A small sign above what can be used, as soon as it has been seen. It goes once there is nothing left.
+func _mark_spots(list: Dictionary) -> void:
+	for id in _spots.keys():
+		if not list.has(id) or list[id].get("searched", false):
+			_spots[id].queue_free()
+			_spots.erase(id)
+	for id in list:
+		if list[id].get("searched", false) and town.goes.has(id):
+			town.goes[id].visible = false		# it was the thing itself that stood there
+		if not _spots.has(id) and not list[id].get("searched", false):
+			var K = lib.of("body_yard/kit")
+			var k = K.new()
+			var c := Color("#cfc9a8") if list[id].kind != "stove" else Color("#e0a050")
+			k.box(K.GLOW, Vector3.ZERO, Vector3(0.13, 0.13, 0.13), c, Basis(Vector3(1, 0, 1).normalized(), PI / 4) * Basis(Vector3.UP, PI / 4))
+			var m = k.build(self, {"reach": -1.0, "glow": -1.2})
+			m.position = Vector3(list[id].at[0], 1.55, list[id].at[1])
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.visible = false
+			_spots[id] = m
+
+
+# ------------------------------------------------------------------ news
+
+func news(list: Array) -> void:
+	for n in list:
+		match n.kind:
+			"say":
+				if n.get("how", "near") in ["near", "typed"] and n.has("at") and voices != null:
+					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)))
+			"noise":
+				effects.noise(n.what, _v(n.at), n.get("off", 0.0), n.get("loud", 0.5))
+				sounds.moment(n.what, _v(n.at), n.get("loud", 0.5))
+			"shot":
+				var a := _v(n.from)
+				var b := _v(n.to)
+				var from := Vector3(a.x, 1.35, a.y)
+				var who := _near(a)
+				if who != "":
+					_figures[who].fig.act("shoot", 0.0)
+					from = _figures[who].fig.hand_at()
+					if who == me_id:
+						_shake = maxf(_shake, 0.3)
+				effects.shot(from, Vector3(b.x, 1.2, b.y))
+				sounds.moment("shot", a)
+			"hit":
+				var at := _v(n.get("at", [_me.b.x, _me.b.y]))
+				effects.burst(Vector3(at.x, 1.2, at.y), Color("#4a231b"), 6, 1.4)
+				if n.get("who", "") == me_id:
+					_shake = 1.0
+				if _figures.has(n.get("who", "")):
+					_figures[n.who].fig.act("hit", 0.0)
+				sounds.moment("hit", at)
+			"blood":
+				effects.stain(_v(n.at))
+			"break":
+				var at := _v(n.at)
+				effects.burst(Vector3(at.x, 0.8, at.y), Color("#8ea39f") if n.get("what", "") in ["glass", "bottle", "jar", "window"] else Color("#6a553f"), 14, 2.2)
+				sounds.moment("glass", at)
+			"throw":
+				effects.thrown(_v(n.from), _v(n.to), THING_LOOK.get(n.get("thing", ""), THING_LOOK.bottle)[1])
+			"back":
+				_back_at_the_stove()
+			"down":
+				if n.get("who", "") == me_id:
+					_shake = 1.0
+				sounds.moment("down")
+			"up", "found":
+				sounds.moment(n.kind)
+
+
+## Everybody fell, and all is as it was at the last stove: nothing that was seen since counts any more.
+func _back_at_the_stove() -> void:
+	_memory.forget()
+	for id in _figures:
+		_figures[id].fig.queue_free()
+	_figures.clear()
+	effects.wipe()
+	if voices != null:
+		voices.wipe()
+	pan = Vector2.ZERO
+	_first = true
+
+
+func _near(at: Vector2) -> String:
+	var best := ""
+	var least := 1.6
+	for id in _figures:
+		if _figures[id].live and _figures[id].kind == "hero" and _figures[id].b.distance_to(at) < least:
+			least = _figures[id].b.distance_to(at)
+			best = id
+	return best
+
+
+# ------------------------------------------------------------------ every picture
+
+## `share`: how far we are between the last two ticks, 0 to 1.
+func frame(dt: float, share: float) -> void:
+	if view.is_empty():
+		return
+	_time += dt
+	RenderingServer.global_shader_parameter_set("clock", _time)
+	var at: Vector2 = _me.a.lerp(_me.b, share)
+	var facing: float = lerp_angle(_me.fa, _me.fb, share)
+	var s: Dictionary = view.me.sight
+	for k in _sight:
+		_sight[k] = lerpf(_sight[k], s[k], 1.0 - exp(-dt * 7.0))
+	if view.me.state == "dead":
+		_sight.far = 1.5
+	sight.look(at, facing, _sight, _haze)
+	var places := {}
+	var names := {}
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		if f.live:
+			f.fig.stand_at(_beside(id, f, at, share), lerp_angle(f.fa, f.fb, share))
+			f.fig.position.y = 0.09 if _is_in(f.b) else 0.0
+			places[id] = f.fig.top()
+		f.fig.frame(dt)
+		if f.kind == "hero" and id != me_id:
+			for i in view.get("friends", []).size():
+				if view.friends[i].id == id:
+					names[id] = {"text": view.friends[i].name, "at": f.fig.top() + Vector3(0, 0.25, 0), "strong": 1.0 if f.live else 0.45}
+	for f in _leaving.duplicate():
+		f.frame(dt)
+		if f.is_gone():
+			f.queue_free()
+			_leaving.erase(f)
+	for id in _spots:
+		var m: Node3D = _spots[id]
+		var d := Vector2(m.position.x, m.position.z).distance_to(at)
+		m.visible = d < 9.0
+		m.rotation.y = _time * 1.2
+		m.position.y = 1.5 + 0.06 * sin(_time * 2.0)
+	_marker.position = Vector3(at.x, 0.13, at.y)
+	_marker.rotation.y = -facing
+	town.frame(dt, _time, sight)
+	effects.frame(dt)
+	_move_camera(dt, at)
+	if voices != null:
+		voices.frame(dt, camera, places, names, bottom if bottom > 0.0 else voices.size.y)
+
+
+## Whoever holds on to this person stands in them, as the rules have it. In the picture they need an arm's length.
+func _beside(id: String, f: Dictionary, me_at: Vector2, share: float) -> Vector2:
+	var p: Vector2 = f.a.lerp(f.b, share)
+	if f.kind == "infected" and f.fig.movement == "grab":
+		var off := p - me_at
+		if off.length() < 0.68:
+			var way := off.normalized() if off.length() > 0.05 else Vector2.from_angle(f.fb + PI)
+			f.push = move_toward(f.get("push", 0.0), 0.68 - off.length(), 0.03)
+			return p + way * f.push
+	f.push = 0.0
+	return p
+
+
+func _is_in(p: Vector2) -> bool:
+	for h in town.houses.values():
+		if h.enter and h.rect.has_point(p):
+			return true
+	return false
+
+
+func _move_camera(dt: float, at: Vector2) -> void:
+	var to := at + pan + lead
+	focus = focus.lerp(to, 1.0 - exp(-dt * 6.0))
+	var up := Vector3(0, sin(PITCH), cos(PITCH)) * zoom
+	# the card covers the lower edge, so the middle of what is left is the middle
+	var high := get_viewport().get_visible_rect().size.y
+	var covered := clampf(high - bottom, 0.0, high * 0.4) if bottom > 0.0 else 0.0
+	camera.position = Vector3(focus.x, 0.0, focus.y + covered * 0.42 * zoom * 2.0 * tan(deg_to_rad(17.5)) / high / sin(PITCH)) + up
+	camera.rotation = Vector3(-PITCH, 0, 0)
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - dt * 3.2)
+		if settings.get("shake", true):
+			var q := _shake * _shake * 0.35
+			camera.position += Vector3(sin(_time * 71.0), 0, cos(_time * 83.0)) * q
+			camera.rotation.z = sin(_time * 61.0) * q * 0.03
+
+
+func centre() -> void:
+	pan = Vector2.ZERO
+
+
+## Where the pointer meets the ground.
+func ground_at(on: Vector2) -> Vector2:
+	var o := camera.project_ray_origin(on)
+	var d := camera.project_ray_normal(on)
+	if d.y > -0.01:
+		return focus
+	var p := o + d * (-o.y / d.y)
+	return Vector2(p.x, p.z)
+
+
+## What the pointer is at: {"id", "type": infected | hero | spot | thing | door, "label"} or {}. Only what is known.
+func pick(on: Vector2) -> Dictionary:
+	if view.is_empty():
+		return {}
+	var best := {}
+	var least := 1.0
+	var px := get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(17.5)) * zoom)		# points for a metre
+	for id in _figures:
+		if id == me_id or not _figures[id].live:
+			continue
+		var f: Dictionary = _figures[id]
+		if f.kind != "infected" and f.kind != "hero":
+			continue
+		var low := camera.unproject_position(f.fig.position)
+		var high := camera.unproject_position(f.fig.top())
+		var d := on.distance_to(Geometry2D.get_closest_point_to_segment(on, low, high)) / maxf(px * 0.6, 17.0) * 0.8
+		if d < least and (f.state != "dead" or f.kind == "hero"):
+			least = d
+			best = {"id": id, "type": f.kind, "label": "", "at": f.b}
+	if best.get("type", "") == "infected":
+		return best
+	var tries := []
+	for id in view.get("spots", {}):
+		var s: Dictionary = view.spots[id]
+		if town.goes.has(id) and s.get("searched", false):
+			continue
+		tries.append([id, "spot", s.label + (" (searched)" if s.get("searched", false) else ""), _v(s.at), 1.0])
+	for id in view.get("things", {}):
+		tries.append([id, "thing", str(view.things[id].thing), _v(view.things[id].at), 0.2])
+	for id in view.get("doors", {}):
+		if town.doors.has(id):
+			tries.append([id, "door", "", town.doors[id].at, 1.1])
+	for t in tries:
+		var p := camera.unproject_position(Vector3(t[3].x, t[4], t[3].y))
+		var d := minf(on.distance_to(p), ground_at(on).distance_to(t[3]) * px) / maxf(px * (0.75 if t[1] != "door" else 0.9), 18.0)
+		if d < least:
+			least = d
+			best = {"id": t[0], "type": t[1], "label": t[2], "at": t[3]}
+	return best
+
+
+func let_go() -> void:
+	sight.let_go()
+
+
+func _v(a) -> Vector2:
+	return a if a is Vector2 else Vector2(a[0], a[1])

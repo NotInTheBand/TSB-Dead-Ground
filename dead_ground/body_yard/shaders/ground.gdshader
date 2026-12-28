@@ -1,0 +1,96 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+// What one walks on. Wet late autumn: puddles in the road, leaves along its edges.
+
+#include "sight.gdshaderinc"
+
+global uniform float clock;
+global uniform sampler2D rubble : filter_linear_mipmap, repeat_enable;
+
+uniform int kind = 0;	// 0 road, 1 pavement, 2 grass, 3 yard, 4 floor boards, 5 tiles, 6 waste land around the town
+uniform vec4 tint : source_color = vec4(0.29, 0.30, 0.295, 1.0);
+uniform vec4 box;		// x, z, width, depth: for what lies along the edge
+
+varying vec3 at;
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+float dice(vec2 p) {
+	return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void fragment() {
+	vec2 p = at.xz;
+	vec4 a = texture(rubble, p * 0.05);
+	vec4 b = texture(rubble, p * 0.21 + 0.31);
+	vec4 f = texture(rubble, p * 0.9 + 0.7);
+	vec3 c = tint.rgb;
+	float rough = 0.86;
+	float edge = min(min(p.x - box.x, box.x + box.z - p.x), min(p.y - box.y, box.y + box.w - p.y));
+	if (kind == 0) {
+		c *= 0.75 + 0.35 * a.r + 0.22 * (f.g - 0.5);
+		// mended places, darker and square
+		vec2 q = p * vec2(0.28, 0.17) + vec2(0.0, dice(vec2(floor(p.x * 0.28), 2.0)));
+		float mend = step(0.83, dice(q + 11.0));
+		c *= 1.0 - 0.2 * mend;
+		// cracks where two noises meet
+		float crack = abs(b.r - 0.5) + abs(a.g - 0.48) * 0.35;
+		c *= mix(0.45, 1.0, smoothstep(0.004, 0.022, crack));
+		float wet = smoothstep(0.57, 0.66, a.b * 0.7 + b.g * 0.3);
+		c *= 1.0 - 0.42 * wet;
+		rough = mix(0.8, 0.28, wet);
+		// old tyre lanes
+		c *= 1.0 - 0.08 * smoothstep(0.5, 0.0, abs(abs(p.x - box.x - box.z * 0.5) - 1.6));
+	} else if (kind == 1) {
+		vec2 s = p / 0.75;
+		vec2 g = abs(fract(s) - 0.5);
+		c *= 0.8 + 0.22 * dice(s) + 0.2 * (b.r - 0.5);
+		float w = clamp(fwidth(s.x) * 1.5, 0.0, 1.0);
+		c *= mix(1.0, 0.58, smoothstep(0.455, 0.49, max(g.x, g.y)) * (1.0 - w * 0.6));
+		c = mix(c, c * 0.62, smoothstep(0.6, 0.7, a.g));
+		// the kerb
+		c = mix(vec3(0.13, 0.13, 0.122), c, smoothstep(0.12, 0.17, edge));
+	} else if (kind == 2 || kind == 6) {
+		c = mix(c, vec3(0.075, 0.06, 0.042), smoothstep(0.45, 0.62, a.r * 0.6 + b.g * 0.4));
+		c *= 0.66 + 0.55 * f.r;
+	} else if (kind == 3) {
+		c *= 0.72 + 0.32 * a.r + 0.25 * (f.b - 0.5);
+		float wet = smoothstep(0.58, 0.68, a.g * 0.6 + b.b * 0.4);
+		c *= 1.0 - 0.4 * wet;
+		rough = mix(0.92, 0.4, wet);
+	} else if (kind == 4) {
+		float w = p.x * 5.5;
+		c *= 0.68 + 0.42 * dice(vec2(floor(w), floor(p.y * 0.45 + dice(vec2(floor(w), 1.0)) * 3.0)));
+		c *= 0.6 + 0.4 * smoothstep(0.0, 0.1, fract(w));
+		c *= 0.85 + 0.3 * b.r;
+		rough = 0.7;
+	} else if (kind == 5) {
+		vec2 s = p * 2.2;
+		c *= 0.8 + 0.3 * mod(floor(s.x) + floor(s.y), 2.0) + 0.15 * (b.r - 0.5);
+		vec2 g = abs(fract(s) - 0.5);
+		c *= mix(1.0, 0.6, smoothstep(0.46, 0.5, max(g.x, g.y)));
+		rough = 0.45;
+	}
+	if (kind <= 3) {
+		// leaves, blown together along the edges
+		vec2 l = p * 5.5 + (f.rg - 0.5) * 1.2;
+		float many = (kind == 0 ? 0.03 + 0.4 * smoothstep(1.3, 0.0, edge) : (kind == 1 ? 0.07 + 0.25 * smoothstep(0.7, 0.0, edge) : 0.12)) * smoothstep(0.3, 0.6, a.b);
+		float here = step(1.0 - many, dice(l));
+		vec2 h = fract(l) - 0.5;
+		float leaf = here * step(dot(h, h), 0.09 + 0.1 * dice(l + 5.0));
+		c = mix(c, mix(vec3(0.21, 0.125, 0.045), vec3(0.13, 0.065, 0.03), dice(l + 9.0)), leaf * 0.9);
+		rough = mix(rough, 0.9, leaf);
+	}
+	float live = sight_live(p, 0.05);
+	float known = sight_seen_before(p);
+	ALBEDO = sight_shade(c, live, known);
+	// thin fog that moves, only where one looks: what is remembered stands still
+	float far_off = smoothstep(8.0, 34.0, distance(p, sight_me.xy));
+	float haze = sight_how.w * live * far_off * (0.6 + 0.8 * texture(rubble, p * 0.018 + vec2(clock * 0.006, clock * 0.004)).r);
+	ALBEDO *= 1.0 - haze;
+	EMISSION = vec3(0.115, 0.13, 0.145) * haze;
+	ROUGHNESS = mix(0.95, rough, live);
+	SPECULAR = 0.3 * live;
+}
