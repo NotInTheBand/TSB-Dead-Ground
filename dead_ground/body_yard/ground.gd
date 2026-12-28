@@ -432,7 +432,6 @@ func _plan(b: OurBody, to: Vector2) -> void:
 
 ## Everybody as they stand and walk now, as plain values, and the doors.
 func save() -> Dictionary:
-	_near = {}      # an answer kept there depends on who asked first, so both go on without it
 	var all := []
 	for b: OurBody in bodies.values():
 		var e := _fields(b)
@@ -441,7 +440,8 @@ func save() -> Dictionary:
 	var open := {}
 	for id in _doors:
 		open[id] = _doors[id].open
-	return {"bodies": all, "doors": open}
+	# an answer kept by nearest() depends on who asked first, so without them somebody would walk another way later
+	return {"bodies": all, "doors": open, "near": _near.duplicate()}
 
 
 ## Everybody who is here goes. False if it can't be right.
@@ -454,6 +454,10 @@ func load(from: Dictionary) -> bool:
 		if from.doors[id] is bool:
 			door(id, from.doors[id])
 	_near = {}
+	if from.get("near") is Dictionary:
+		for k in from.near:
+			if from.near[k] is Vector2 and from.near[k].is_finite():
+				_near[k] = from.near[k]
 	for e in from.bodies:
 		if not e is Dictionary or not e.get("wheels") is Dictionary:
 			return false
