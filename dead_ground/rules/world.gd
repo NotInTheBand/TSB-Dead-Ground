@@ -25,6 +25,7 @@ var doors
 var course
 var safe
 var tide
+var snow
 
 var s := {}
 var scene_is := ""          # a print of the scene, so that a save finds out whether it was changed since
@@ -36,6 +37,7 @@ var time := 0.0
 var turn := 0               # which tick this is
 
 var _news := {}             # player -> events
+var _all_tracks := {}       # who has to be told all tracks they know once more, because their screen begins anew
 var _acts := {}             # who does which movement, so that the body hears only of changes
 
 
@@ -64,6 +66,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 	course = lib.of("rules/course")
 	safe = lib.of("rules/safe")
 	tide = lib.of("rules/tide")
+	snow = lib.of("rules/snow")
 	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
 	s = {"heroes": {}, "infected": {}, "next": 1}
 	for p in players:
@@ -72,6 +75,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 		count.ups[p.id] = 0
 	things.setup(self)
 	doors.setup(self)
+	snow.setup(self)
 	for i in players.size():
 		hero.add(self, players[i], scene.start[i % scene.start.size()])
 	for i in scene.get("infected", []):
@@ -140,6 +144,7 @@ func tick(dt: float) -> void:
 	doors.tick(self, dt)
 	things.tick(self, dt)
 	tide.tick(self, dt)
+	snow.tick(self, dt)
 	course.tick(self, dt)
 	n = 0
 	for h in s.heroes.values():

@@ -110,6 +110,10 @@ func ids() -> Array:
 	return _ids
 
 
+func is_car(id: String) -> bool:
+	return traffic.cars.has(id)
+
+
 func shown(w, id: String) -> Dictionary:
 	var e: Dictionary = traffic.seen(id) if traffic.cars.has(id) else people.seen(id)
 	if e.is_empty():
@@ -165,7 +169,7 @@ func _rise(e: Dictionary) -> void:
 	e.look = e.look.duplicate()
 	e.look["limps"] = e.limps
 	e.look["name"] = e.name
-	_w.infected.add(_w, {"id": e.id, "kind": "stander", "at": e.at, "facing": e.facing, "look": e.look, "lying": true})
+	_w.infected.add(_w, {"id": e.id, "kind": "stander", "at": e.at, "facing": e.facing, "look": e.look, "lying": true, "snow": 0.0})
 	_w.infected.rise(_w, e.id)
 
 

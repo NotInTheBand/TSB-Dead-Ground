@@ -102,6 +102,7 @@ static func look(w, h: Dictionary) -> void:
 							by[id] = e.who
 	h.seen = now
 	h.by = by
+	w.snow.look(w, h, eyes)
 	if w.time < h.get("look_round", -1.0):
 		return
 	h.look_round = w.time + 0.3
@@ -168,6 +169,7 @@ static func view(w, h: Dictionary) -> Dictionary:
 	for id in seen:
 		# from how far away this place can be seen at all: the memory needs it for dark houses
 		seen[id].from = snappedf(minf(w.numbers.sight.far * (w.numbers.sight.scope_far if h.scope else 1.0), _far_in(w, h, w.from_plain(seen[id].at))), 0.1)
+		seen[id].snow = w.snow.on(w, id)
 		if h.by.has(id):
 			seen[id].by = h.by[id]
 	out.seen = seen
@@ -232,7 +234,7 @@ static func _me(w, h: Dictionary) -> Dictionary:
 		"state": h.state, "left": snappedf(h.left, 0.1), "health": roundi(h.health), "most": roundi(w.hero.most(w, h)), "wounds": h.wounds, "breath": snappedf(h.breath, 0.01),
 		"stance": h.stance, "traits": h.traits.duplicate(), "conditions": conditions, "weapon": weapon,
 		"other": null if h.other.is_empty() else {"id": h.other.id, "rounds": int(h.other.get("rounds", 0))}, "bag": bag, "tag": true, "doing": doing,
-		"sight": {"wide": snappedf(c.wide, 0.001), "far": c.far, "near": c.near}, "held": h.held.size(), "free": snappedf(h.free, 0.01),
+		"sight": {"wide": snappedf(c.wide, 0.001), "far": c.far, "near": c.near}, "held": h.held.size(), "snow": w.snow.on(w, h.id), "free": snappedf(h.free, 0.01),
 		"ability": {"id": ability.id, "label": ability.label, "hint": ability.hint, "state": w.things.ability_state(w, h)}}
 
 

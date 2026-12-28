@@ -12,8 +12,9 @@ static func add(w, e: Dictionary) -> Dictionary:
 		"state": "lying" if e.get("lying", false) else "idle", "health": float(kind.health), "ears": float(kind.ears),
 		"home": at, "home_facing": float(e.get("facing", 0.0)), "inside": w.body.is_inside(at), "sits": look.get("sits", false),
 		"left": 0.0, "wait": 0.0, "place": at, "target": "", "last": at, "lost": 0.0, "sure": 0.0, "reel": 0.0, "reach": 0.0,
-		"groan": 1.0, "strong": 0.0, "drift": _between(w, kind.drift_every), "door": "", "quick": false, "tried": 0.0, "hunted": 0.0, "pace": _between(w, kind.paces)}
+		"groan": 1.0, "strong": 0.0, "drift": _between(w, kind.drift_every), "door": "", "quick": false, "tried": 0.0, "hunted": 0.0, "pace": _between(w, kind.paces) * (w.numbers.fight.limps if look.get("limps", false) else 1.0)}
 	w.s.infected[i.id] = i
+	w.snow.begin(w, i.id, at, float(e.get("snow", 1.0)))
 	w.body.put(i.id, "infected", at, i.facing, look)
 	w.act(i.id, "lie" if i.state == "lying" else ("sit" if i.sits else "stand"))
 	return i

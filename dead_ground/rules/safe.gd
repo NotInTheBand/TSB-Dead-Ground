@@ -111,6 +111,7 @@ static func back(w) -> void:
 		h.look = null
 		h.seen = {}
 		h.by = {}
+		w._all_tracks[h.id] = true
 		h.heard = {}
 		h.look_round = -1.0
 		h.rest = 2.0

@@ -144,6 +144,7 @@ static func load_into(w, got: Dictionary) -> String:
 	w._acts = got.acts
 	for p in w._news:
 		w._news[p] = []
+		w._all_tracks[p] = true
 	var exact: bool = w.body.has_method("load") and got.body is Dictionary
 	if not exact:
 		_put_all(w)
