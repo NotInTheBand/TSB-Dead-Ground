@@ -12,6 +12,8 @@ const KIT := "triage_kit"  ## what triage uses up
 const HEARD := ["may_pass", "peace", "truce", "post_fell", "warning_shot", "called_out"]  ## what the course can wait for
 const GUARDS := {"reach": 16.0, "every": 1.6, "hits": 0.6, "harm": 35.0, "loud": 60.0}  ## soldiers of a base who have no order
 
+const KIND := "crew"
+
 var world  ## crew_world.gd
 var jobs
 var hiring
@@ -81,6 +83,8 @@ func setup(w, kept := {}) -> void:
 		hiring.m.hired[id] = player
 		hired.join(id)
 		hired.m[id].health = clampf(float(one.get("health", 100)), 20.0, 100.0)
+	# The world made its first copy before we were there
+	w.saved.crew = w.s.crew.duplicate(true)
 
 
 func keep() -> Dictionary:
@@ -108,10 +112,7 @@ func close() -> void:
 
 ## The world was put back to the last stove, or loaded: the rules go on with what lies in it now, and everybody stands there again.
 func take_up() -> void:
-	_state = _w.s
-	for name in _parts():
-		_parts()[name].m = _w.s.crew[name]
-	posts.cloths = _w.s.crew.cloths
+	_link()
 	_w.s.crew.holds = {}
 	for id in world.men:
 		var man: Dictionary = world.men[id]
@@ -119,6 +120,49 @@ func take_up() -> void:
 		_w.body.put(id, "person", man.at, man.facing, man.look)
 		if not man.up:
 			_w.act(id, "down" if hired.m.has(id) and hired.m[id].is == "down" else "lie")
+
+
+func _link() -> void:
+	_state = _w.s
+	for name in _parts():
+		_parts()[name].m = _w.s.crew[name]
+	posts.cloths = _w.s.crew.cloths
+
+
+## ---- Saving in the middle (rules/saving.gd). Nearly all of it lies in w.s.crew
+
+func save() -> Dictionary:
+	return {"reach": world._reach.duplicate(true)}
+
+
+func unfit(from: Dictionary, s: Dictionary) -> String:
+	var shape = load("res://dead_ground/rules/shape.gd")
+	var no: String = shape.wrong(from, save())
+	if no == "":
+		no = shape.wrong(s.get("crew"), _w.s.crew)
+	for name in _parts():
+		if no == "" and name != "hired" and name != "posts":
+			no = shape.wrong(s.crew[name], _parts()[name].m)
+	if no == "" and not world.men.is_empty():
+		no = shape.each(s.crew.men, world.men.values()[0])
+	if no == "":
+		no = shape.each(s.crew.posts, posts.m.values()[0] if not posts.m.is_empty() else {}, posts.m.keys())
+	if no == "":
+		for id in s.crew.hired:
+			if not men_data().has(id) or not s.crew.men.has(id):
+				return "somebody hired whom nobody knows"
+	return no
+
+
+func men_data() -> Dictionary:
+	return hiring.men
+
+
+func load(from: Dictionary, whole: bool) -> void:
+	_link()
+	world._reach = from.reach
+	if not whole:
+		take_up()
 
 
 ## ---- What the world calls (docs/BODY.md, "Further parts")

@@ -4,8 +4,10 @@ extends RefCounted
 ##   town.setup(w, seed)          # after w.setup. Puts itself into w.guests
 ## people.gd and traffic.gd know nothing of the world. All they get and give goes through here.
 
+const KIND := "town"
 const HEAR := ["engine"]         # too many for the players' news. They see and hear the car itself
 
+var Shape = load("res://dead_ground/rules/shape.gd")
 var people
 var traffic
 
@@ -113,6 +115,41 @@ func _back() -> void:
 	_look()
 	_gather()
 	_kept = _w.saved
+
+
+# ---------------------------------------------------------------- saving in the middle (rules/saving.gd)
+
+func save() -> Dictionary:
+	return {"people": people.save(true), "traffic": traffic.save(true), "copy": _copy.duplicate(true), "holds": _holds.duplicate(), "coming": _coming.duplicate(true),
+		"infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true), "ids": _ids.duplicate()}
+
+
+func unfit(from: Dictionary, _s: Dictionary) -> String:
+	var now := save()
+	var no: String = Shape.wrong(from, now, ["people", "traffic", "copy"])
+	for one in [from, from.get("copy")]:
+		if no == "" and (not one is Dictionary or not one.get("people") is Dictionary or not one.get("traffic") is Dictionary):
+			no = "people or cars are missing"
+		if no == "":
+			no = people.unfit(one.people, one == from)
+		if no == "":
+			no = traffic.unfit(one.traffic, one == from)
+	return no
+
+
+## `whole`: the body has put itself back.
+func load(from: Dictionary, whole: bool) -> void:
+	_state = _w.s
+	_kept = _w.saved
+	_copy = from.copy
+	people.put_back(from.people, whole)
+	traffic.put_back(from.traffic, whole)
+	_holds = from.holds if whole else {}
+	_coming = from.coming
+	_infected = from.infected
+	_heroes = from.heroes
+	_prey = from.prey
+	_ids = from.ids
 
 
 # ---------------------------------------------------------------- what the world asks

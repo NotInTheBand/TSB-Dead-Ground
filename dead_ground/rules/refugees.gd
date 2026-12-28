@@ -8,6 +8,8 @@ extends RefCounted
 ##                "groups": [{"after": seconds, "many", "car": kind, "bitten": how many of them, "falls": seconds}]}
 ## They are townspeople (people.gd). Here is only where they want to go. All of it lies in w.s.refugees.
 
+const KIND := "refugees"
+
 var town
 var d := {}
 
@@ -20,7 +22,20 @@ func setup(w, town_) -> void:
 	d = w.scene.refugees
 	# who: id -> {is: comes | waits | round | in | lost, since, says}
 	w.s.refugees = {"group": 0, "who": {}, "in": 0, "round": 0, "lost": 0, "falls": {}}
+	w.saved.refugees = w.s.refugees.duplicate(true)      # the world made its first copy before we were there
 	w.guests.append(self)
+
+
+func save() -> Dictionary:
+	return {}
+
+
+func unfit(_from: Dictionary, s: Dictionary) -> String:
+	return load("res://dead_ground/rules/shape.gd").wrong(s.get("refugees"), _w.s.refugees)
+
+
+func load(_from: Dictionary, _whole: bool) -> void:
+	pass
 
 
 func close() -> void:

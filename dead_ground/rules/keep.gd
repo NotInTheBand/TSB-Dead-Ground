@@ -42,10 +42,10 @@ func from_text(text: String) -> Variant:
 	return data if data is Dictionary and is_plain(data) else null
 
 
-## Only numbers, texts, points, lists and dictionaries, not too deep.
+## Only numbers, texts, points, rows of those, lists and dictionaries, not too deep.
 func is_plain(value: Variant, depth := 0) -> bool:
 	match typeof(value):
-		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2:
+		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_RECT2, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_VECTOR2_ARRAY:
 			return true
 		TYPE_ARRAY:
 			return depth < 12 and value.all(func(x): return is_plain(x, depth + 1))

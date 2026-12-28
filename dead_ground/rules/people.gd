@@ -1434,17 +1434,45 @@ static func fill(o: Object, from: Dictionary) -> void:
 		o.set(k, x.duplicate(true) if x is Dictionary or x is Array else x)
 
 
-func save() -> Dictionary:
+## What is wrong with a save, "" for nothing.
+func unfit(from: Dictionary, exact: bool) -> String:
+	return _unfit(self, from, "people", Person.new(), exact)
+
+
+static func _unfit(rule, from: Dictionary, list: String, model: Object, exact: bool) -> String:
+	var shape = load("res://dead_ground/rules/shape.gd")
+	var no: String = shape.wrong(from, rule.save(exact), [list])
+	if no != "":
+		return no
+	if from[list].size() > 500:
+		return "too many"
+	var like := copy_of(model)
+	var known := {}
+	for e in from[list]:
+		no = shape.wrong(e, like)
+		if no == "" and (known.has(e.id) or e.size() != like.size()):
+			no = "twice, or with other fields"
+		if no != "":
+			return no
+		known[e.id] = true
+	return ""
+
+
+func save(exact := false) -> Dictionary:
 	var out := {"dice": _dice.state, "people": all.map(func(p): return copy_of(p))}
 	for k in KEPT:
 		var v = get(k)
 		out[k] = v.duplicate(true) if v is Dictionary or v is Array else v
+	if exact:
+		out.infected = _infected.duplicate(true)
+		out.heroes = _heroes.duplicate(true)
 	return out
 
 
-func put_back(from: Dictionary) -> void:
+## `exact`: for a match that was saved in the middle. Everything goes on in the middle of a step, and the body puts itself back.
+func put_back(from: Dictionary, exact := false) -> void:
 	for p in all:
-		if p.state != "car" and p.state != "inside":
+		if not exact and p.state != "car" and p.state != "inside":
 			_body.take(p.id)
 	all = []
 	by_id = {}
@@ -1452,11 +1480,16 @@ func put_back(from: Dictionary) -> void:
 	for k in KEPT:
 		var v = from[k]
 		set(k, v.duplicate(true) if v is Dictionary or v is Array else v)
+	if exact:
+		_infected = from.infected.duplicate(true)
+		_heroes = from.heroes.duplicate(true)
 	for e in from.people:
 		var p := Person.new()
 		fill(p, e)
 		all.append(p)
 		by_id[p.id] = p
+		if exact:
+			continue
 		if p.state == "held":
 			p.state = "up"
 		if p.state in ["up", "down"]:

@@ -136,7 +136,7 @@ func put(id: String, kind: String, at: Vector2, facing_: float, look: Dictionary
 	b.kind = kind
 	b.at = at
 	b.facing = facing_
-	b.look = look
+	b.look = look.duplicate()      # theirs may change later, and nothing here may hang on somebody else's data
 	b.car = kind == "car"
 	b.solid = kind in ["hero", "infected", "person"]
 	if b.car and wheels:
@@ -426,6 +426,69 @@ func _plan(b: OurBody, to: Vector2) -> void:
 	b.stuck = 0.0
 	b.path = _path(b.at, to)
 	b.going = b.path.size() > 0 and b.at.distance_to(b.path[-1]) > 0.05
+
+
+# ---------------------------------------------------------------- saving in the middle (rules/saving.gd)
+
+func save() -> Dictionary:
+	var out := {"doors": {}, "near": _near.duplicate(), "bodies": []}
+	for id in _doors:
+		out.doors[id] = _doors[id].open
+	for b in bodies.values():
+		var e := _fields(b)
+		e.wheels = _fields(b.wheels) if b.wheels else {}
+		out.bodies.append(e)
+	return out
+
+
+func unfit(from) -> String:
+	var shape = load("res://dead_ground/rules/shape.gd")
+	var no: String = shape.wrong(from, save(), ["bodies"])
+	if no == "" and (from.doors.keys() != _doors.keys() or not from.doors.values().all(func(x): return x is bool) or from.bodies.size() > 3000):
+		no = "other doors"
+	var like := _fields(OurBody.new())
+	like.wheels = {}
+	var rolls := _fields(wheels.new()) if wheels else {}
+	for e in from.bodies if no == "" else []:
+		no = shape.wrong(e, like)
+		if no == "" and not e.wheels.is_empty():
+			no = shape.wrong(e.wheels, rolls)
+			if no == "" and not e.wheels._points.is_empty() and (e.wheels._points.size() != e.wheels._far.size() or e.wheels._seg < 0 or e.wheels._seg > e.wheels._points.size()):
+				no = "a way that can't be"
+		if no == "" and (e.step < 0 or e.going and not e.car and e.step >= e.path.size() or not Array(e.cells).all(func(c): return c >= 0 and c < _full.size())):
+			no = "a step that can't be"
+		if no != "":
+			break
+	return no
+
+
+func load(from: Dictionary) -> void:
+	for id in bodies.keys():
+		take(id)
+	for id in from.doors:
+		door(id, from.doors[id])
+	for e in from.bodies:
+		var b := OurBody.new()
+		for k in e:
+			if k != "wheels" and k in b:
+				b.set(k, e[k])
+		if not e.wheels.is_empty() and wheels:
+			b.wheels = wheels.new()
+			for k in e.wheels:
+				if k in b.wheels:
+					b.wheels.set(k, e.wheels[k])
+		_fill(b.cells, 1)
+		bodies[b.id] = b
+	_near = from.near
+
+
+func _fields(o: Object) -> Dictionary:
+	var out := {}
+	for v in o.get_property_list():
+		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var x = o.get(v.name)
+			out[v.name] = x.duplicate(true) if x is Dictionary or x is Array else x
+	return out
 
 
 # ---------------------------------------------------------------- ways

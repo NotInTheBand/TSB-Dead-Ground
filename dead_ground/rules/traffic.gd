@@ -1678,26 +1678,42 @@ func fright_off(car: String) -> void:
 const KEPT := ["broken", "gone", "_time", "_n", "_made", "_held", "_asks", "_parking", "_next_in", "_next_out", "_more", "_lines", "_struck"]
 
 
-func save() -> Dictionary:
+func unfit(from: Dictionary, exact: bool) -> String:
+	var no: String = _people._unfit(self, from, "cars", Car.new(), exact)
+	if no == "" and from.cars.any(func(c): return not _d.kinds.has(c.kind)):
+		no = "a car of no kind"
+	return no
+
+
+func save(exact := false) -> Dictionary:
 	var out := {"dice": _dice.state, "cars": all.map(func(c): return _people.copy_of(c))}
 	for k in KEPT:
 		var v = get(k)
 		out[k] = v.duplicate(true) if v is Dictionary or v is Array else v
+	if exact:
+		out.infected = _infected.duplicate(true)
 	return out
 
 
-func put_back(from: Dictionary) -> void:
+func put_back(from: Dictionary, exact := false) -> void:
 	for c in all:
-		_body.take(c.id)
+		if not exact:
+			_body.take(c.id)
 	all = []
 	cars = {}
 	_dice.state = from.dice
 	for k in KEPT:
 		var v = from[k]
 		set(k, v.duplicate(true) if v is Dictionary or v is Array else v)
+	if exact:
+		_infected = from.infected.duplicate(true)
 	for e in from.cars:
 		var c := Car.new()
 		_people.fill(c, e)
+		if exact:
+			all.append(c)
+			cars[c.id] = c
+			continue
 		if c.hero:
 			c.hero = false
 			c.driver = ""
