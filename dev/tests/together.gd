@@ -859,10 +859,10 @@ func _hire(g) -> void:
 	g.w.wish("p1", {"do": "counter", "how": "buy"})
 	g.pass_time(0.5)
 	kit.ok("the man is theirs", q.view("").me.get("men", []).map(func(m): return m.id) == [man])
-	q.wish("", {"do": "men", "who": man, "how": "hold"})
+	q.wish("", {"do": "hold", "who": man})
 	g.pass_time(0.5)
 	kit.ok("and hears them", crew.hired.m[man].order == "hold" and q.view("").me.men[0].does == "hold")
-	q.wish("", {"do": "men", "who": man + ",nobody", "how": "watch", "at": g.w.plain(at)})
+	q.wish("", {"do": "look", "who": man + ",nobody", "at": g.w.plain(at)})
 	g.pass_time(0.5)
 	kit.ok("also with a place", q.view("").me.men[0].does == "watch")
 
