@@ -1,0 +1,12 @@
+{
+  "note": "A made-up piece of town for the tests of people and traffic: two crossings, a square, two ways out. Metres.",
+  "roads": {
+    "nodes": {"north": [-20, -110], "a": [-20, -40], "west": [-110, -40], "b": [-20, 40], "c": [70, 40], "d": [70, -40], "south": [70, 130], "east": [150, 40], "b_west": [-110, 40]},
+    "roads": [["north", "a"], ["west", "a"], ["a", "b"], ["b", "c"], ["a", "d"], ["d", "c"], ["c", "south"], ["c", "east"], ["b", "b_west"]],
+    "exits": ["south", "east"]
+  },
+  "places": {"shop": [-8, -20], "bus_stop": [-12, 10], "bench": [20, 5], "church": [40, -15], "yard": [10, 60], "corner": [-32, -50], "kiosk": [60, 25], "out_south": [78, 125], "out_east": [145, 50]},
+  "exits": ["out_south", "out_east"],
+  "boxes": [[-5, -32, 14, 9], [-4, 18, 18, 14], [30, 12, 14, 10], [28, -34, 12, 10], [-45, -30, 16, 12], [-48, 0, 18, 26], [80, -34, 16, 40], [-10, 52, 14, 10], [30, 52, 18, 12], [84, 52, 20, 14]],
+  "parked": [["beige", "small_car", [-14.8, -10], 1.571, "vera"], ["van", "post_van", [30, 45.2], 0, "ivan"], ["blue", "small_car", [10, -34.8], 3.1416, "town_3"]]
+}

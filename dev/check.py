@@ -4,7 +4,7 @@ import argparse, concurrent.futures, os, re, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-TOOLS = {"bot", "kit", "other_body", "plays", "try_out", "duels"}   # lie among the tests, but are none
+TOOLS = {"small_world", "saving", "plays", "bot", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
 SLOW = {"bots", "leak", "speed"}
 
 p = argparse.ArgumentParser()

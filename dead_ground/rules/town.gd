@@ -90,6 +90,18 @@ func load_state(from: Dictionary) -> String:
 	return ""
 
 
+## The scene is over. World, town, people and cars hold on to each other, so nobody would ever be let go of otherwise.
+func close() -> void:
+	_w.guests.erase(self)
+	_parts.clear()
+	people._parts = {}
+	traffic._parts = {}
+	traffic._people = null
+	people = null
+	traffic = null
+	_w = null
+
+
 func tick(w, dt: float) -> void:
 	# The world keeps a copy at every stove and puts it back when nobody is left. So does the town.
 	if not is_same(w.s, _state):
@@ -392,16 +404,23 @@ func me(_w2, h: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- the scene's course
 
-## `do`: {"tell": id or "all", "what": {...}}, {"bring": n, "at", "day", "fear"}, {"flee": true}, {"car": id, "change": {...}}
+## `do`: {"tell": id or "all", "what": {...}}, {"bring": n, "at", "day", "fear"}, {"flee": true}, {"car": id, "change": {...}},
+## {"silence": zone, "seconds"}, {"hush": true} ends every talk that goes on, such as the radio's
 func do(_w2, d: Dictionary, _who: String) -> bool:
 	if d.has("tell"):
-		people.tell(d.tell, d.what)
+		people.tell(d.tell, d.what, d.get("near", []))
 	elif d.has("bring"):
 		people.bring(int(d.bring), d.at, d.get("day", "leave"), float(d.get("fear", 0.0)))
 	elif d.has("flee"):
 		traffic.flee()
 	elif d.has("car"):
 		traffic.change(d.car, d.change)
+	elif d.has("silence"):
+		people.silence(d.silence, float(d.seconds))
+	elif d.has("hush"):
+		for t in _w.s.talks:
+			_w.s.talked[t.id] = true
+		_w.s.talks = []
 	else:
 		return false
 	return true

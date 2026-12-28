@@ -119,29 +119,87 @@ static func load_state(w, d: Dictionary) -> String:
 	return ""
 
 
-## As text for a file, and back: {} if it can't be read. JSON has no word for "endless", and `from_native` gives every text a
-## letter in front, so a plain "inf" can't be anything else.
+## As text for a file, and back: {} if it can't be read. JSON has no word for "endless", and writes numbers with a digit too
+## few, after which a match would go another way. So those that wouldn't come back are written as their bytes: "#" and 16 letters.
+## Nothing of ours is a StringName, and `from_native` puts a sign in front of every text, so neither can be anything else.
 static func to_text(d: Dictionary) -> String:
-	return JSON.stringify(_endless(JSON.from_native(d), INF, "inf"), "", false, true)
+	return JSON.stringify(_exact(JSON.from_native(_held(d)), JSON.new()), "", false, true)
 
 
 static func from_text(text: String) -> Dictionary:
 	var json := JSON.new()
 	if text.length() > 16000000 or json.parse(text) != OK:
 		return {}
-	var d = JSON.to_native(_endless(json.data, "inf", INF))
+	var d = _let_go(JSON.to_native(_numbers(json.data)))
 	return d if d is Dictionary else {}
 
 
-static func _endless(x, from, to):
+## The numbers that stand for themselves, before `from_native` makes texts of them. What it gives back is a copy.
+static func _held(x):
+	if x is Dictionary and not x.is_typed():
+		var out := {}
+		for k in x:
+			out[k] = _held(x[k])
+		return out
+	if x is Array and not x.is_typed():
+		return x.map(_held)
+	if x is float and is_finite(x) and str(x).to_float() != x:
+		return StringName(_as_bytes(x))
+	return x
+
+
+static func _let_go(x):
+	if x is Dictionary and not x.is_typed():
+		for k in x:
+			x[k] = _let_go(x[k])
+	elif x is Array and not x.is_typed():
+		for i in x.size():
+			x[i] = _let_go(x[i])
+	elif x is StringName:
+		return _from_bytes(x)
+	return x
+
+
+static func _as_bytes(x: float) -> String:
+	return "#" + PackedFloat64Array([x]).to_byte_array().hex_encode()
+
+
+## null if it is no number.
+static func _from_bytes(x: String):
+	if x.length() != 17 or x[0] != "#" or not x.substr(1).is_valid_hex_number():
+		return null
+	var n: float = x.substr(1).hex_decode().decode_double(0)
+	return n if is_finite(n) else null
+
+
+## The numbers inside places and the like, which `from_native` leaves as they are.
+static func _exact(x, reader: JSON):
 	if x is Dictionary:
 		for k in x:
-			x[k] = _endless(x[k], from, to)
+			x[k] = _exact(x[k], reader)
 	elif x is Array:
 		for i in x.size():
-			x[i] = _endless(x[i], from, to)
-	elif typeof(x) == typeof(from) and x == from:
-		return to
+			x[i] = _exact(x[i], reader)
+	elif x is float:
+		if x == INF:
+			return "inf"
+		if x != roundf(x) and (reader.parse(JSON.stringify(x, "", false, true)) != OK or reader.data != x):
+			return _as_bytes(x)
+	return x
+
+
+static func _numbers(x):
+	if x is Dictionary:
+		for k in x:
+			x[k] = _numbers(x[k])
+	elif x is Array:
+		for i in x.size():
+			x[i] = _numbers(x[i])
+	elif x is String:
+		if x == "inf":
+			return INF
+		if x.begins_with("#"):
+			return _from_bytes(x)
 	return x
 
 
