@@ -127,6 +127,7 @@ func left(w, h: Dictionary) -> void:
 func take_up() -> void:
 	_link()
 	_w.s.crew.holds = {}
+	world._seats = {}
 	for id in world.men:
 		var man: Dictionary = world.men[id]
 		_w.body.take(id)
@@ -209,7 +210,7 @@ func tick(w, dt: float) -> void:
 
 
 func ids() -> Array:
-	return world.men.keys()
+	return world.men.keys().filter(func(id): return not world.rides(id))
 
 
 func shown(w, id: String) -> Dictionary:
@@ -228,7 +229,7 @@ func shown(w, id: String) -> Dictionary:
 func prey(_w2) -> Array:
 	var out := []
 	for id in world.men:
-		if world.men[id].up:
+		if world.men[id].up and not world.rides(id):
 			out.append({"id": id, "at": world.men[id].at, "loud": 0.0})
 	return out
 

@@ -331,7 +331,7 @@ crew.setup(w, kept = {})                       # after w.setup. kept: what crew.
 | `hold` | Stops where he is. |
 | `look` `at` | Looks there from where he stands, until he gets another order. This is the order Look, sent once. What the pointer sends all the time goes without `who`, only while one's own person is chosen; when they are chosen no more, send `{"do": "look"}` once without `at`, and they look where they go. |
 | `help` `target` | The nearest one gets a player up. For a hired man who is down it takes one's own person and a triage kit. |
-| `use` `target` (a car), `how: "ride"` | Not built yet: hired men stay beside the road. |
+| `use` `target` (a car), `how: "ride"` | Only for one's own person. Hired men who follow get in by themselves when their player sits in a car that stands, as long as there are seats, and get out with them. Any order that sends one somewhere takes him out, if the car stands. |
 | `fire`, `hold_fire` (only with `who`) | May shoot, or not. |
 
   The answer is "" if anybody can do it. Whoever is more than 40 m away doesn't hear it: news `not_heard`. Choosing, the box and the camera belong to the window, the rules know nothing of them.

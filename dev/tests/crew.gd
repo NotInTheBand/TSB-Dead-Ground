@@ -243,3 +243,52 @@ func _try_cost() -> void:
 		took += Time.get_ticks_usec() - from
 	print("the crew: %.2f ms a tick" % (took / 200000.0))
 	kit.ok("quick enough", took / 200000.0 < 1.5)
+
+
+## Hired men get in with their player, ride along, and get out with them. Nobody gets at them in there.
+func _try_ride() -> void:
+	var scene: Dictionary = kit.lib.json("data/scenes/echo_eve")
+	var cars := [{"id": "ours", "kind": "small_car", "at": [-46, 6], "facing": PI, "players": true}]
+	var made: Array = kit.scene_with_all("echo_eve", 1, 1, {}, {"cars": cars, "course": [], "folk": {}})
+	w = made[0]
+	crew = made[2]
+	for man in ["timur", "zakhar"]:
+		crew.world.put(man, {"at": [-40, 9], "side": "ru", "look": {}})
+		crew.hiring.m.hired[man] = "p1"
+		crew.hired.join(man)
+	var h: Dictionary = w.s.heroes.p1
+	w.body.take("p1")
+	w.body.put("p1", "hero", Vector2(-43, 8), 0.0, {})
+	kit.run(w, 1.0)
+	var car = made[1].traffic.cars.ours
+	kit.ok("the player goes to the car", w.wish("p1", {"do": "use", "target": "ours", "how": "drive"}) == "")
+	kit.run(w, 8.0)
+	kit.ok("at the wheel", car.driver == "p1")
+	kit.ok("both men sit in it %s" % [car.riders], car.riders.size() == 2 and crew.world.rides("timur") and crew.world.rides("zakhar"))
+	kit.ok("nobody can get at them", crew.prey(w).all(func(e): return not e.id in ["timur", "zakhar"]))
+	kit.ok("they are no figures beside it", not "timur" in crew.ids())
+	var from: Vector2 = car.at
+	w.wish("p1", {"do": "go", "at": [-90, -4]})
+	kit.run(w, 9.0)
+	kit.ok("they go where the car goes (%.0f m)" % car.at.distance_to(from), car.at.distance_to(from) > 12.0 and crew.world.at("timur").distance_to(car.at) < 2.0)
+	w.wish("p1", {"do": "hold"})
+	kit.run(w, 5.0)
+	w.wish("p1", {"do": "use", "target": "ours", "how": "out"})
+	kit.run(w, 3.0)
+	kit.ok("and get out with their player", car.riders.is_empty() and not crew.world.rides("timur") and crew.world.at("timur").distance_to(h.at) < 8.0)
+	w.wish("p1", {"do": "use", "target": "ours", "how": "in"})
+	kit.run(w, 7.0)
+	kit.ok("in once more", car.riders.size() == 3)
+	# saved in the car, they sit in it again
+	var keeping = kit.lib.of("rules/keeping")
+	var text: String = keeping.to_text(keeping.save(w))
+	crew.world.alight("timur")
+	kit.run(w, 0.5)
+	kit.ok("the save goes back in", keeping.load_state(w, keeping.from_text(text)) == "")
+	kit.run(w, 0.5)
+	car = made[1].traffic.cars.ours
+	kit.ok("all three sit as they did", car.riders.size() == 3 and crew.world.rides("timur") and crew.world.at("timur").distance_to(car.at) < 2.0)
+	kit.ok("one may be sent out alone", w.wish("p1", {"do": "go", "at": w.plain(car.at + Vector2(0, 8)), "who": "zakhar"}) == "")
+	kit.run(w, 6.0)
+	kit.ok("the other one stays in", not crew.world.rides("zakhar") and crew.world.rides("timur"))
+	made[1].close()

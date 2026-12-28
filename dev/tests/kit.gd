@@ -43,8 +43,9 @@ func world(scene: Dictionary, roles := ["driver"], seed_ := 1):
 
 
 ## A whole scene with every guest that it asks for: [world, town, crew, refugees]. Close them afterwards, the last one first.
-func scene_with_all(id: String, players := 1, seed_ := 1, kept := {}) -> Array:
+func scene_with_all(id: String, players := 1, seed_ := 1, kept := {}, change := {}) -> Array:
 	var scene: Dictionary = lib.json("data/scenes/" + id)
+	scene.merge(change, true)
 	var body = lib.of("body_yard/ground").new()
 	body.wheels = lib.of("body_yard/wheels")
 	body.setup(scene)
