@@ -4,9 +4,10 @@ extends RefCounted
 ##   town.setup(w, seed)          # after w.setup. Puts itself into w.guests
 ## people.gd and traffic.gd know nothing of the world. All they get and give goes through here.
 
-const PART := "rules/town"
+const KIND := "town"
 const HEAR := ["engine"]         # too many for the players' news. They see and hear the car itself
 
+var Shape = load("res://dead_ground/rules/shape.gd")
 var people
 var traffic
 
@@ -48,6 +49,18 @@ func setup(w, seed_: int, kept := {}) -> void:
 	_gather()
 
 
+## The scene is over. World, town, people and cars hold on to each other, so nobody would ever be let go of otherwise.
+func close() -> void:
+	_w.guests.erase(self)
+	_parts.clear()
+	people._parts = {}
+	traffic._parts = {}
+	traffic._people = null
+	people = null
+	traffic = null
+	_w = null
+
+
 func tick(w, dt: float) -> void:
 	# The world keeps a copy at every stove and puts it back when nobody is left. So does the town.
 	if not is_same(w.s, _state):
@@ -61,9 +74,23 @@ func tick(w, dt: float) -> void:
 	_hold_on()
 	people.tick(dt)
 	traffic.tick(dt)
+	_break_through()
 	_ride()
 	if w.turn % 4 == 0:
 		_gather()
+
+
+## A shut gate doesn't stop a player's car that has some way on it. The car isn't better for it.
+func _break_through() -> void:
+	for c in traffic.all:
+		if not c.hero or absf(c.speed) < 2.0:
+			continue
+		var front: Vector2 = c.at + c.nose * (c.half if c.speed > 0.0 else -c.half)
+		for id in _w.s.doors:
+			var d: Dictionary = _w.s.doors[id]
+			if not d.open and d.from.distance_to(d.to) > c.wide * 2.0 and front.distance_to(Geometry2D.get_closest_point_to_segment(front, d.from, d.to)) < 1.0:
+				_w.doors.fall(_w, id)
+				traffic.hit(c.id, 12.0)
 
 
 ## The world as people and drivers see it.
@@ -102,6 +129,43 @@ func _back() -> void:
 	_look()
 	_gather()
 	_kept = _w.saved
+
+
+# ---------------------------------------------------------------- saving in the middle (rules/keeping.gd)
+
+func save() -> Dictionary:
+	return {"people": people.save(true), "traffic": traffic.save(true), "copy": _copy.duplicate(true), "holds": _holds.duplicate(), "coming": _coming.duplicate(true),
+		"infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true), "ids": _ids.duplicate()}
+
+
+func unfit(from: Dictionary, _s: Dictionary) -> String:
+	var now := save()
+	var no: String = Shape.wrong(from, now, ["people", "traffic", "copy"])
+	for one in [from, from.get("copy")]:
+		if no == "" and (not one is Dictionary or not one.get("people") is Dictionary or not one.get("traffic") is Dictionary):
+			no = "people or cars are missing"
+		if no == "":
+			no = people.unfit(one.people, one == from)
+		if no == "":
+			no = traffic.unfit(one.traffic, one == from)
+	if no == "" and not from.ids.all(func(id): return id is String):
+		no = "somebody without a name"
+	return no
+
+
+## `whole`: the body has put itself back.
+func load(from: Dictionary, whole: bool) -> void:
+	_state = _w.s
+	_kept = _w.saved
+	_copy = from.copy
+	people.put_back(from.people, whole)
+	traffic.put_back(from.traffic, whole)
+	_holds = from.holds if whole else {}
+	_coming = from.coming
+	_infected = from.infected
+	_heroes = from.heroes
+	_prey = from.prey
+	_ids = from.ids
 
 
 # ---------------------------------------------------------------- what the world asks
@@ -235,6 +299,17 @@ func wish(w, h: Dictionary, what: Dictionary):
 		var how: String = "drive" if what.get("how", "") == "drive" else "in"
 		if not h.seen.has(c.id):
 			return "You don't see that"
+		if what.get("how", "") == "fit":
+			var hand = at_hand(w, h)
+			if hand == null or hand.target != c.id or c.needs == "":
+				return "Not here"
+			if w.things.has(h, c.needs) == 0:
+				return traffic.lacks(h.id, c.id)
+			_coming.erase(h.id)
+			h.want = {}
+			w.body.stop(h.id)
+			w.things._do(w, h, "fit", hand.verbs[0].label, hand.verbs[0].seconds, c.id, h.at)
+			return ""
 		_coming[h.id] = {"car": c.id, "how": how}
 		h.doing = {}
 		h.want = {"kind": "go", "at": traffic.door(c.id), "run": bool(what.get("run", false))}
@@ -317,7 +392,7 @@ func at_hand(_w2, h: Dictionary):
 		var verbs := [_verb("out", "Get out", 0.5, 4.0, absf(c.speed) < 2.0, "It is moving too fast")]
 		if c.driver == h.id:
 			if not c.engine:
-				verbs.push_front(_verb("start", "Start it", traffic.start_seconds(inside), traffic._d.loud.start, c.fuel and c.needs == "", "The tank is empty" if not c.fuel else "It lacks something"))
+				verbs.push_front(_verb("start", "Start it", traffic.start_seconds(inside), traffic._d.loud.start, c.fuel and c.needs == "", "The tank is empty" if not c.fuel else traffic.lacks(h.id, inside)))
 			verbs.append(_verb("horn", "Horn", 0.0, traffic._d.loud.horn, true, ""))
 			if c.engine:
 				verbs.append(_verb("off", "Turn it off", 0.0, 0.0, true, ""))
@@ -334,9 +409,24 @@ func at_hand(_w2, h: Dictionary):
 	if best == null:
 		return null
 	var full: bool = best.riders.size() >= best.seats - 1
+	if best.needs != "":
+		return {"target": best.id, "label": traffic._d.kinds[best.kind].label, "verbs": [
+			_verb("fit", "Put the %s in" % str(_w.things_data.get(best.needs, {}).get("name", best.needs)).to_lower(), 4.0, 6.0, _w.things.has(h, best.needs) > 0, traffic.lacks(h.id, best.id)),
+			_verb("in", "Get in", 0.5, 4.0, not full, "It is full")]}
 	return {"target": best.id, "label": traffic._d.kinds[best.kind].label, "verbs": [
 		_verb("drive", "Drive", traffic.start_seconds(best.id), 0.0 if best.engine else traffic._d.loud.start, best.driver == "", "Somebody sits at the wheel"),
 		_verb("in", "Get in", 0.5, 4.0, not full, "It is full")]}
+
+
+## Somebody has put into a car what it lacked.
+func done(w, h: Dictionary, what: Dictionary) -> bool:
+	var c = traffic.cars.get(what.target)
+	if what.how != "fit" or c == null:
+		return false
+	if c.needs != "" and w.things.has(h, c.needs) > 0:
+		w.things.spend(h, c.needs, 1)
+		c.needs = ""
+	return true
 
 
 func _verb(how: String, label: String, seconds: float, loud: float, can: bool, why: String) -> Dictionary:
@@ -354,22 +444,30 @@ func me(_w2, h: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- the scene's course
 
-## `do`: {"tell": id or "all", "what": {...}}, {"bring": n, "at", "day", "fear"}, {"flee": true}, {"car": id, "change": {...}}
+## `do`: {"tell": id or "all", "what": {...}}, {"bring": n, "at", "day", "fear"}, {"flee": true}, {"car": id, "change": {...}},
+## {"silence": zone, "seconds"}, {"hush": true} ends every talk that goes on, such as the radio's
 func do(_w2, d: Dictionary, _who: String) -> bool:
 	if d.has("tell"):
-		people.tell(d.tell, d.what)
+		people.tell(d.tell, d.what, d.get("near", []))
 	elif d.has("bring"):
 		people.bring(int(d.bring), d.at, d.get("day", "leave"), float(d.get("fear", 0.0)))
 	elif d.has("flee"):
 		traffic.flee()
 	elif d.has("car"):
 		traffic.change(d.car, d.change)
+	elif d.has("silence"):
+		people.silence(d.silence, float(d.seconds))
+	elif d.has("hush"):
+		for t in _w.s.talks:
+			_w.s.talked[t.id] = true
+		_w.s.talks = []
 	else:
 		return false
 	return true
 
 
-## `when`: "fled": true, "afraid": 0.0 to 1.0 (share of the town), "fate": [id, "infected" | "dead" | "away"], "in_car": id or "any"
+## `when`: "fled": true, "afraid": 0.0 to 1.0 (share of the town), "fate": [id, "infected" | "dead" | "away"], "in_car": id or "any",
+## "person_at": [id, [x, z], metres], "fitted": car (it lacks nothing any more), "runs": car (its engine does)
 func when(w, k: String, v):
 	match k:
 		"fled":
@@ -378,6 +476,12 @@ func when(w, k: String, v):
 			return people.share_afraid() >= float(v)
 		"fate":
 			return people.fates.get(v[0], "") == v[1]
+		"person_at":
+			return people.by_id.has(v[0]) and people.by_id[v[0]].state == "up" and people.by_id[v[0]].at.distance_to(Vector2(v[1][0], v[1][1])) <= v[2]
+		"fitted":
+			return traffic.cars.has(v) and traffic.cars[v].needs == ""
+		"runs":
+			return traffic.cars.has(v) and traffic.cars[v].engine
 		"in_car":
 			return w.s.heroes.values().any(func(h): return h.get("car", "") != "" and (v is String and v == "any" or h.car == v))
 	return null
@@ -385,46 +489,3 @@ func when(w, k: String, v):
 
 func keep() -> Dictionary:
 	return people.keep()
-
-
-# ---------------------------------------------------------------- saving in the middle
-
-func save() -> Dictionary:
-	return {"people": people.whole_of(people), "traffic": people.whole_of(traffic), "infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true),
-		"ids": _ids.duplicate(), "holds": _holds.duplicate(), "coming": _coming.duplicate(true), "copy": _copy.duplicate(true),
-		# whether the world has kept or put back a copy that hasn't been noticed here yet
-		"kept": is_same(_w.saved, _kept), "same": is_same(_w.s, _state)}
-
-
-## Once the world has its own state again. `body`: whether the body is loaded by itself.
-func load(from: Dictionary, body: bool) -> bool:
-	for part in [[from.people, people], [from.traffic, traffic]]:
-		if not _w.lib.of("rules/saving").fits(part[0], people.whole_of(part[1])) or part[0].everybody.any(func(e): return not e is Dictionary or not e.get("id") is String):
-			return false
-	people.load_whole(from.people, body)
-	traffic.load_whole(from.traffic, body)
-	_infected = from.infected
-	_heroes = from.heroes
-	_prey = from.prey
-	_ids = from.ids
-	_holds = from.holds
-	_coming = from.coming
-	_copy = from.copy
-	_kept = _w.saved if from.kept else null
-	_state = _w.s if from.same else null
-	if not body:
-		_holds = {}
-		for h in _w.s.heroes.values():
-			if h.get("car", "") != "":
-				h.car = ""
-	return true
-
-
-## Clothes and paint are one thing for the body and for us, so that somebody who picks up a bag has it in the picture, too.
-func body_is_back() -> void:
-	if not "bodies" in _w.body:
-		return
-	for all in [people.all, traffic.all]:
-		for one in all:
-			if _w.body.bodies.has(one.id):
-				_w.body.bodies[one.id].look = one.look

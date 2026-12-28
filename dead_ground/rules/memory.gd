@@ -43,25 +43,29 @@ func forget() -> void:
 	_now = {}
 
 
-## For a save, for JSON. The shade is part of what a player knows.
-func save() -> Dictionary:
-	var out := {}
-	for id in _kept:
-		out[id] = {"what": _kept[id].what.duplicate(true), "time": _kept[id].time}
-	return out
-
-
-func load(from: Dictionary) -> void:
-	forget()
-	for id in from:
-		var e = from[id]
-		if e is Dictionary and e.get("time") is float and e.get("what") is Dictionary and e.what.get("at") is Array and e.what.at.size() == 2 and e.what.at.all(func(x): return x is float or x is int):
-			_kept[id] = e.duplicate(true)
-
-
 ## A little less than what is really seen, so that nobody goes from the shade because of a rounded number.
 static func looks_at(at: Vector2, facing: float, sight: Dictionary, there: Vector2) -> bool:
 	var far := at.distance_to(there)
 	if far < sight.near * 0.9:
 		return true
 	return far < sight.far * 0.97 and absf(angle_difference(facing, (there - at).angle())) < sight.wide / 2.0 - 0.03
+
+
+## The shade is part of a save in the middle: what this player saw and doesn't see now.
+func save() -> Dictionary:
+	return {"kept": _kept.duplicate(true), "now": _now.duplicate(true), "time": _time}
+
+
+## "" or why not. It may come from another computer, so only entries that can be drawn.
+func load_state(from: Dictionary) -> String:
+	if not from.get("kept") is Dictionary or not from.get("now") is Dictionary or not from.get("time") is float or from.kept.size() > 4000:
+		return "what was seen isn't in the save"
+	for id in from.kept:
+		var e = from.kept[id]
+		if not id is String or not e is Dictionary or not e.get("time") is float or not e.get("what") is Dictionary or not e.what.get("kind") is String \
+				or not e.what.get("look", {}) is Dictionary or not e.what.get("at") is Array or e.what.at.size() != 2 or not e.what.at.all(func(n): return n is float and is_finite(n)):
+			return "what was seen can't be read"
+	_kept = from.kept.duplicate(true)
+	_now = from.now.duplicate(true)
+	_time = from.time
+	return ""

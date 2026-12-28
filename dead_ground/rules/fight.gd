@@ -13,7 +13,7 @@ static func attack(w, h: Dictionary, dt: float) -> void:
 	var at: Vector2
 	if want.has("target"):
 		i = w.s.infected.get(want.target)
-		if i == null or i.state == "dead":
+		if i == null or i.state == "dead" and not i.doubt:
 			h.want = {}
 			return
 		if h.seen.has(i.id):
@@ -108,7 +108,7 @@ static func swing(w, h: Dictionary, i) -> void:
 	w.act(h.id, "blow", 0.5)
 	# asked before the noise of the blow wakes it
 	# One that goes to a noise or hammers at a door doesn't know of you either, if you are behind it
-	var unaware: bool = i != null and (i.state in ["idle", "lying", "rising"] or i.state in ["come", "linger", "beat"] and i.reel <= 0.0
+	var unaware: bool = i != null and (i.state in ["idle", "lying", "rising", "dead"] or i.state in ["come", "linger", "beat"] and i.reel <= 0.0
 		and absf(angle_difference(i.facing, (h.at - i.at).angle())) > 1.7)
 	w.noise.make(w, "blow", h.at, w.numbers.loud.blow, h.id)
 	if i == null:

@@ -58,11 +58,20 @@ static func has(h: Dictionary, thing: String) -> int:
 static func spend(h: Dictionary, thing: String, count: int) -> void:
 	for n in range(h.bag.size() - 1, -1, -1):
 		var b: Dictionary = h.bag[n]
-		if count > 0 and b.get("thing", "") == thing:
+		if count > 0 and b.get("thing", "") == thing and b.count > 0:
 			var now := mini(count, b.count)
 			b.count -= now
 			count -= now
 			if b.count <= 0:
+				h.bag[n] = {}
+	_tidy(h, thing)
+
+
+## A heavy thing lies in one place of the bag and fills others, which hold it with a count of 0. Without it they are free.
+static func _tidy(h: Dictionary, thing: String) -> void:
+	if has(h, thing) == 0:
+		for n in h.bag.size():
+			if h.bag[n].get("thing", "") == thing:
 				h.bag[n] = {}
 
 
@@ -82,6 +91,14 @@ static func give(w, h: Dictionary, thing: String, count: int, rounds := -1) -> i
 			return count
 		return count - 1
 	var stack := int(w.things_data.get(thing, {}).get("stack", 1))
+	var places := int(w.things_data.get(thing, {}).get("places", 1))
+	if places > 1:
+		var free: Array = range(h.bag.size()).filter(func(n): return h.bag[n].is_empty())
+		if count < 1 or free.size() < places or has(h, thing) > 0:
+			return count
+		for k in places:
+			h.bag[free[k]] = {"thing": thing, "count": 1 if k == 0 else 0}
+		return count - 1
 	for b in h.bag:
 		if count > 0 and b.get("thing", "") == thing and b.count < stack:
 			var now := mini(count, stack - b.count)
@@ -109,7 +126,10 @@ static func drop(w, h: Dictionary, n: int) -> String:
 	if n < 0 or n >= h.bag.size() or h.bag[n].is_empty():
 		return "Nothing there"
 	var b: Dictionary = h.bag[n]
+	if b.count == 0:
+		return drop(w, h, h.bag.find_custom(func(o): return o.get("thing", "") == b.thing and o.count > 0))
 	h.bag[n] = {}
+	_tidy(h, b.thing)
 	lay(w, b.thing, b.count, h.at, {"rounds": b.rounds} if b.has("rounds") else {})
 	if b.thing == "overshoes" and has(h, "overshoes") == 0:
 		h.overshoes = false
@@ -302,13 +322,14 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 	if w.s.doors.has(target) and h.doors.has(target):
 		var d: Dictionary = w.s.doors[target]
 		var dn: Dictionary = n.doors
-		if d.broken:
+		if d.broken or d.kind == "wire":
 			return []
 		if d.stays != "":
 			return [_verb("open", "Open", dn.open, 0.0, false, d.stays)]
+		var swings: Array = d.swings if d.swings.size() == 2 else [dn.open, dn.open]
 		var bar: bool = d.bar and w.body.is_inside(h.at) != ""
 		if d.open:
-			var out := [_verb("close", "Close", dn.open, n.loud.door, not w.doors.is_blocked(w, target), "Somebody stands in it")]
+			var out := [_verb("close", "Close", swings[1], n.loud.door, not w.doors.is_blocked(w, target), "Somebody stands in it")]
 			if bar:
 				out.append(_verb("bar", "Close and bar", dn.bar, n.loud.door, out[0].can, out[0].why))
 			return out
@@ -326,7 +347,7 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 				out.append(_verb("pick", "Open it quietly", dn.pick, 0.0))
 			out.append(_verb("force", "Break it open", dn.crowbar, n.loud.crowbar, has(h, "crowbar") > 0, "Locked. You need a crowbar"))
 			return out
-		var both := [_verb("open", "Open", dn.open, n.loud.gate if d.kind == "gate" else n.loud.door)]
+		var both := [_verb("open", "Open", swings[0], n.loud.gate if d.kind == "gate" else n.loud.door)]
 		if bar:
 			both.append(_verb("bar", "Bar it", dn.bar, n.loud.door))
 		return both
@@ -381,7 +402,7 @@ static func at_hand(w, h: Dictionary):
 			best = id
 	for id in h.doors:
 		var far: float = h.at.distance_to(w.doors.beside(w, id, h.at)) + 0.1
-		if far < least and not w.s.doors[id].broken:
+		if far < least and not w.s.doors[id].broken and w.s.doors[id].kind != "wire":
 			least = far
 			best = id
 	if doing != "":
@@ -509,6 +530,10 @@ static func _finish(w, h: Dictionary, d: Dictionary) -> void:
 		_:
 			if w.s.spots.has(d.target):
 				_at_spot(w, h, w.s.spots[d.target], d.how)
+				return
+			for g in w.guests:
+				if g.has_method("done") and g.done(w, h, d):
+					return
 
 
 static func _at_spot(w, h: Dictionary, x: Dictionary, how: String) -> void:

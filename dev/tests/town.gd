@@ -32,12 +32,13 @@ func _outbreak(kit) -> void:
 	var made := _town(kit, scene)
 	var w = made[0]
 	var town = made[1]
+	town.people.hurt("wife", 200.0, true)  # so that at least one of them gets up again
 	var says := 0
 	var shown := {}
 	var took := 0
 	var ticks := 0
 	var most_infected := 0
-	for k in 20 * 240:
+	for k in 20 * 300:
 		w.body.tick(0.05)
 		w.tick(0.05)
 		if k == 200:

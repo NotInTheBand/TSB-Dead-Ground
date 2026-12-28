@@ -1,0 +1,288 @@
+extends RefCounted
+## What the crew's rules (jobs, hiring, hired, barks, chatter, posts, ice) ask, answered from the world and its body. They know
+## nothing of either, so each can be tried in a small made-up world (dev/tests/small_world.gd), which answers the same.
+## Whoever belongs to the crew (soldiers of both armies, hired men, the woman to be walked across) stands in `men`.
+
+const TRAIL := 60  ## points a player leaves behind, half a metre apart
+const REACHES := {"whisper": 8.0, "say": 22.0, "shout": 45.0}
+
+var w
+var crew
+var time: float:
+	get:
+		return w.time
+var men: Dictionary:  ## id -> {at, facing, side, up, health, speed, goal, look, name}
+	get:
+		return w.s.crew.men
+var _points := {}  ## name -> Vector2
+var _reach := {}  ## who -> [until, to, yes]: ways are dear, so an answer counts for a second
+
+
+func setup(world, crew_) -> void:
+	w = world
+	crew = crew_
+	for name in w.scene.crew.get("points", {}):
+		_points[name] = w.from_plain(w.scene.crew.points[name])
+
+
+## Somebody new, or the same one put there again.
+func put(id: String, e: Dictionary) -> void:
+	var at_: Vector2 = w.from_plain(e.at)
+	men[id] = {"at": at_, "facing": float(e.get("facing", 0.0)), "side": e.get("side", ""), "up": true, "health": 100.0, "speed": 0.0,
+		"goal": at_, "look": e.get("look", {}), "name": e.get("name", "")}
+	w.body.put(id, "person", at_, men[id].facing, men[id].look)
+
+
+## Before anybody thinks: where everybody is now.
+func tick(dt: float) -> void:
+	for id in men:
+		var man: Dictionary = men[id]
+		var now: Vector2 = w.body.where(id)
+		man.speed = now.distance_to(man.at) / dt
+		man.at = now
+		man.facing = w.body.facing(id)
+	for h in w.s.heroes.values():
+		var trail_: Array = w.s.crew.trails.get_or_add(h.id, [])
+		if trail_.is_empty() or trail_.back().distance_to(h.at) > 0.5:
+			if not trail_.is_empty():
+				w.s.crew.ways[h.id] = (h.at - trail_.back()).angle()
+			trail_.append(h.at)
+			if trail_.size() > TRAIL:
+				trail_.pop_front()
+
+
+func _hero(id: String) -> Variant:
+	return w.s.heroes.get(id)
+
+
+## ---- Who and where
+
+func roll() -> float:
+	return w.rng.randf()
+
+
+func has_place(name: String) -> bool:
+	return _points.has(name)
+
+
+func place(name: String) -> Vector2:
+	return _points[name]
+
+
+func heroes() -> Array:
+	return w.s.heroes.keys()
+
+
+func host() -> String:
+	return str(w.players[0].id)
+
+
+func is_there(id: String) -> bool:
+	return men.has(id) or w.s.heroes.has(id) or w.s.infected.has(id)
+
+
+func is_up(id: String) -> bool:
+	if men.has(id):
+		return men[id].up
+	var h = _hero(id)
+	return h != null and h.state == "up"
+
+
+func at(id: String) -> Vector2:
+	for part in [men, w.s.heroes, w.s.infected]:
+		if part.has(id):
+			return part[id].at
+	return Vector2.ZERO
+
+
+func look(id: String) -> float:
+	for part in [men, w.s.heroes, w.s.infected]:
+		if part.has(id):
+			return part[id].facing
+	return 0.0
+
+
+## Where somebody is walking to, or looking if they stand.
+func heading(id: String) -> float:
+	return w.s.crew.ways.get(id, look(id))
+
+
+func pace(id: String) -> float:
+	if men.has(id):
+		return men[id].speed
+	var h = _hero(id)
+	return h.moved if h != null else 0.0
+
+
+## Which army somebody is seen to belong to: "west", "ru" or "" for neither.
+func side(id: String) -> String:
+	if w.s.heroes.has(id):
+		return "west"
+	return men[id].side if men.has(id) and men[id].side in ["west", "ru"] else ""
+
+
+## Players and the men they lead.
+func party() -> Array:
+	return heroes() + crew.hired.m.keys().filter(is_there)
+
+
+func name_of(id: String) -> String:
+	var h = _hero(id)
+	return h.name if h != null else str(men.get(id, {}).get("name", ""))
+
+
+func carries(id: String, what: String) -> bool:
+	var h = _hero(id)
+	return h != null and w.things.has(h, what) > 0
+
+
+func trail(id: String, back: float) -> Vector2:
+	var points: Array = w.s.crew.trails.get(id, [])
+	var left := back
+	var last := at(id)
+	for i in range(points.size() - 1, -1, -1):
+		left -= last.distance_to(points[i])
+		last = points[i]
+		if left <= 0.0:
+			break
+	return last
+
+
+## ---- Moving
+
+func turn(id: String, to: float, _dt: float) -> void:
+	w.body.turn(id, to, deg_to_rad(240.0))
+
+
+func walk(id: String, to: Vector2, speed: float) -> void:
+	if not men.has(id):
+		return
+	var man: Dictionary = men[id]
+	# A goal that moves a little isn't worth a new way in every tick
+	if man.goal.distance_to(to) > 0.6 or not w.body.is_going(id):
+		man.goal = to
+	w.body.go(id, man.goal, speed)
+	w.act(id, "run" if speed > 2.6 else ("creep" if speed < 1.1 else "walk"))
+
+
+func stop(id: String) -> void:
+	if men.has(id):
+		if w.body.is_going(id):
+			w.body.stop(id)
+		if men[id].up and w.acting(id) in ["run", "creep", "walk"]:
+			w.act(id, "stand")
+		return
+	var h = _hero(id)
+	if h != null:
+		h.want = {}
+		w.body.stop(id)
+
+
+func can_reach(id: String, to: Vector2) -> bool:
+	var from := at(id)
+	if from.distance_to(to) < 1.0 or w.body.clear(from, to):
+		return true
+	var known: Array = _reach.get(id, [-1.0, to, true])
+	if w.time > known[0] or known[1].distance_to(to) > 3.0:
+		known = [w.time + 1.0, to, is_finite(w.body.way(from, to))]
+		_reach[id] = known
+	return known[2]
+
+
+func way_free(from: Vector2, to: Vector2) -> bool:
+	return w.body.clear(from, to)
+
+
+func nearest_free(p: Vector2) -> Vector2:
+	for ring in 8:
+		for i in 8:
+			var q := p + Vector2.from_angle(i * TAU / 8.0) * ring * 0.6
+			if w.body.is_free(q):
+				return q
+	return p
+
+
+func board(_id: String, _hero_id: String) -> void:
+	pass
+
+
+## ---- Seeing
+
+func wall_between(a: Vector2, b: Vector2) -> bool:
+	return not w.body.sees(a, b)
+
+
+func sees(id: String, look_: float, other: String, reach: float, wide: float) -> bool:
+	if not is_there(other):
+		return false
+	var from := at(id)
+	var d := at(other) - from
+	if d.length() > reach or (d.length() > 2.0 and absf(angle_difference(look_, d.angle())) > deg_to_rad(wide / 2.0)):
+		return false
+	return w.body.sees(from, from + d)
+
+
+## Somebody infected who is on their feet. Whoever lies there or only gets up isn't one yet.
+func is_foe(id: String) -> bool:
+	return w.s.infected.has(id) and not w.s.infected[id].state in ["dead", "lying"]
+
+
+func is_after(id: String) -> bool:
+	return w.infected.is_awake(w.s.infected[id])
+
+
+func foes_near(p: Vector2, reach: float) -> Array:
+	return w.s.infected.keys().filter(func(id): return is_foe(id) and w.s.infected[id].at.distance_squared_to(p) <= reach * reach)
+
+
+func friends_near(p: Vector2, reach: float) -> Array:
+	return (men.keys() + heroes()).filter(func(id): return at(id).distance_squared_to(p) <= reach * reach)
+
+
+func danger(p: Vector2, reach: float) -> bool:
+	return not foes_near(p, reach).is_empty()
+
+
+## Whether there is anything going on that ends small talk.
+func alarmed() -> bool:
+	return w.s.infected.values().any(func(i): return w.infected.is_awake(i))
+
+
+## ---- Doing
+
+func noise(p: Vector2, reach: float, kind: String, by: String) -> void:
+	w.noise.make(w, kind, p, reach, by, kind != "voice")
+
+
+func hit(id: String, damage: float, by: String) -> void:
+	if w.s.infected.has(id):
+		w.infected.hurt(w, w.s.infected[id], damage, at(by) if by != "" else at(id), by, 0.45, 0.25)
+	else:
+		harm(id, damage, by)
+
+
+## Hurts whoever it is, by the rules for them.
+func harm(id: String, damage: float, by: String) -> void:
+	var h = _hero(id)
+	if h != null:
+		w.hero.hurt(w, h, damage, by)
+	elif men.has(id):
+		crew.hurt(id, damage)
+	elif w.s.infected.has(id):
+		hit(id, damage, by)
+
+
+func say(id: String, words: String, small: String, how: String, _pause := 0.9) -> void:
+	var from := at(id)
+	var far: float = REACHES.get(how, 22.0)
+	var seconds: float = w.numbers.talk.seconds + w.numbers.talk.each_letter * maxi(words.length(), small.length())
+	for h in w.s.heroes.values():
+		if h.state == "dead" or h.at.distance_to(from) > far:
+			continue
+		var g: Dictionary = w.noise.guess(w, h, from, far)
+		w.tell(h.id, {"kind": "say", "who": id, "name": name_of(id), "how": "shout" if how == "shout" else "near", "text": words, "under": small,
+			"seconds": snappedf(seconds, 0.1), "at": w.plain(g.at), "off": snappedf(g.off, 0.1)})
+
+
+func tell(what: String, more: Dictionary) -> void:
+	crew.told(what, more)

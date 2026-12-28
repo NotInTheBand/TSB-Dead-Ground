@@ -22,21 +22,6 @@ w.over -> Dictionary               # everybody down is NOT over: it goes on from
 ```
 Same scene, seed and wishes: same result. Rules never read the clock of the computer.
 
-### Saving in the middle: `rules/saving.gd`
-```
-w.save() -> Dictionary             # at any moment between two ticks, also in a fight. JSON can hold it as it is
-var no = w.setup_saved(lib, body, scene, saved, players = [])      # instead of w.setup. "" or a sentence for the player
-      # body: fresh, after its own setup(scene). players: as in setup, with the ids of the save; only the names are taken
-saved.version  .scene  .place  .seconds  .players [{id, role, health, state}]     # for a menu. The rest is packed
-lib.of("rules/saving").why_not(saved, scene) -> String      # quick: only looks at the version and the place
-```
-- It goes on exactly as the match that was saved: same wishes, same result, dice included. People and cars come along by themselves (`w.guests` has the town then, so don't set it up again).
-- **No names and no numbers of accounts are in it.** Players are `id`s, which have to be seats (`p1` to `p4`). Whoever loads says by `players` who sits where now.
-- If `setup_saved` gives a sentence, throw that world and body away. It refuses damaged files, other versions, a scene that was changed since, and another number of players.
-- News that nobody has fetched yet isn't in it. What a screen remembers (the shade) is its own: `memory.save()` and `memory.load(data)`, plain data that may lie beside the match in the same file.
-- A body with `save() -> Dictionary` and `load(data) -> bool` keeps everybody's way to the last step. One without them gets everybody put where they were, and they set out again: near enough, not the same. A further part with a `tick` has to have `const PART` (its script), `save() -> Dictionary` and `load(data, body_too) -> bool`; without them `w.save()` gives `{}` and an error, so that nobody loses half a match. One that `world.setup` puts there by itself is then loaded as it is, one that is set up beside the world (like the town) is named in `load_into`. If all of a part's truth lies in `w.s`, its `save` is `{}` and its `load` only has to notice the new `w.s`.
-- Raise `VERSION` in `saving.gd` when an old save can't go on with new rules. A new field in `w.s` is saved by itself, but then old saves lack it and are refused as damaged, so raise it then, too.
-
 ## Body: what the rules ask
 ```
 put(id, kind, at: Vector2, facing: float, look: Dictionary)     # kind: hero | infected | person | car | thing
@@ -217,6 +202,7 @@ Where the car really is comes from `where` and `facing`: traffic follows the bod
   "points": {"north": [x, z]},                              # where roads begin, end and meet
   "ways": [{"from", "to", "speed": 11}],                    # both directions. "one_way": true: only from -> to. "wide": 3.2 of a lane, "by": [[x, z]] for bends
   "in": [points], "out": [points],                          # where cars come from and go to: ends at the edge
+  "dead_ends": [points],                                    # whoever drives there gets out and leaves the car
   "flee": point, "gate": {"point", "every": [s, s]},        # the one way out once the town breaks, and how slowly it lets cars through
   "moving": 12, "every": [s, s], "follow": 14,              # so many on the way, a new one so often, so many come through after the break
   "stops": [{"id", "at"}], "parking": [{"id", "at", "facing"}],                   # parking: 11 m from middle to middle, beside a lane
@@ -294,3 +280,50 @@ guest.tick  guest.wish  guest.view  guest.news  guest.over          # as in rule
 - With others the match doesn't stop for a break.
 
 Tests: `together` (packets, room, bytes, smoothness, what two do for each other, nonsense from both sides), `lan`, `programs` (two whole programs in one match, without windows), `together_bots` (test players through the whole street over a made-up bad line). `dev/tests/group.gd` and `line.gd` are their tools.
+Further for `town`: `"zones": [{"name", "at", "reach", "floor", "words"}]`, parts of a scene with a mood of their own (`floor`: never calmer than that) and words of their own (a pool of `data/people_words.json`). Course, `do`: `{"tell": id or "all", "what": {"walk", "fear", "floor", "calm", "act", "falls", "day", "says"}, "near": [x, z, metres]}`, `{"silence": zone, "seconds"}`, `{"hush": true}` (ends every talk that goes on, such as the radio). Course, `when`: `"fled"`, `"afraid": share`, `"fate": [id, how]`, `"in_car": id or "any"`, `"person_at": [id, [x, z], metres]`. A line of a talk may have a fourth part, the small English under it: `[who, how, text, under]`, in the news as `under`.
+
+A town, crew or refugees that aren't needed any more: `close()`, the last one first. They and the world hold on to each other.
+
+## The crew: safehouse, hired men, posts
+`rules/crew.gd` joins jobs, rubles, hiring, orders, triage, soldiers who stand around, posts with stances and thin ice, for a scene with a part `crew`:
+```
+var crew = lib.of("rules/crew").new()
+crew.setup(w, kept = {})                       # after w.setup. kept: what crew.keep() of the scene before gave (rubles, who comes along with whom)
+"crew": {
+  "sight": "owner" | "all",                    # who gets the eyes of hired men
+  "points": {name: [x, z]}, "jobs": "jobs_echo",                  # data/<jobs>.json
+  "folk": {id: {"at", "side": "west|ru", "facing", "look", "talks": false}},      # soldiers. They shoot at the infected near them
+  "posts": {id: {...}}, "ice": [x, z, wide, deep], "deck": [...] }                # as in data/scenes/front.json
+```
+- **At hand:** target `crew`, with the verbs that fit (`how` is a key such as `take soup`, `counter`, `post raise`). A man who is down: his id, verb `triage`, needs a `triage_kit`.
+- **Wishes:** `{"do": "men", "who": "a,b", "how": order, "at"}` for one's own hired men. `{"do": "counter", "how": "pick|drop|give|buy|close", "target": man, "to": player}`; only the host picks and buys.
+- **`me`:** `men` [{id, name, does, fire, health, is, ...}], `rubles`, `hands` (what one carries), `counter` (null: not there), `cloth`.
+- **`eyes(player)`:** [{at, facing, ...}] of the men whose eyes this player gets.
+- **Course, `when`:** `"job": id`, `"hired": n`, `"post": [post, "may_pass|truce|post_fell|warning_shot|called_out"]`, `"peace": true`. **`do`:** `{"happened": event}`, `{"give": thing, "near": [x, z, metres]}`, `{"send": n, "each_more", "from": [[x, z]], "to", "within": seconds}` for infected who come.
+- **News:** kinds `hands`, `rubles`, `job`, `nod`, `called`, `no`. What hired men say is a `say` with `under`.
+- `crew.listener`: a Callable(what, more) that hears all of it, for tests.
+
+`rules/refugees.gd` (`setup(w, town)`, scene part `refugees`, see its top) brings people to a gate. Course, `when`: `"refugees": ["in|round|lost", n]`.
+
+Scenes: `dev/make_day.py`, `dev/make_echo.py` and `dev/make_front.py` write `day_before`, `echo_home`, `echo_eve` and `front`. Change them there. `scene_with_all` in `dev/tests/kit.gd` sets up a scene with everything it asks for.
+
+## A place that is held
+
+`rules/defence.gd` (`setup(w, town, crew)`, scene part `defence`, see its top), after town, crew and refugees: sides with something in front of them, soldiers with so many rounds, ammunition boxes that somebody carries, a horn that calls more, a medic who is bitten and hides it, a car that goes through the wire, and those who come running.
+- **Doors** may have `"hides": false` (wire: one sees and shoots through it, shut or not), `"strength"` (seconds of beating, at most four beat at once) and `"swings": [seconds to open, to shut]`. Kind `wire` is a door that nobody opens by hand, only the infected break it.
+- **What a player does there** comes like a thing within reach: `at_hand` with target `defence` and the verbs `box`, `leave <side>`, `rounds <side>`, `horn`, `tell`. Whoever carries a box has `"hands": "rounds"` in the view and doesn't run.
+- **Course:** `do` and `when` are listed above the functions `do` and `when` in the file. `{"keep": true}` lets everybody begin again here after they all fell.
+- `dev/tests/waves.gd` plays Echo's evening with test players. `-- runner 1 2` (habit, players, seed) tells what happened when; the habits are in `dev/tests/holder.gd`.
+
+## The van
+
+Scene `the_van` (`dev/make_van.py`), after town: `rules/tied.gd` (`setup(w)`, scene part `tied`, see its top).
+- **Whoever is tied** looks at the only lamp of a house. The course's `{"lamp_out": true}` puts it out. From then on he calls, each call wakes whoever hears it and gives the Tide one more, until a blow ends it or somebody leaves him a torch (verb `leave_torch`). `when`: `{"tied": "calls" | "torch" | "ended"}`. The view's `me.lamps_out` names the house, for the picture.
+- **A car that lacks something:** `"needs": "battery"` (a thing) and `"cold": 20` (seconds to start, heard again and again) in `cars`. Beside it, the verb `fit` puts the thing in. `when`: `{"fitted": car}`, `{"runs": car}`. A player's car with some way on it breaks a shut gate.
+- **Heavy things:** `"places": 2` in `things.json`. The bag shows the thing twice, the second time with a count of 0. Whoever carries the battery walks at `walk.heavy`.
+- **The Liar** (`rules/liar.gd`, kind `liar` in `infected.json`): the view shows him as a dead `stander` with the movement `fall` until he crawls beside somebody. `"dead": true` puts real dead ones into a scene. They can be struck once, to be sure, so whoever may be one or not has `"doubt": true` in `seen`, and the screen allows an attack on them.
+- `"kit": [things]` in a scene is what everybody has at the beginning.
+- `dev/tests/van.gd` plays it, `-- strikes 1 2` (habit, players, seed) tells what happened when. The habits are in `dev/tests/driver.gd`.
+
+## Saving in the middle
+`docs/SAVING.md` has all of it, also what a body and a guest have to do for it.
