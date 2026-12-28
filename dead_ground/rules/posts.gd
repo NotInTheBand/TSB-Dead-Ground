@@ -16,6 +16,11 @@ var m := {}
 var cloths := {}  ## hero -> since when it is up. The world keeps the weapon of whoever is in here on their back.
 
 
+## A post that nobody has come near yet.
+static func begins(trust: float) -> Dictionary:
+	return {"trust": trust, "is": "", "since": 0.0, "who": "", "answered": [], "next": {}, "ended": false, "seen_last": -INF, "passes": false, "held": false}
+
+
 func setup(world, data: Dictionary, scene: Dictionary, saved := {}) -> void:
 	w = world
 	d = data
@@ -27,7 +32,7 @@ func setup(world, data: Dictionary, scene: Dictionary, saved := {}) -> void:
 		m.erase("cloths")
 	if m.is_empty():
 		for id in posts:
-			m[id] = {"trust": float(posts[id].get("begins", 0)), "is": "", "since": 0.0, "who": "", "answered": [], "next": {}, "ended": false, "seen_last": -INF, "passes": false, "held": false}
+			m[id] = begins(float(posts[id].get("begins", 0)))
 
 
 ## What a post thinks of what it sees right now, as one of three words.

@@ -258,14 +258,4 @@ crew.setup(w, kept = {})                       # after w.setup. kept: what crew.
 Scenes: `dev/make_day.py`, `dev/make_echo.py` and `dev/make_front.py` write `day_before`, `echo_home`, `echo_eve` and `front`. Change them there. `scene_with_all` in `dev/tests/kit.gd` sets up a scene with everything it asks for.
 
 ## Saving in the middle
-```
-var saving = lib.of("rules/saving").new()
-saving.take(w) -> String                       # the whole match as one line of text
-saving.put(w, text) -> ""                      # into the same scene, set up anew with the same players and guests. Or why not
-```
-Afterwards everything goes on the same, tick by tick, with the same input (`dev/tests/whole.gd`: five scenes at two moments each). A save is a stranger's file: everybody looks through their own part first (`rules/shape.gd`), and what is wrong is refused whole, before anything changes. Names of players aren't in it; they come from `w.players`. What a screen remembers (`rules/memory.gd`) isn't in it yet.
-- **A rule** keeps what is true in `w.s`, as plain data without objects. Then there is nothing to do.
-- **A guest that keeps something beside it** has a `const KIND := "name"`, `save() -> Dictionary`, `unfit(data, s) -> String` (what is wrong, changes nothing) and `load(data, whole)`. `whole` false: the body forgets, so the guest puts its people there again.
-- **A guest that begins its own part in `w.s`** also puts it into `w.saved`, because the world makes its first copy before the guest is there.
-- **A body** may have `save()`, `unfit(data)` and `load(data)`, too. Without them everybody is put where they were and sets off anew.
-- One dictionary may lie in one place only. If a body or a second rule holds on to the same one, a change is lost after loading.
+`docs/SAVING.md` has all of it, also what a body and a guest have to do for it.

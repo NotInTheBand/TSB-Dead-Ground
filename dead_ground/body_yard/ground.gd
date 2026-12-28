@@ -428,7 +428,7 @@ func _plan(b: OurBody, to: Vector2) -> void:
 	b.going = b.path.size() > 0 and b.at.distance_to(b.path[-1]) > 0.05
 
 
-# ---------------------------------------------------------------- saving in the middle (rules/saving.gd)
+# ---------------------------------------------------------------- saving in the middle (rules/keeping.gd)
 
 func save() -> Dictionary:
 	var out := {"doors": {}, "near": _near.duplicate(), "bodies": []}

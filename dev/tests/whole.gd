@@ -7,13 +7,13 @@ const HOW := {  # scene: [players, seconds before, seconds after]
 	"cooper_street": [2, [20, 75], 25], "day_before": [2, [12, 60], 25], "echo_home": [4, [30, 65], 30], "echo_eve": [2, [55, 215], 30], "front": [2, [95, 160], 25]}
 
 var kit
-var saving
+var keeping
 var made := []
 
 
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
-	saving = kit.lib.of("rules/saving").new()
+	keeping = kit.lib.of("rules/keeping")
 	var only := OS.get_cmdline_user_args()
 	for scene in HOW:
 		if only.is_empty() or only[0].trim_suffix("_damaged") == scene:
@@ -31,6 +31,10 @@ func _start(scene: String, players: int, seed_: int) -> Object:
 	_close()
 	made = kit.scene_with_all(scene, players, seed_, {"rubles": 120, "men": {"kostya": {"player": "p1", "health": 70}, "timur": {"player": "p2", "health": 100}}} if scene == "front" else {})
 	return made[0]
+
+
+func _put(w, text: String) -> String:
+	return keeping.load_state(w, keeping.from_text(text))
 
 
 func _close() -> void:
@@ -84,10 +88,10 @@ func _twice(scene: String, players: int, before: float, after: float) -> void:
 		w.body.tick(0.05)
 		w.tick(0.05)
 	var keep = kit.lib.of("rules/keep").new()
-	var odd: String = keep.odd(keep.plainly(saving.data(w)))
+	var odd: String = keep.odd(keep.plainly(keeping.save(w)))
 	kit.ok(what + ": plain data " + odd, odd == "")
 	var from := Time.get_ticks_usec()
-	var text: String = saving.take(w)
+	var text: String = keeping.to_text(keeping.save(w))
 	print("  %s: %d kB, %d ms, %d infected, over %s" % [what, text.length() / 1024, (Time.get_ticks_usec() - from) / 1000, w.s.infected.size(), w.over])
 	kit.ok(what + ": no name in it", not "Player 1" in var_to_str(keep.from_text(text)))
 	var at_save := dice.state
@@ -97,10 +101,10 @@ func _twice(scene: String, players: int, before: float, after: float) -> void:
 		w.body.tick(0.05)
 		w.tick(0.05)
 		if k % 10 == 0 or k < 5:
-			course.append(keep.plainly(saving.data(w)))
+			course.append(keep.plainly(keeping.save(w)))
 	w = _start(scene, players, 99)
 	kit.run(w, 3.0)
-	var no: String = saving.put(w, text)
+	var no: String = _put(w, text)
 	kit.ok(what + ": taken " + no, no == "")
 	if no != "":
 		return
@@ -112,7 +116,7 @@ func _twice(scene: String, players: int, before: float, after: float) -> void:
 		w.body.tick(0.05)
 		w.tick(0.05)
 		if k % 10 == 0 or k < 5:
-			var other := _differs(keep.plainly(saving.data(w)), course[i], "")
+			var other := _differs(keep.plainly(keeping.save(w)), course[i], "")
 			i += 1
 			if other != "":
 				kit.ok("%s: the same tick by tick, but at %d %s" % [what, k, other], false)
@@ -147,7 +151,7 @@ func _forgetful() -> void:
 	for scene in ["day_before", "front"]:
 		var w = _start(scene, 2, 5)
 		kit.run(w, 30.0)
-		var text: String = saving.take(w)
+		var text: String = keeping.to_text(keeping.save(w))
 		var was: Dictionary = {}
 		for id in w.s.heroes:
 			was[id] = w.s.heroes[id].at
@@ -159,7 +163,8 @@ func _forgetful() -> void:
 		w.body = Forgetful.new(ground)
 		made[1].people._body = w.body
 		made[1].traffic._body = w.body
-		kit.ok(scene + ": taken without the body", saving.put(w, text) == "")
+		var no := _put(w, text)
+		kit.ok(scene + ": taken without the body " + no, no == "")
 		var fine := true
 		for id in was:
 			fine = fine and (w.body.where(id).distance_to(was[id]) < 0.1 or w.body.where(id) == Vector2.ZERO)
@@ -210,8 +215,8 @@ func _damaged(scene: String) -> void:
 	var keep = kit.lib.of("rules/keep").new()
 	var w = _start(scene, 2, 3)
 	kit.run(w, 20.0)
-	var whole: Dictionary = keep.plainly(saving.data(w))
-	kit.ok(scene + ": nonsense is refused", saving.put(w, "") != "" and saving.put(w, "DG1:99:abcd") != "" and saving.put(w, keep.to_text({"version": 1})) != "")
+	var whole: Dictionary = keep.plainly(keeping.save(w))
+	kit.ok(scene + ": nonsense is refused", _put(w, "") != "" and _put(w, "DG1:99:abcd") != "" and _put(w, keep.to_text({"version": 1})) != "")
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 21
 	var refused := 0
@@ -222,7 +227,7 @@ func _damaged(scene: String) -> void:
 		for n in 1 + dice.randi() % 3:
 			_damage(bad, dice)
 		var print_before := hash(var_to_bytes(keep.plainly(w.s)))
-		if saving.put(w, keep.to_text(bad)) != "":
+		if _put(w, keep.to_text(bad)) != "":
 			refused += 1
 			if hash(var_to_bytes(keep.plainly(w.s))) != print_before:
 				kit.ok(scene + ": a refused save changes nothing", false)

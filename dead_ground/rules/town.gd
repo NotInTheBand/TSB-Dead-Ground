@@ -117,7 +117,7 @@ func _back() -> void:
 	_kept = _w.saved
 
 
-# ---------------------------------------------------------------- saving in the middle (rules/saving.gd)
+# ---------------------------------------------------------------- saving in the middle (rules/keeping.gd)
 
 func save() -> Dictionary:
 	return {"people": people.save(true), "traffic": traffic.save(true), "copy": _copy.duplicate(true), "holds": _holds.duplicate(), "coming": _coming.duplicate(true),
@@ -134,6 +134,8 @@ func unfit(from: Dictionary, _s: Dictionary) -> String:
 			no = people.unfit(one.people, one == from)
 		if no == "":
 			no = traffic.unfit(one.traffic, one == from)
+	if no == "" and not from.ids.all(func(id): return id is String):
+		no = "somebody without a name"
 	return no
 
 

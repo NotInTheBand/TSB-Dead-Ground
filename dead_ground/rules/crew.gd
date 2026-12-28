@@ -131,7 +131,7 @@ func _link() -> void:
 	posts.cloths = _w.s.crew.cloths
 
 
-## ---- Saving in the middle (rules/saving.gd). Nearly all of it lies in w.s.crew
+## ---- Saving in the middle (rules/keeping.gd). Nearly all of it lies in w.s.crew
 
 func save() -> Dictionary:
 	return {"reach": world._reach.duplicate(true)}
@@ -148,7 +148,7 @@ func unfit(from: Dictionary, s: Dictionary) -> String:
 	if no == "" and not world.men.is_empty():
 		no = shape.each(s.crew.men, world.men.values()[0])
 	if no == "":
-		no = shape.each(s.crew.posts, posts.m.values()[0] if not posts.m.is_empty() else {}, posts.m.keys())
+		no = shape.each(s.crew.posts, posts.begins(0.0), posts.m.keys())
 	if no == "":
 		for id in s.crew.hired:
 			if not men_data().has(id) or not s.crew.men.has(id):
