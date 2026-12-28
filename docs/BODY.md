@@ -228,3 +228,24 @@ Lines of `how` = `near` and `typed` hang above heads, so whoever draws the groun
 - **`reach`** of a mesh says how far into a wall it may be and still count as seen. Too much, and it lights up through the wall; -1 means always live, for what the rules only send while it is seen.
 - **While a page is open** the card is switched off (`_rest_screen` in `yard.gd`), because it takes keys, Enter among them.
 - **Sounds:** every moment that wants one goes through `body_yard/sounds.gd`, which does nothing yet.
+
+## In a battle of Defilade: `body_defilade/`
+State of 28 December 2026: tried only outside the game, in a made-up stand-in. One player, no cars, no townspeople, no saving yet.
+
+`main.gd` waits for The Scenario Box. A scenario that has the part below gets a stage over its battle, on every way out it goes again and gives back what it borrowed.
+```
+"dead_ground": {"scene": "try_yard",          # data/scenes/<it>.json
+                "at": "yard",                 # a place of the scenario: where the scene's 0, 0 lies on the map
+                "heroes": {"<seat>": "<group>"},      # the first soldier of that group
+                "infected": "<group>",        # enough soldiers for all of them, and a few spare for a new beginning
+                "role": "driver", "seed": 1,
+                "tells": "dead_ground_done"}  # a switch of the scenario, set when the scene is over
+```
+A switch `dead_ground_runs`, if there is one, is set once the stage stands. The scenario needs `"wiped_out": "goes_on"` and `"ends_by": "events"`.
+
+- `box.gd` is the only file that reaches into The Scenario Box, `names.gd` lists every name of the game that is called. A new call goes in there first. Without one of `MUST` nothing starts, without one of `PARTS` only that part stays off (`names.can`).
+- `stage.gd` joins the parts, as `body_yard/yard.gd` does. `body.gd` is the body, `man.gd` one soldier under our rules, with `hero.gd` or `infected.gd` for what is different. `view.gd` has camera, marks and what the pointer is at, `sight.gd` the shade, `ghosts.gd` the grey copies.
+- `scene_from_map.gd` adds the houses and shut doors that stand on the map inside the scene's `size`, as `map_<n>` and `map_door_<n>`. Walls and windows needn't be written down: sight and rounds ask the game.
+- Somebody deleted: ask `man.body_of()`, never keep a soldier. The order is `is_instance_valid` first, then everything else.
+- Scripts are compiled one by one from text. So a script can't `extends` another one of ours, and what an art or shader file is needed for is read as text from `lib.folder`.
+- `dev/tests/battle.gd` tries what works without the game.

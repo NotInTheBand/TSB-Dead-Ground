@@ -19,6 +19,8 @@ func setup(host_: Node3D, names_, body_) -> void:
 	_paint = StandardMaterial3D.new()
 	_paint.albedo_color = Color(0.55, 0.6, 0.64)
 	_paint.roughness = 1.0
+	_paint.emission_enabled = true               # the shade lies over them, too
+	_paint.emission = Color(0.42, 0.46, 0.5)
 
 
 func show_view(view: Dictionary, stale: Dictionary) -> void:
@@ -55,7 +57,6 @@ func _copy(id: String, m) -> void:
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 		if n is GeometryInstance3D:
 			n.material_override = _paint
-			n.visible = true
 		elif n is CollisionObject3D or n is Light3D or n is GPUParticles3D:
 			n.queue_free()
 	_copies[id] = copy
