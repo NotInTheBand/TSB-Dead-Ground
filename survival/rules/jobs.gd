@@ -9,6 +9,7 @@ const KINDS := ["go", "work", "carry", "with", "find", "choose", "guard", "event
 const SAID := ["offer", "done", "left", "lines", "after", "on_the_way", "waits", "afraid"]
 
 var w
+var folk := {}  ## "west", "ru" -> who stands around, for lines that anybody of that side can say
 var jobs := {}
 ## Everything that has to be remembered, as plain data.
 ## jobs: id -> {is: "told" | "open" | "done" | "lost", step, who: heroes at it, ...what the step keeps}
@@ -470,4 +471,20 @@ func _nearest(heroes: Array, to: Vector2) -> String:
 ## Lines are [who, words, the small line beneath], one after the other. The world sees to it that they don't all come at once.
 func _say(lines: Array) -> void:
 	for line in lines:
-		w.say(str(line[0]), str(line[1]), str(line[2]), "say")
+		var who := str(line[0])
+		if not w.is_there(who):
+			who = _anybody(who)
+		if who != "":
+			w.say(who, str(line[1]), str(line[2]), "say")
+
+
+## Whoever of that side stands nearest to a player.
+func _anybody(side: String) -> String:
+	var best := ""
+	var best_far := INF
+	for id in folk.get(side, []):
+		for hero in w.heroes():
+			if w.is_there(id) and w.at(id).distance_to(w.at(hero)) < best_far:
+				best = id
+				best_far = w.at(id).distance_to(w.at(hero))
+	return best

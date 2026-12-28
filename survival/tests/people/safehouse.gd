@@ -58,6 +58,7 @@ func start(heroes := 1, seed_ := 1) -> void:
 		if scene.folk[id].get("talks", false):
 			folk[scene.folk[id].side].append(id)
 	chatter.setup(w, words.chatter, folk)
+	jobs.folk = folk
 
 
 func run(seconds: float, each := Callable()) -> void:
@@ -126,6 +127,11 @@ func test_data() -> void:
 	for man in hired.men:
 		for about in ["hired", "come", "hold", "watch", "fire", "hold_fire", "left", "right", "ahead", "behind", "last_rounds", "hurt", "down", "player_down", "idle", "get_in"]:
 			ok(not barks.lines[man].get(about, []).is_empty(), "%s has nothing to say for %s" % [man, about])
+	for id in jobs.jobs:
+		for part in [jobs.jobs[id]] + jobs.jobs[id].steps:
+			for field in jobs.SAID:
+				for line in part.get(field, []):
+					ok(w.is_there(line[0]) or jobs.folk.has(line[0]), "%s: nobody is called %s" % [id, line[0]])
 
 
 func test_nothing_is_pushed() -> void:
@@ -147,6 +153,7 @@ func test_soup() -> void:
 	ok(offer("p1", "lift").is_empty(), "both hands are full")
 	ok(go("p1", w.place("ru_tents"), 2.0), "carries it over")
 	run(0.2)
+	ok(said("Спасибо. Садись."), "somebody there thanks them")
 	ok(jobs.m.jobs.soup.is == "done" and jobs.m.rubles == 100, "paid once: %d" % jobs.m.rubles)
 	run(5.0)
 	ok(jobs.m.rubles == 100, "and not again")

@@ -4,3 +4,7 @@ config_version=5
 [application]
 config/name="Dead Ground"
 config/features=PackedStringArray("4.7")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=960

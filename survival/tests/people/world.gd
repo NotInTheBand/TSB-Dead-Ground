@@ -16,6 +16,8 @@ var news := []  ## everything told: {t, what, ...}
 var noises := []
 var trails := {}
 var grid := AStarGrid2D.new()
+var blocks := []
+var hears := []  ## Callables that want to know of every noise
 
 
 func _init(seed_ := 1) -> void:
@@ -190,6 +192,53 @@ func danger(p: Vector2, reach: float) -> bool:
 	return not foes_near(p, reach).is_empty()
 
 
+## Everybody who isn't infected and stands on their own feet, alive or not.
+func people_near(p: Vector2, reach: float) -> Array:
+	return who.keys().filter(func(id): return who[id].side != "foe" and who[id].at.distance_squared_to(p) <= reach * reach)
+
+
+## Everybody who could be in the way of a car.
+func all_near(p: Vector2, reach: float) -> Array:
+	return who.keys().filter(func(id): return who[id].up and who[id].at.distance_squared_to(p) <= reach * reach)
+
+
+## Cars of players, barriers and the like: [{at, r, v}]
+func blocks_near(p: Vector2, reach: float) -> Array:
+	return blocks.filter(func(b): return b.at.distance_to(p) <= reach + b.r)
+
+
+func run_over(id: String, speed: float, _car: String) -> void:
+	tell("run_over", {"who": id, "speed": speed})
+	if is_foe(id):
+		hit(id, speed * 12.0, "car")
+
+
+func gets_in(id: String, _car: String) -> void:
+	who.erase(id)
+
+
+func gets_out(id: String, at_: Vector2) -> void:
+	put(id, at_, "town")
+
+
+## Out of the scene, safe.
+func leaves(id: String) -> void:
+	who.erase(id)
+
+
+func fell(id: String) -> void:
+	if who.has(id):
+		who[id].up = false
+		stop(id)
+
+
+## Stands up again as one of the infected, in the same clothes.
+func rises(id: String, limps: bool) -> void:
+	if who.has(id):
+		put(id, who[id].at, "foe")
+		who[id].limps = limps
+
+
 ## Whether there is anything going on that ends small talk.
 func alarmed() -> bool:
 	return who.values().any(func(p): return p.side == "foe" and p.up and p.after != "")
@@ -197,6 +246,8 @@ func alarmed() -> bool:
 
 func noise(p: Vector2, reach: float, kind: String, by: String) -> void:
 	noises.append({"t": time, "at": p, "reach": reach, "kind": kind, "by": by})
+	for one in hears:
+		one.call(p, reach, kind, by)
 	for id in who:
 		if is_foe(id) and who[id].at.distance_to(p) <= reach and who[id].after == "":
 			who[id].goes_to = p
@@ -264,6 +315,8 @@ func tick(dt: float, bites: Callable = Callable()) -> void:
 
 ## Slow, deaf to nothing: goes to noises, comes for whom it sees, bites when it is there.
 func _foe(id: String, p: Dictionary, dt: float, bites: Callable) -> void:
+	if p.get("deaf", false):
+		return
 	var near := ""
 	for other in friends_near(p.at, 22.0):
 		if is_up(other) and not wall_between(p.at, who[other].at) and (near == "" or p.at.distance_to(who[other].at) < p.at.distance_to(who[near].at)):
@@ -275,6 +328,6 @@ func _foe(id: String, p: Dictionary, dt: float, bites: Callable) -> void:
 			if bites.is_valid():
 				bites.call(near, 12.0 * dt)
 		else:
-			walk(id, who[near].at, 2.0)
+			walk(id, who[near].at, 1.3 if p.get("limps", false) else 2.0)
 	elif p.has("goes_to"):
 		walk(id, p.goes_to, 1.1)
