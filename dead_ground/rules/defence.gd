@@ -390,7 +390,7 @@ func _ram(m: Dictionary) -> void:
 
 ## `do`: {"horn": true}, {"medic": "goes", "to": infected id} or {"medic": "turns"}, {"hold_fire": true}, {"keep": true}: everybody down begins here again,
 ## {"press": true}: those who lose the way go on to a side, {"come": [{"id", "at", "look", "to", "lying"}]}, {"rides": kind, "id", "from", "to", "speed", "breaks": door},
-## {"run": {id: {"at", "side", "look", "to"}}, "speed"}, {"swing": door, "open": true}, {"gives": [[thing, count]]} to everybody
+## {"run": {id: {"at", "side", "look", "to"}}, "speed"}, {"swing": door, "open": true}, {"gives": [[thing, count]]} to everybody, with "lacking": true only what somebody hasn't got
 func do(w, e: Dictionary, _who: String) -> bool:
 	var m: Dictionary = w.s.defence
 	if e.has("horn"):
@@ -428,7 +428,8 @@ func do(w, e: Dictionary, _who: String) -> bool:
 			w.doors.swing(w, e.swing, e.open, "")
 	elif e.has("gives"):
 		for h in w.s.heroes.values():
-			for g in e.gives:
+			var without: bool = not e.get("lacking", false) or e.gives.all(func(g): return w.things.has(h, g[0]) == 0)
+			for g in e.gives if without else []:
 				w.things.give(w, h, g[0], int(g[1]))
 	else:
 		return false

@@ -55,7 +55,8 @@ func hear(view: Dictionary, news: Array, key: String, dt: float) -> void:
 		at += 1
 		_shown = 0.0
 	if at < LINES.size():
-		text = third if at == 2 and third != "" else LINES[at] % key if LINES[at].contains("%s") else LINES[at]
+		var signs: Array = me.get("signs", []).filter(func(s): return s[2])
+		text = "%s: walk to the yellow sign and press %s." % [signs[0][1], key] if at == 2 and not signs.is_empty() else third if at == 2 and third != "" else LINES[at] % key if LINES[at].contains("%s") else LINES[at]
 	# whoever fights or lies on the ground has no time to read
 	visible = at < LINES.size() and me.state == "up"
 

@@ -4,7 +4,7 @@ extends RefCounted
 const CANVAS := Color("#5f6350")
 const STEEL := Color("#7c8280")
 const OILY := Color("#4a5248")
-const MADE := ["tent", "wire", "wire_rolls", "generator", "railing", "hut"]
+const MADE := ["tent", "wire", "wire_rolls", "generator", "railing", "hut", "mast", "lamp_post"]
 
 var K	# kit.gd
 
@@ -29,6 +29,17 @@ func make(k, p: Dictionary, dice: RandomNumberGenerator) -> void:
 				k.box(K.PLAIN, Vector3(-w * 0.38 + i * 0.14, h * 0.55, d * 0.5 + 0.01), Vector3(0.05, h * 0.45, 0.03), Color("#1f2223"))
 			k.pole(K.PLAIN, Vector3(w * 0.36, h * 0.9, -d * 0.2), Vector3(w * 0.36, h + 0.5, -d * 0.2), 0.05, 0.05, Color("#33312e"))
 			k.box(K.GLOW, Vector3(w * 0.34, h * 0.7, d * 0.5 + 0.02), Vector3(0.1, 0.06, 0.02), Color("#d9a13f"))
+		"mast":
+			k.pole(K.PLAIN, Vector3.ZERO, Vector3(0, h, 0), 0.06, 0.03, STEEL.darkened(0.2))
+			for i in 3:
+				var a := TAU * i / 3.0 + 0.4
+				k.pole(K.PLAIN, Vector3(cos(a), 0, sin(a)) * 1.5, Vector3(0, h * 0.7, 0), 0.012, 0.012, STEEL, 3)
+			for y in [h * 0.82, h * 0.9]:
+				k.box(K.PLAIN, Vector3(0, y, 0), Vector3(0.9, 0.03, 0.03), STEEL)
+		"lamp_post":
+			k.pole(K.PLAIN, Vector3.ZERO, Vector3(0, h, 0), 0.07, 0.05, Color("#5a4a37"))
+			k.box(K.PLAIN, Vector3(0, h - 0.1, 0.3), Vector3(0.05, 0.05, 0.7), STEEL)
+			k.box(K.PLAIN, Vector3(0, h - 0.18, 0.6), Vector3(0.34, 0.12, 0.34), OILY)
 		"railing":
 			for i in int(w / 2.0) + 1:
 				k.pole(K.PLAIN, Vector3(-w * 0.5 + minf(i * 2.0, w), 0, 0), Vector3(-w * 0.5 + minf(i * 2.0, w), h, 0), 0.04, 0.04, STEEL)

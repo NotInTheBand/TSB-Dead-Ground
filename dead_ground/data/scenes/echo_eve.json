@@ -80,10 +80,19 @@
   {"id": "wire_2_0", "kind": "wire", "at": [-28.15, 19.25], "size": [9.59, 0.6], "height": 1.1, "turn": 1.435, "blocks": "walk"},
   {"id": "wire_2_1", "kind": "wire", "at": [-4.15, 24.0], "size": [46.7, 0.6], "height": 1.1, "turn": 0.0, "blocks": "walk"},
   {"id": "wire_2_2", "kind": "wire", "at": [21.4, 22.0], "size": [5.95, 0.6], "height": 1.1, "turn": -0.738, "blocks": "walk"},
+  {"id": "post_1", "kind": "lamp_post", "at": [-30.4, -8.6], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
+  {"id": "post_2", "kind": "lamp_post", "at": [-31, 3.4], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
+  {"id": "post_3", "kind": "lamp_post", "at": [-26.6, -20.6], "size": [0.3, 0.3], "height": 4.7, "turn": 1, "blocks": "walk"},
+  {"id": "post_4", "kind": "lamp_post", "at": [-27.6, 16.4], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
+  {"id": "post_5", "kind": "lamp_post", "at": [0.5, -9], "size": [0.3, 0.3], "height": 4.7, "turn": 0, "blocks": "walk"},
+  {"id": "post_6", "kind": "lamp_post", "at": [25, 7.6], "size": [0.3, 0.3], "height": 4.7, "turn": -1.6, "blocks": "walk"},
+  {"id": "mast", "kind": "mast", "at": [-8.4, -0.6], "size": [0.4, 0.4], "height": 7, "turn": 0, "blocks": "walk"},
+  {"id": "arms", "kind": "table", "at": [-9.6, 1.2], "size": [1.8, 0.8], "height": 0.8, "turn": 0, "blocks": "walk"},
   {"id": "boxes", "kind": "crates", "at": [0, 9.8], "size": [2.2, 1.2], "height": 0.9, "turn": 0, "blocks": "walk"}
  ],
  "spots": [
-  {"id": "stove", "kind": "stove", "at": [0, 0], "label": "The stove", "seconds": 3}
+  {"id": "stove", "kind": "stove", "at": [0, 0], "label": "The stove", "seconds": 3},
+  {"id": "arms_table", "kind": "search", "at": [-9.6, 1.9], "label": "Pistols and torches", "sign": "Pistols and torches", "seconds": 1.5, "for_each": true, "holds": [{"thing": "pistol", "count": 1}, {"thing": "pistol_rounds", "count": 16}, {"thing": "torch", "count": 1}]}
  ],
  "infected": [],
  "people": [],
@@ -104,8 +113,9 @@
   "folk": {"marsh": {"at": [-21, 2], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "doyle": {"at": [-35.5, -7], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier"}}, "gate_1": {"at": [-29.5, -9], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "gate_2": {"at": [-30.5, 2.5], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "corner_1": {"at": [-26.5, -12], "side": "west", "facing": 3.6, "look": {"clothes": "soldier"}}, "corner_2": {"at": [-25, -14.5], "side": "west", "facing": 3.8, "look": {"clothes": "soldier"}}, "wire_1": {"at": [-26.5, 11], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "wire_2": {"at": [-25.5, 14], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "south_1": {"at": [28, 9.5], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}, "south_2": {"at": [26.5, 14], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}}
  },
  "course": [
-  {"id": "begin", "when": {"after": 1}, "do": [{"talk": "marsh", "at": [-21, 2], "hear": 60}, {"talk": "prep", "at": [-21, 2], "hear": 60}, {"goal": "hold", "text": "Hold Echo"}, {"gives": [["pistol", 1], ["pistol_rounds", 16], ["spade", 1], ["torch", 1], ["dressing", 1]]}]},
-  {"id": "ready", "when": {"after": 119}, "do": [{"keep": true}]},
+  {"id": "begin", "when": {"after": 1}, "do": [{"talk": "marsh", "at": [-21, 2], "hear": 60}, {"talk": "prep", "at": [-21, 2], "hear": 60}, {"goal": "arms", "text": "Take a pistol and a torch"}, {"goal": "hold", "text": "Hold Echo"}, {"gives": [["spade", 1], ["dressing", 1]]}]},
+  {"id": "armed", "when": {"done": "arms_table"}, "do": [{"goal_done": "arms"}]},
+  {"id": "ready", "when": {"after": 119}, "do": [{"goal_done": "arms"}, {"gives": [["pistol", 1], ["pistol_rounds", 16]], "lacking": true}, {"gives": [["torch", 1]], "lacking": true}, {"keep": true}]},
   {"id": "two", "when": {"after": 120}, "do": [{"hold_fire": true}, {"press": true}, {"talk": "marsh_calls", "at": [-21, 2], "hear": 60}, {"come": [{"id": "first_1", "at": [-75, -6], "to": [-26, -4], "look": {"clothes": "work_yellow"}}, {"id": "first_2", "at": [-78, -4], "to": [-26, -4], "look": {"clothes": "coat_white"}}]}]},
   {"id": "doyle_goes", "when": {"near": ["first_1", [-62, -5], 9]}, "do": [{"talk": "doyle_goes", "at": [-35.5, -7], "hear": 30}, {"medic": "goes", "to": "first_1"}]},
   {"id": "two_down", "when": {"fallen": ["first_1", "first_2"]}, "do": []},
@@ -133,12 +143,12 @@
   {"id": "over", "when": {"talk_over": "held"}, "do": [{"end": "through"}]}
  ],
  "lights": [
-  {"id": "lamp_1", "kind": "lamp", "at": [-31, -9.4], "high": 4.5, "reach": 26, "from": "echo"},
+  {"id": "lamp_1", "kind": "lamp", "at": [-30.4, -8.6], "high": 4.5, "reach": 26, "from": "echo"},
   {"id": "lamp_2", "kind": "lamp", "at": [-31, 3.4], "high": 4.5, "reach": 24, "from": "echo"},
-  {"id": "lamp_3", "kind": "lamp", "at": [-27.2, -20], "high": 4.5, "reach": 20, "from": "echo"},
-  {"id": "lamp_4", "kind": "lamp", "at": [-28.6, 16.4], "high": 4.5, "reach": 22, "from": "echo"},
-  {"id": "lamp_5", "kind": "lamp", "at": [0, -9], "high": 4.5, "reach": 13, "from": "echo"},
-  {"id": "lamp_6", "kind": "lamp", "at": [26, 7.6], "high": 4.5, "reach": 20, "from": "echo"},
+  {"id": "lamp_3", "kind": "lamp", "at": [-26.6, -20.6], "high": 4.5, "reach": 20, "from": "echo"},
+  {"id": "lamp_4", "kind": "lamp", "at": [-27.6, 16.4], "high": 4.5, "reach": 22, "from": "echo"},
+  {"id": "lamp_5", "kind": "lamp", "at": [0.5, -9], "high": 4.5, "reach": 13, "from": "echo"},
+  {"id": "lamp_6", "kind": "lamp", "at": [25, 7.6], "high": 4.5, "reach": 20, "from": "echo"},
   {"id": "street_1", "kind": "lamp", "at": [-76, 2.4], "high": 5, "reach": 13, "from": "town"},
   {"id": "street_2", "kind": "lamp", "at": [-106, 2.4], "high": 5, "reach": 13, "from": "town"},
   {"id": "street_3", "kind": "lamp", "at": [-136, 2.4], "high": 5, "reach": 13, "from": "town"},

@@ -3,7 +3,7 @@
   "marsh": [["marsh", "near", "From North? Good. How many of you can shoot?"], ["marsh", "near", "I had the base for ten seconds an hour ago. They said stay inside. Then they said it again."], ["marsh", "near", "Something's coming up the road. Pick a side."]],
   "marsh_calls": [["marsh", "shout", "Стой! Stop there!"], ["marsh", "shout", "Stop. Please."]],
   "inside": [["marsh", "shout", "Behind you! Behind you, it's Doyle!"]],
-  "prep": [["marsh", "near", "Boxes to the wire, frames at the gate. Or stand and catch your breath, you've earned that too."]],
+  "prep": [["marsh", "near", "Pistols and torches are on the table by the mast. Take one of each."], ["marsh", "near", "Boxes to the wire, frames at the gate. Or stand and catch your breath, you've earned that too."]],
   "doyle_goes": [["doyle", "near", "They're hurt. Look at them. Hey! Hey, sit down, I'm coming!"]],
   "doyle_back": [["doyle", "near", "It's nothing. He was out of his mind. It's nothing."]],
   "tell_marsh": [["marsh", "near", "His hand. Right. Doyle? Go and sit by the generator for me. Take your time."], ["doyle", "near", "Yes, sir."]],

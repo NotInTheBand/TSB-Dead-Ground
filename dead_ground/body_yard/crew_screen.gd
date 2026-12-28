@@ -173,7 +173,7 @@ func mark(camera: Camera3D, view: Dictionary, card_top: float) -> void:
 				if _post.sides[side].has("box"):
 					var left: int = now.sides.get(side, -1)
 					_sign(camera, _post.sides[side].box, "%s: %s" % [_sides.get(side, side), "no box yet" if left < 0 else "has a box"], card_top, left < 0)
-		elif now.boxes > 0:
+		elif now.boxes > 0 and not view.me.get("signs", []).any(func(s): return s[2]):		# one thing at a time
 			_sign(camera, _post.boxes.at, "Ammunition: %d" % now.boxes, card_top, true)
 	# work that somebody has taken on is always pointed to, everything else only where it is in the picture
 	if view.get("me", {}).get("state", "") == "up" and view.me.get("counter") == null:

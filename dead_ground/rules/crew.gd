@@ -555,6 +555,10 @@ func me(w, h: Dictionary) -> Dictionary:
 		signs.append([w.plain(s[0]), "%s has work" % world.name_of(jobs.jobs[s[1]].giver) if s[2] == "giver" else str(words.jobs.get(s[1], s[1])), s[2] == "next"])
 	if world.has_place("counter") and not hiring.waiting().is_empty():
 		signs.append([w.plain(world.place("counter")), "Men for hire", false])
+	# a thing that everybody needs says so, until this player has it: "sign" at a spot of the scene
+	for x in w.s.spots.values():
+		if x.has("sign") and not w.things.is_empty_for(w, h, x) and not x.holds.all(func(t): return w.things.has(h, t.thing) > 0):
+			signs.append([w.plain(x.at), x.sign, true])
 	if not signs.is_empty():
 		out.signs = signs
 	if h.id in w.s.crew.at_counter:

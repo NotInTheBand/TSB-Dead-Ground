@@ -106,3 +106,17 @@ func _try_dark() -> void:
 	kit.ok("ten seconds at it give light", w.light.is_lit(w, wire))
 	kit.run(w, 31.0)
 	kit.ok("for half a minute", not w.light.is_lit(w, wire))
+
+
+func _try_arms() -> void:
+	_start()
+	kit.run(w, 2.0)
+	var h: Dictionary = w.s.heroes.p1
+	var signs := func(): return w.view("p1").me.get("signs", []).map(func(s): return s[1])
+	kit.ok("one begins without a pistol, and a sign says where they are", w.things.has(h, "pistol") == 0 and "Pistols and torches" in signs.call())
+	w.wish("p1", {"do": "use", "target": "arms_table"})
+	kit.run(w, 8.0)
+	kit.ok("the table has one of each", w.things.has(h, "pistol") == 1 and w.things.has(h, "torch") == 1 and w.things.has(h, "pistol_rounds") >= 1)
+	kit.ok("and then the sign goes", not "Pistols and torches" in signs.call())
+	defence.do(w, {"gives": [["pistol", 1]], "lacking": true}, "")
+	kit.ok("whoever has one isn't handed another", w.things.has(h, "pistol") == 1)
