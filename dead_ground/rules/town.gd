@@ -383,7 +383,8 @@ func do(_w2, d: Dictionary, _who: String) -> bool:
 	return true
 
 
-## `when`: "fled": true, "afraid": 0.0 to 1.0 (share of the town), "fate": [id, "infected" | "dead" | "away"], "in_car": id or "any"
+## `when`: "fled": true, "afraid": 0.0 to 1.0 (share of the town), "fate": [id, "infected" | "dead" | "away"], "in_car": id or "any",
+## "person_at": [id, [x, z], metres]
 func when(w, k: String, v):
 	match k:
 		"fled":
@@ -392,6 +393,8 @@ func when(w, k: String, v):
 			return people.share_afraid() >= float(v)
 		"fate":
 			return people.fates.get(v[0], "") == v[1]
+		"person_at":
+			return people.by_id.has(v[0]) and people.by_id[v[0]].state == "up" and people.by_id[v[0]].at.distance_to(Vector2(v[1][0], v[1][1])) <= v[2]
 		"in_car":
 			return w.s.heroes.values().any(func(h): return h.get("car", "") != "" and (v is String and v == "any" or h.car == v))
 	return null

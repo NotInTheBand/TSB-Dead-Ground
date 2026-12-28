@@ -1485,6 +1485,8 @@ func tell(who: String, what: Dictionary, near := []) -> void:
 			_go(p, _spot(p, what.walk))
 		if what.has("act") and p.state == "up":
 			p.plan = "story"
+			p.goes = false
+			_body.stop(p.id)
 			_do(p, what.act)
 		if what.get("calm", false):
 			p.fear = p.floor_

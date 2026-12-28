@@ -2,12 +2,14 @@ extends RefCounted
 ## Joins the people one lives and fights with to the world: the soldiers of both armies at a base or a post, the jobs they have,
 ## the men one can hire, what they say, the posts of a front line and thin ice (docs/BODY.md, "The crew").
 ##   var crew = lib.of("rules/crew").new()
-##   crew.setup(w)          # after w.setup, if the scene has a part "crew". Puts itself into w.guests
+##   crew.setup(w, kept)    # after w.setup, if the scene has a part "crew". Puts itself into w.guests
+##   crew.keep()            # for `kept` of the next scene: who comes along with whom, and the purse
 ## The rules beside this file know nothing of the world. They ask rules/crew_world.gd.
 ## Everything to remember lies in w.s.crew, so a stove and a save in the middle keep it by themselves.
 
 const HELD_HURTS := 12.0  ## health a second for whoever is held by one of the infected
 const KIT := "triage_kit"  ## what triage uses up
+const HEARD := ["may_pass", "peace", "truce", "post_fell", "warning_shot", "called_out"]  ## what the course can wait for
 const GUARDS := {"reach": 16.0, "every": 1.6, "hits": 0.6, "harm": 35.0, "loud": 60.0}  ## soldiers of a base who have no order
 
 var world  ## crew_world.gd
@@ -19,6 +21,7 @@ var chatter
 var posts
 var ice
 var words := {}
+var listener := Callable()  ## hears everything the rules tell, for tests
 var folk := {"west": [], "ru": []}  ## who stands around and talks
 
 var _w
@@ -26,11 +29,11 @@ var _at_post := {}
 var _state  ## the world's state itself, to notice when it was put back
 
 
-func setup(w) -> void:
+func setup(w, kept := {}) -> void:
 	_w = w
 	var scene: Dictionary = w.scene.crew
 	var part := func(name: String): return w.lib.of("rules/" + name).new()
-	w.s.crew = {"men": {}, "trails": {}, "ways": {}, "holds": {}, "treats": {}, "at_counter": [], "guards": {}}
+	w.s.crew = {"men": {}, "trails": {}, "ways": {}, "holds": {}, "treats": {}, "at_counter": [], "guards": {}, "heard": {}, "sending": [], "sent": 0}
 	world = part.call("crew_world")
 	world.setup(w, self)
 	words = w.lib.json("data/" + scene.get("words", "echo_words"))
@@ -65,6 +68,27 @@ func setup(w) -> void:
 	w.s.crew.cloths = posts.cloths
 	_state = w.s
 	w.guests.append(self)
+	jobs.m.rubles = int(kept.get("rubles", 0))
+	jobs.m.earned = jobs.m.rubles
+	var players: Array = w.players.map(func(p): return p.id)
+	for id in kept.get("men", {}):
+		if not men.men.has(id):
+			continue
+		var one: Dictionary = kept.men[id]
+		var player: String = one.player if one.player in players else players[0]
+		var at: Vector2 = world.nearest_free(world.at(player) + Vector2.from_angle(w.rng.randf() * TAU) * 1.8)
+		world.put(id, {"at": w.plain(at), "facing": world.look(player), "side": "ru", "look": men.men[id].look, "name": words.names[id][1]})
+		hiring.m.hired[id] = player
+		hired.join(id)
+		hired.m[id].health = clampf(float(one.get("health", 100)), 20.0, 100.0)
+
+
+func keep() -> Dictionary:
+	var out := {"rubles": int(jobs.m.rubles), "men": {}}
+	for id in hiring.m.hired:
+		if hired.m.has(id) and hired.m[id].is == "up":
+			out.men[id] = {"player": hiring.m.hired[id], "health": hired.m[id].health}
+	return out
 
 
 func _parts() -> Dictionary:
@@ -105,6 +129,7 @@ func tick(w, dt: float) -> void:
 	world.tick(dt)
 	_hold_on(dt)
 	_guard()
+	_send()
 	_treat(dt)
 	jobs.tick(dt)
 	hired.tick(dt)
@@ -237,7 +262,15 @@ func _treat(dt: float) -> void:
 ## ---- What the rules tell
 
 func told(what: String, more: Dictionary) -> void:
+	if listener.is_valid():
+		listener.call(what, more)
+	if what in HEARD:
+		_w.s.crew.heard[what] = true
+		_w.s.crew.heard["%s %s" % [what, more.get("post", "")]] = true
 	match what:
+		"talk":
+			var post: Dictionary = posts.posts[more.post]
+			_w.course.do(_w, [{"talk": more.talk, "at": post.at, "hear": 60}], "")
 		"man_down":
 			world.men[more.who].up = false
 			_w.act(more.who, "down")
@@ -262,7 +295,7 @@ func told(what: String, more: Dictionary) -> void:
 			_w.tell(more.by, {"kind": "no", "text": "Too far to hear you"})
 		"ice_cracks":
 			_w.tell_all({"kind": "noise", "what": "ice", "at": _w.plain(more.at), "off": 0.0, "loud": 1.0})
-		"counter", "stance", "cloth", "peace", "truce", "may_pass", "post_fell", "called_out", "warning_shot", "post_shoots", "talk":
+		"counter", "stance", "cloth", "peace", "truce", "may_pass", "post_fell", "called_out", "warning_shot", "post_shoots":
 			pass  # stands in the view, or the course asks for it
 
 
@@ -435,19 +468,46 @@ func eyes(player: String) -> Array:
 
 ## ---- The scene's course
 
-## `when`: "job": [id, "open" | "done" | "lost"], "hired": so many
+## `when`: "post": [post, "may_pass" and the like], "peace": true, "job": [id, "open" | "done" | "lost"], "hired": so many
 func when(_w2, k: String, v):
 	match k:
 		"job":
 			return jobs.m.jobs.get(v[0], {}).get("is", "") == v[1]
+		"post":
+			return _w.s.crew.heard.has("%s %s" % [v[1], v[0]])
+		"peace":
+			return _w.s.crew.heard.has("peace")
 		"hired":
 			return hiring.m.hired.size() >= int(v)
 	return null
 
 
-## `do`: {"happened": event} for a job that waits for one
-func do(_w2, d: Dictionary, _who: String) -> bool:
-	if not d.has("happened"):
+## `do`: {"happened": event} for a job that waits for one, {"give": thing, "near": [x, z, metres]} to whoever stands there,
+## {"send": how many, "each_more": for each further player, "from": [[x, z]], "to": [x, z], "within": seconds}
+func do(w, d: Dictionary, who: String) -> bool:
+	if d.has("happened"):
+		jobs.happened(d.happened, world.heroes())
+	elif d.has("give"):
+		for h in w.on_their_feet():
+			if h.id == who or h.at.distance_to(Vector2(d.near[0], d.near[1])) <= d.near[2]:
+				w.things.give(w, h, d.give, 1)
+				break
+	elif d.has("send"):
+		var many: int = int(d.send) + int(d.get("each_more", 0)) * (w.players.size() - 1)
+		for i in many:
+			w.s.crew.sending.append({"at": w.time + float(d.get("within", 0.0)) * i / many, "from": d.from[i % d.from.size()], "to": d.to})
+	else:
 		return false
-	jobs.happened(d.happened, world.heroes())
 	return true
+
+
+func _send() -> void:
+	for one in _w.s.crew.sending.duplicate():
+		if _w.time >= one.at:
+			_w.s.crew.sending.erase(one)
+			_w.s.crew.sent += 1
+			var id := "sent_%d" % _w.s.crew.sent
+			var at := Vector2(one.from[0], one.from[1]) + Vector2(_w.rng.randf_range(-1.5, 1.5), _w.rng.randf_range(-1.5, 1.5))
+			_w.infected.add(_w, {"id": id, "kind": "stander", "at": world.nearest_free(at), "facing": 0.0})
+			_w.infected.wake(_w, _w.s.infected[id])
+			_w.s.infected[id].place = Vector2(one.to[0], one.to[1])
