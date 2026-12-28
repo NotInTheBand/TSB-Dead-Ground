@@ -218,20 +218,21 @@ func _switch(v, what: String) -> void:
 
 const KEYS := [
 	["Pointer", "your person looks there, and you see only that"],
-	["Right click", "walk, hit, search, open, take: whatever you click. Held: walk after the pointer"],
+	["Right click", "walk, hit, shoot, search, open, take: whatever you click. Held: walk on"],
 	["Twice, or Shift", "run. It is loud"],
-	["Left click, a box", "choose who gets your orders. Shift: one more, or one less"],
-	["Double left click", "the camera follows that one"],
-	["W A S D, Q, E, wheel", "the camera: move, turn left, turn right, nearer. It stays where you leave it"],
-	["Space", "the camera follows again"],
-	["F", "hit or shoot. Held: again and again, to get free"],
+	["Left click, a box", "choose who gets your orders: your person, or whoever you hired. Shift: one more, or one less. On bare ground: nobody"],
+	["Double left click", "on your person, or somebody you hired: the camera follows them"],
+	["W A S D", "move the camera. It stays where you leave it, whatever your person does"],
+	["Q, E, wheel", "turn the camera left or right, nearer or farther"],
+	["Space", "the camera follows whoever is chosen. Nobody chosen: your person is again"],
+	["F", "hit or shoot, then click whom. While something holds you: again and again"],
 	["Tab", "the other weapon"],
 	["C, T, X", "take or search, use, help up. A right click does the same"],
-	["Z", "quiet: slow, and hardly anybody hears you"],
+	["Z", "quiet, and back: slow, and hardly anybody hears you"],
 	["L", "your torch, if you have one"],
 	["N", "what only your person can do"],
 	["1 to 6", "use what is in that pocket"],
-	["M, H, R", "move, stay, and look somewhere until you say otherwise"],
+	["M, H, R", "move, stay, look: M and R wait for a click on the place. R: goes on looking there"],
 	["J, Enter", "call out, say something"],
 	["O, I", "what to do, and how good your person is at things"],
 	["Esc, F1, F11", "a break, this page, whole screen"],
@@ -260,7 +261,7 @@ func keys_page(back: Callable) -> void:
 		l.size_flags_horizontal = Control.SIZE_FILL
 		l.custom_minimum_size.x = 150 * _t()
 		_say(k[1], 15, INK, grid)
-	_say("The letters stand on the card, too. Click them if you like that better.", 13, SOFT)
+	_say("\"All orders\" beside the card shows more of them. You can click them there, too.", 13, SOFT)
 	_back_button(back)
 
 var _back := Callable()
