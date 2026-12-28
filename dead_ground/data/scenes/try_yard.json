@@ -75,6 +75,10 @@
     {
      "thing": "dressing",
      "count": 2
+    },
+    {
+     "thing": "torch",
+     "count": 1
     }
    ],
    "for_each_two": false

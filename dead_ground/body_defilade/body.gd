@@ -25,7 +25,9 @@ var _put := {}               # what somebody was put here with
 var _alone := {}             # heroes who have their own squad already
 var _waiting := []           # spare soldiers
 var _others := {}            # ids without a soldier: things and the like
+var from_save := false       # set by match.gd: a save is about to be read, so the dead are dead already
 var _finds := 0
+var _counted := []           # who lies, but not at this very moment: `count_who_lies`
 var _answers := {}           # [a, b] -> [when, what], for `way` and `nearest`
 var _now := 0.0
 
@@ -73,9 +75,13 @@ func put(id: String, kind: String, at: Vector2, facing_: float, look: Dictionary
 func _new(id: String, at: Vector2) -> void:
 	var kind: String = _put[id][0]
 	var who = null
+	var for_dead := false        # somebody alive lies there for a dead one whom the save left out
 	if kind == "hero":
 		who = _free.hero.get(id)
-	else:
+	elif from_save and _put[id][2].get("dead", false):
+		who = _dead_at(at)
+		for_dead = who == null
+	if who == null and kind == "infected":
 		while not _free.infected.is_empty() and who == null:
 			var s = _free.infected.pop_front()
 			if is_instance_valid(s) and not s.dead:
@@ -84,9 +90,24 @@ func _new(id: String, at: Vector2) -> void:
 		short.append(id)
 	var m = lib.of("body_defilade/man").new()
 	men[id] = m
+	m.for_dead = for_dead
 	m.setup(self, id, kind, _put[id][2], who, lib.of("body_defilade/" + kind).new())
 	m.show(kind == "hero")
 	m.stand_at(at, _put[id][1])
+
+
+## Who lies dead at this place since before the save, or null.
+func _dead_at(at: Vector2) -> Variant:
+	var alive: Array = everybody().filter(func(s) -> bool: return not s.dead)
+	if alive.is_empty():
+		return null
+	var best = null
+	for s in alive[0].get_parent().get_children():
+		if not ("brain" in s and "downed" in s and "dead" in s) or not s.dead or men.values().any(func(m) -> bool: return m.soldier == s):
+			continue
+		if flat(s.global_position).distance_to(at) < 2.5 and (best == null or flat(s.global_position).distance_to(at) < flat(best.global_position).distance_to(at)):
+			best = s
+	return best
 
 
 func take(id: String) -> void:
@@ -102,6 +123,7 @@ func take(id: String) -> void:
 		_fallen[id] = m
 		_corpses.append(m)
 		return
+	m._get_up(s)              # nobody waits lying down, or the scenario counts him as lost
 	m.give_back()
 	if m.kind == "hero":
 		_free.hero[id] = s
@@ -255,6 +277,7 @@ func shove(id: String, by: Vector2) -> void:
 
 
 func tick(dt: float) -> void:
+	_lie_again()             # a save may be asked for in the middle of a step
 	_now += dt
 	_finds = 0
 	for m in men.values():
@@ -312,6 +335,35 @@ func hide_spare() -> void:
 			if names.can("hiding"):
 				names.script("ui/fog_of_war.gd")._show_man(s, false)
 			_waiting.append(s)
+
+
+## At the end: whoever still lies in wait, or lies there for a dead one, would count as lost on the closing screen.
+func up_with_the_living() -> void:
+	for m in men.values():
+		var s = m.body_of()
+		if m.kind == "infected" and s != null and s.downed and not s.dead and (m.act != "fall" or m.for_dead):
+			m.for_dead = false
+			m.act = "stand"
+			m.show(false)
+			m._get_up(s)
+
+
+## Right before the Box notes how many there are, in the same moment: for it nobody who lies is there any more, and he would be gone
+## after going on. So for this moment they count as on their feet.
+func count_who_lies() -> void:
+	for m in men.values():
+		var s = m.body_of()
+		if s != null and s.downed and not s.dead:
+			s.downed = false
+			_counted.append(s)
+	_lie_again.call_deferred()
+
+
+func _lie_again() -> void:
+	for s in _counted:
+		if is_instance_valid(s) and not s.dead:
+			s.downed = true
+	_counted = []
 
 
 ## The harm somebody took outside of our rules since the last call: {id: harm}.

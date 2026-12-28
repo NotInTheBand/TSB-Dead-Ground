@@ -13,6 +13,8 @@ var _leg := 0
 var _clock := 0.0
 var _over := []                              # what was painted, to give it back: [mesh, surface, material before]
 var _dies := false
+var _bare := {}                              # what he carried and wore on top, out of the picture: thing -> its layers before
+var _bare_in := 0.0
 
 
 func begin(m) -> void:
@@ -22,7 +24,9 @@ func begin(m) -> void:
 	s.grenades = 0
 	s.smokes = 0
 	s.rockets = 0
-	s.hp = TOUGH
+	_dies = s.dead                       # dead since before the save
+	if not s.dead:
+		s.hp = TOUGH
 	m._hp = TOUGH
 	var n: int = absi(m.id.hash())
 	_leg = n % 2
@@ -32,6 +36,26 @@ func begin(m) -> void:
 		if is_instance_valid(s._pose):
 			s._pose.no_weapon = true
 		_paint(s, n % TINTS.size())
+	_strip(m, s)
+
+
+## No pack, no radio, no bands of any side: taken off the layers that are drawn, and given back in the end.
+## The helmet stays.
+func _strip(m, s) -> void:
+	if not m.names.can("kit"):
+		return
+	for list in [s._detail, s._pack_nodes]:
+		for thing in list:
+			if is_instance_valid(thing):
+				_hide(thing)
+
+
+func _hide(thing: Node) -> void:
+	if thing is VisualInstance3D and thing.layers != 0:
+		_bare[thing] = thing.layers
+		thing.layers = 0
+	for x in thing.get_children():
+		_hide(x)
 
 
 func _paint(s, tint: int) -> void:
@@ -46,6 +70,7 @@ func _paint(s, tint: int) -> void:
 			var ours: BaseMaterial3D = had.duplicate()
 			ours.albedo_color = had.albedo_color * TINTS[tint]
 			ours.roughness = minf(had.roughness, 0.55)      # wet
+			ours.detail_enabled = false                     # the coloured tape of a side
 			_made[key] = ours
 		_over.append([s._body, i, s._body.get_surface_override_material(i)])
 		s._body.set_surface_override_material(i, _made[key])
@@ -57,6 +82,8 @@ func act(m) -> void:
 		return
 	match m.act:
 		"lie":
+			m._lay(s)
+		"fall" when m.for_dead:
 			m._lay(s)
 		"fall":
 			_dies = true
@@ -82,7 +109,7 @@ func tick(m, _dt: float) -> void:
 		return
 	if m.act == "rise" and m.act_left < GETS_UP:
 		m._get_up(s)
-	if m.act == "lie" and not s.downed:
+	if (m.act == "lie" or m.for_dead) and not s.downed:
 		m._lay(s)
 	if s.downed:
 		return
@@ -93,6 +120,10 @@ func tick(m, _dt: float) -> void:
 
 func frame(m, dt: float) -> void:
 	var s = m.body_of()
+	_bare_in -= dt
+	if _bare_in <= 0.0:                         # the game may have given him something new
+		_bare_in = 1.0
+		_strip(m, s)
 	if s.dead or s.downed:
 		return
 	_clock += dt
@@ -126,6 +157,10 @@ func end(m) -> void:
 		if is_instance_valid(o[0]):
 			o[0].set_surface_override_material(o[1], o[2])
 	_over = []
+	for thing in _bare:
+		if is_instance_valid(thing):
+			thing.layers = _bare[thing]
+	_bare = {}
 	if s.dead:
 		return
 	m._get_up(s)

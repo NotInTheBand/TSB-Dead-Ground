@@ -155,7 +155,7 @@ func show_state(e: Dictionary) -> void:
 		_make(state, open)
 	_alarm = e.get("alarm", false)
 	_brakes = e.get("brakes", false)
-	_lamps.visible = (e.get("engine", false) or _alarm) and state != "burnt"
+	_lamps.visible = (e.get("lights", e.get("engine", false)) or _alarm) and state != "burnt"
 	K.put(_stop, "glow", 1.0 if _brakes else -1.6)
 
 

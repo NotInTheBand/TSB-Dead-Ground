@@ -287,7 +287,7 @@
   "budget": 0
  },
  "course": [
-  {"id": "begin", "when": {"after": 1}, "do": [{"goal": "signs"}, {"goal": "front", "at": [0, 604], "by": [[0, 105], [0, 290], [0, 490]]}, {"tell": "polina", "what": {"act": "cower"}}, {"tell": "anatoly", "what": {"act": "cower"}}, {"tell": "vera", "what": {"act": "cower"}}, {"tell": "ivan", "what": {"act": "cower"}}]},
+  {"id": "begin", "when": {"after": 1}, "do": [{"goal": "signs"}, {"goal": "front", "at": [0, 604], "by": [[0, 105], [0, 290], [0, 490]], "open": true}, {"tell": "polina", "what": {"act": "cower"}}, {"tell": "anatoly", "what": {"act": "cower"}}, {"tell": "vera", "what": {"act": "cower"}}, {"tell": "ivan", "what": {"act": "cower"}}]},
   {"id": "gift", "when": {"post": ["mixed", "may_pass"], "enters": ["any", "crossroads"]}, "do": [{"talk": "mixed", "at": [0, 118], "hear": 25}, {"talk": "mixed_leave", "at": [0, 118], "hear": 25}, {"give": "white_cloth", "near": [0, 118, 25]}, {"goal_done": "signs"}]},
   {"id": "held", "when": {"after": 9, "from": "gift"}, "do": [{"send": 7, "each_more": 3, "within": 22, "to": [0, 121], "from": [[72, 116], [76, 121], [-74, 118]]}]},
   {"id": "lone_gift", "when": {"post": ["lone", "may_pass"], "enters": ["any", "lone"]}, "do": [{"give": "triage_kit", "near": [0, 299, 9]}]},

@@ -62,6 +62,18 @@ func _try_shut() -> void:
 	w.wish("p1", {"do": "go", "at": Vector2(-31, -3)})
 	kit.run(w, 16.0)
 	kit.ok("the gate can be shut", w.view("p1").at_hand != null)
+	w.s.defence.press = true
+	var mark: Array = w.view("p1").goals.filter(func(g): return g.id == "shut_gate").map(func(g): return g.at)
+	w.wish("p1", {"do": "go", "at": mark[0] if not mark.is_empty() else [-24, 0]})
+	kit.ok("a click on the mark beside it means to shut it (%s, %s)" % [mark, w.s.heroes.p1.want.get("how", "")], w.s.heroes.p1.want.get("target", "") == "gate_town" and w.s.heroes.p1.want.how == "close")
+	w.wish("p1", {"do": "go", "at": [-36, -3]})
+	kit.run(w, 6.0)
+	kit.ok("they stand outside (%s)" % w.s.heroes.p1.at, w.s.heroes.p1.at.x < -34.0)
+	w.wish("p1", {"do": "use", "target": "gate_town", "how": ""})
+	var t: float = kit.until(w, 30.0, func(): return not w.s.doors.gate_town.open)
+	kit.ok("they come in before they shut it (%.1f s, %s)" % [t, w.s.heroes.p1.at], t < INF and w.s.heroes.p1.at.x > -32.5)
+	w.doors.swing(w, "gate_town", true, "p1")
+	w.s.defence.press = false
 	w.doors.swing(w, "gate_town", false, "p1")
 	kit.run(w, 60.0)
 	kit.ok("they stand before it", w.s.refugees.who.values().any(func(x): return x.is == "waits") and w.s.refugees.in == 0)

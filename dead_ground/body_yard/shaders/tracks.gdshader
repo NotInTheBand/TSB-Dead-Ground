@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
 // Tracks in the snow, all of them in one MultiMesh. Clear where one looks, faint where one remembers.
 // They don't multiply the colour below them (blend_mul): under OpenGL that turns the whole piece dark.
-// INSTANCE_CUSTOM: what it is, when nothing is left of it (by `clock`), how long it lasts, how much of it is known.
+// INSTANCE_CUSTOM: what it is, when nothing is left of it (by `clock`), how long it lasts, whether it is known, and behind the point how faint it is.
 
 #include "sight.gdshaderinc"
 
@@ -15,12 +15,14 @@ const float WIDE = 1.0;
 varying flat float what;	// 0 steps, 1 steps of somebody who limps, 2 car, 3 something dragged
 varying flat float left;
 varying flat float known;
+varying flat float faint;
 varying vec2 at;
 
 void vertex() {
 	what = INSTANCE_CUSTOM.x;
 	left = clamp((INSTANCE_CUSTOM.y - clock) / max(INSTANCE_CUSTOM.z, 1.0), 0.0, 1.0);
-	known = INSTANCE_CUSTOM.w;
+	known = floor(INSTANCE_CUSTOM.w + 0.001);
+	faint = INSTANCE_CUSTOM.w - known;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	if (left <= 0.0) {
 		VERTEX = vec3(0.0);
@@ -68,5 +70,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = to_give(sight_shade(vec3(0.075, 0.09, 0.12), night_shade(vec3(0.075, 0.09, 0.12), night_light(at)), sight_live(at, 0.05), 1.0));
-	ALPHA = a * 0.78;
+	ALPHA = a * 0.78 * (1.0 - faint);
 }

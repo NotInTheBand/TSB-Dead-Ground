@@ -1,11 +1,11 @@
 {
 "talks": {
-  "marsh": [["marsh", "near", "From North? Good. How many of you can shoot?"], ["marsh", "near", "I had the base for ten seconds an hour ago. They said stay inside. Then they said it again."], ["marsh", "near", "Something's coming up the road. Pick a side."]],
+  "marsh": [["marsh", "near", "From North? Good. I can use anybody who shoots."], ["marsh", "near", "I had the base for ten seconds an hour ago. They said stay inside. Then they said it again."], ["marsh", "near", "Something's coming up the road. Pick a side."]],
   "marsh_calls": [["marsh", "shout", "Стой! Stop there!"], ["marsh", "shout", "Stop. Please."]],
   "inside": [["marsh", "shout", "Behind you! Behind you, it's Doyle!"]],
-  "prep_arms": [["marsh", "near", "Pistols and torches are on the table by the mast. Take one of each."]],
-  "prep": [["marsh", "near", "Boxes to the wire, frames at the gate. Or stand and catch your breath, you've earned that too."]],
-  "doyle_goes": [["doyle", "near", "They're hurt. Look at them. Hey! Hey, sit down, I'm coming!"]],
+  "prep_arms": [["marsh", "near", "Lieutenant Marsh. I've got eleven people and a fence."], ["marsh", "near", "Pistols and torches are on the table by the mast. Take one of each."]],
+  "prep": [["marsh", "near", "Ammunition boxes go to the wire. The wire frames shut the gate. Or stand and catch your breath, you've earned that too."]],
+  "doyle_goes": [["marsh", "shout", "Doyle! Get back in here!"], ["doyle", "near", "They're hurt. Look at them. Hey! Hey, sit down, I'm coming!"]],
   "doyle_back": [["doyle", "near", "It's nothing. He was out of his mind. It's nothing."]],
   "tell_marsh": [["marsh", "near", "His hand. Right. Doyle? Go and sit by the generator for me. Take your time."], ["doyle", "near", "Yes, sir."]],
   "horn": [["marsh", "shout", "That horn's calling the whole town. Can anybody reach it?"]],
@@ -18,7 +18,7 @@
   "held": [["marsh", "shout", "That's it, that's the last box!"], ["marsh", "near", "It's quiet. Count your people."]]
 },
 "goals": {"hold": "Hold Echo", "south": "Go south, to the base"},
-"names": {"marsh": "Marsh", "doyle": "Doyle", "base": "", "belova": "Belova", "zakhar": "Захар", "timur": "Тимур", "lyosha": "Лёша", "kostya": "Костя", "lapin": "Lapin"},
+"names": {"marsh": "Lt. Marsh", "doyle": "Doyle", "base": "", "belova": "Belova", "zakhar": "Захар", "timur": "Тимур", "lyosha": "Лёша", "kostya": "Костя", "lapin": "Lapin"},
 "defence": {
   "goals": {"horn": "If you dare: right click the horn at the bus and stop it", "shut": "A gate stands open: right click it and shut it, that takes 12 s", "rounds": "Out of rounds: fetch more", "box": "Bring the box to one of the four places without one"},
   "do": {"box": "Take a box", "leave": "Leave the box here", "rounds": "Take rounds", "horn": "Pull the driver off the wheel", "tell": "Tell him: Doyle was bitten in the hand", "crank": "Turn the crank"},

@@ -191,6 +191,14 @@ func sees(id: String, look_: float, other: String, reach: float, wide: float) ->
 	return not wall_between(who[id].at, who[other].at)
 
 
+func is_body(_id: String) -> bool:
+	return false
+
+
+func holder(_id: String, _from: Vector2) -> String:
+	return ""
+
+
 func is_foe(id: String) -> bool:
 	return who.has(id) and who[id].side == "foe" and who[id].up
 

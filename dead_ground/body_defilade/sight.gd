@@ -17,6 +17,7 @@ const LATE := -49            # after the game's water, before smoke and marks
 
 var names
 var body
+var night := false           # whether the scene is at night. Before `setup`
 var on := true               # false: everything is shown, for tries and for the closing screen
 var took := 0                # microseconds of the last picture and step, for whoever measures
 var rays_cast := 0
@@ -49,7 +50,7 @@ var _hits := PackedVector2Array()
 static func shader(lib, file: String) -> Shader:
 	var s := Shader.new()
 	s.code = FileAccess.get_file_as_string(lib.folder.path_join(file)).replace("#include \"sight.gdshaderinc\"",
-		FileAccess.get_file_as_string(lib.folder.path_join("body_yard/shaders/sight.gdshaderinc"))).replace("global uniform", "uniform")
+		"#define NIGHT_BY_TORCH\n" + FileAccess.get_file_as_string(lib.folder.path_join("body_yard/shaders/sight.gdshaderinc"))).replace("global uniform", "uniform")
 	return s
 
 
@@ -76,6 +77,7 @@ func setup(host: Node, lib, names_, body_, size: Array) -> void:
 	for p in paints:
 		p.set_shader_parameter("sight_rays", _texture)
 		p.set_shader_parameter("sight_eyes", _eyes_texture)
+		p.set_shader_parameter("night_on", 1.0 if night else 0.0)
 		p.set_shader_parameter("sight_area", Vector4(_area.position.x, _area.position.y, _area.size.x, _area.size.y))
 	_paint.set_shader_parameter("sight_known", _view.get_texture())
 	_make_roofs()
@@ -241,7 +243,8 @@ func _look_at_houses() -> void:
 
 # --- In every picture ----------------------------------------------------------------------------
 
-func frame(dt: float, eyes: Array) -> void:
+## `torches`: those that burn in sight: [{at, look, far}].
+func frame(dt: float, eyes: Array, torches := []) -> void:
 	var from := Time.get_ticks_usec()
 	_sheet.visible = on
 	_count = clampi(eyes.size(), 1, EYES)
@@ -260,13 +263,19 @@ func frame(dt: float, eyes: Array) -> void:
 		for old in 2:
 			var at: Vector2 = e.was if old == 1 else e.at
 			_eyes_image.set_pixel(n + EYES * old, 0, Color(at.x, at.y, e.facing, e.wide))
-			_eyes_image.set_pixel(n + EYES * old, 1, Color(maxf(e.far, 0.5) if not e.fresh else 0.0, e.near if not e.fresh else 0.0, 0.0, clampf(e.since / e.long, 0.0, 1.0)))
-		var r := maxf(e.far, e.near * 1.05)
+			_eyes_image.set_pixel(n + EYES * old, 1, Color(maxf(e.far, 0.5) if not e.fresh else 0.0, e.near if not e.fresh else 0.0, maxf(e.far, to.get("most", 0.0)) if not e.fresh else 0.0, clampf(e.since / e.long, 0.0, 1.0)))
+		var r := maxf(maxf(e.far, to.get("most", 0.0)), e.near * 1.05)
 		var part := Rect2(e.at - Vector2(r, r), Vector2(r, r) * 2.0)
 		_maps[n].position = (part.position - _area.position) * _fine
 		_maps[n].size = part.size * _fine
 		_maps[n].material.set_shader_parameter("part", Vector4(part.position.x, part.position.y, part.size.x, part.size.y))
 	_eyes_texture.update(_eyes_image)
+	if night:
+		var beams := []
+		for n in 5:
+			beams.append(Vector4(torches[n].at.x, torches[n].at.y, torches[n].look, torches[n].far) if n < torches.size() else Vector4.ZERO)
+		for p in paints:
+			p.set_shader_parameter("torches", beams)
 	var me: Dictionary = _all[0]
 	_paint.set_shader_parameter("sight_me", Vector4(me.at.x, me.at.y, me.facing, me.wide))
 	_paint.set_shader_parameter("sight_how", Vector4(me.far, me.near, float(_count), 0.0))

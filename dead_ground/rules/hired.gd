@@ -8,6 +8,7 @@ const EAR := 3.0  ## m, what somebody notices all around
 const ORDERS := ["come", "hold", "watch", "fire", "hold_fire", "attack", "help"]
 const SPOKEN := 12.0  ## m that an order carries without a shout
 const SHOUTED := 40.0
+const HELPS_FROM := 12.0  ## m from which he runs to a player who is held, whatever he was told. Half of it if he was told to stay
 const SAID := {"get_out": "come", "attack": "fire", "help": "player_down"}  ## what he answers with, where there are no lines of its own
 const APART := 1.8  ## m between two who were sent to the same place
 const TRIES := [1.2, 1.8, 2.6, 3.4]  ## m around it, where a place beside is in a wall
@@ -136,6 +137,7 @@ func order(hero: String, who: Array, what: String, to: Variant = Vector2.INF, ta
 			"attack", "help":
 				now.order = what
 				now.target = target
+				now.lies = what == "attack" and target != "" and w.is_body(target)
 				now.at = w.at(target) if target != "" else to.get(man, w.at(man)) if to is Dictionary else to if to.is_finite() else w.at(man)
 				now.run = run
 				now.lost = 0.0
@@ -310,6 +312,16 @@ static func direction(from: Vector2, look: float, to: Vector2) -> String:
 func _walk(man: String, now: Dictionary, dt: float) -> void:
 	var at: Vector2 = w.at(man)
 	var hero := leader(man)
+	# One of them has hold of his player: that goes before any order. A shot could hit the wrong one, so he goes there and hits.
+	var holder: String = _holder(man, now)
+	if holder != "":
+		barks.say(man, "player_down", "say", {"rest": 30.0})
+		now.still = 0.0
+		if at.distance_to(w.at(holder)) > 1.5:
+			w.walk(man, w.at(holder), float(kind(man).runs))
+		else:
+			w.stop(man)
+		return
 	if now.order == "attack":
 		_attack(man, now, dt)
 		return
@@ -399,6 +411,16 @@ func _attack(man: String, now: Dictionary, dt: float) -> void:
 	if now.seen.has(now.target):
 		now.sighted = w.time
 		now.at = w.at(now.target)
+	if now.get("lies", false):
+		if at.distance_to(now.at) > 1.5:
+			now.still = 0.0
+			if not w.can_reach(man, now.at):
+				_stay(now, at)
+			else:
+				w.walk(man, now.at, float(kind(man).walks))
+		else:
+			w.stop(man)
+		return
 	if not w.is_foe(now.target) or w.time - float(now.get("sighted", 0.0)) > 6.0:
 		w.stop(man)
 		_stay(now, at)
@@ -459,10 +481,26 @@ func _beside(to: Vector2, i: int) -> Vector2:
 	return to if i == 0 else w.nearest_free(to + Vector2.from_angle(i * TAU / 3.0) * 1.6)
 
 
+## Who holds his player, if that is near enough to run there. Whoever was told to stay leaves his place only for a few steps.
+func _holder(man: String, now: Dictionary) -> String:
+	var hero := leader(man)
+	if hero == "" or w.at(man).distance_to(w.at(hero)) > (HELPS_FROM if now.order == "come" else HELPS_FROM / 2.0):
+		return ""
+	return w.holder(hero, w.at(man))
+
+
 func _fight(man: String, now: Dictionary, dt: float) -> void:
 	var at: Vector2 = w.at(man)
 	var own := kind(man)
-	var best := ""
+	var best := _holder(man, now)
+	if best != "":
+		if at.distance_to(w.at(best)) < 1.9:
+			_butt(man, now, best, dt)
+		return
+	if now.order == "attack" and now.get("lies", false) and at.distance_to(w.at(now.target)) < 1.9:
+		if _butt(man, now, now.target, dt):		# once is enough to be sure
+			_stay(now, at)
+		return
 	var best_worth := -INF
 	for foe in now.seen:
 		if not w.is_foe(foe):
@@ -489,11 +527,7 @@ func _fight(man: String, now: Dictionary, dt: float) -> void:
 		return
 	if far < 1.8:
 		# Too close for a shot. The butt is quiet and takes time, whatever he was told about shooting.
-		w.turn(man, (to - at).angle(), dt)
-		if w.time >= float(now.next):
-			now.next = w.time + 1.4
-			w.noise(at, 6.0, "blow", man)
-			w.hit(best, float(own.butt), man)
+		_butt(man, now, best, dt)
 		return
 	if not now.fire or far > float(own.reach):
 		if now.get("watch", false):
@@ -516,6 +550,17 @@ func _fight(man: String, now: Dictionary, dt: float) -> void:
 		barks.say(man, "last_rounds")
 	elif now.rounds > int(own.rounds) / 6:
 		now.told_low = false
+
+
+## True when he has just hit.
+func _butt(man: String, now: Dictionary, foe: String, dt: float) -> bool:
+	w.turn(man, (w.at(foe) - w.at(man)).angle(), dt)
+	if w.time < float(now.next):
+		return false
+	now.next = w.time + 1.4
+	w.noise(w.at(man), 6.0, "blow", man)
+	w.hit(foe, float(kind(man).butt), man)
+	return true
 
 
 ## Nobody shoots past a friend's ear.

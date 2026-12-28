@@ -36,13 +36,22 @@ def main():
         work = pathlib.Path(tmp) / "yard"
         shutil.copytree(HERE, work, ignore=shutil.ignore_patterns(".git", ".godot", "build", "*.import", "__pycache__"))
         for p in (work / "dead_ground" / "art").rglob("*"):
-            if p.suffix in (".svg", ".png", ".woff2"):
+            if p.suffix in (".svg", ".png", ".woff2", ".glb"):
                 p.with_name(p.name + ".import").write_text('[remap]\n\nimporter="keep"\n')
         (work / "build").mkdir()
         godot(work, "--import")
         licences = godot(work, "--no-header", "--script", "dev/licences.gd")
         godot(work, "--export-release", "Windows", str(work / "build" / "DeadGround-Yard.exe"))
         godot(work, "--export-pack", "Windows", str(build / "yard.pck"))     # the same content, to try it on Linux
+        # what is missing in the program is only missed quietly there: people of glb once became simple figures for three zips
+        wanted = sorted(str(p.relative_to(work)) for p in (work / "dead_ground").rglob("*") if p.is_file() and p.suffix not in (".import", ".uid", ".gd", ".tscn", ""))
+        looks = pathlib.Path(tmp) / "looks"
+        looks.mkdir()
+        (looks / "looks.gd").write_text("extends SceneTree\nfunc _init():\n\tfor f in %s:\n\t\tif FileAccess.get_file_as_bytes('res://' + f).is_empty():\n\t\t\tprint('GONE ', f)\n\tquit()\n" % wanted)
+        said = subprocess.run(["godot", "--headless", "--main-pack", str(build / "yard.pck"), "--script", str(looks / "looks.gd")], cwd=looks, capture_output=True, text=True).stdout
+        gone = [l[5:] for l in said.splitlines() if l.startswith("GONE ")]
+        if gone:
+            sys.exit("Not in the program: " + ", ".join(gone))
         fonts = (work / "dead_ground/art/fonts/OFL.txt").read_text()
         own = (HERE / "LICENSE").read_text()
         texts = {

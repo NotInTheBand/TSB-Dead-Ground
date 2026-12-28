@@ -350,7 +350,7 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 					for way in w.weapons.get(gun.get("id", ""), {}).get("ways", []):
 						if out.any(func(v): return v.how == way):
 							continue
-						out.append(_verb(way, "Make it the %s" % w.weapons[way].name.to_lower(), x.seconds * quick, x.get("loud", 0.0), has(h, "parts") > 0, "You need parts"))
+						out.append(_verb(way, "Make it the %s" % w.weapons[way].name.to_lower(), x.seconds * quick, x.get("loud", 0.0), has(h, "parts") > 0, "You carry no weapon parts"))
 				return out
 		return []
 	if w.s.doors.has(target) and h.doors.has(target):
@@ -443,11 +443,16 @@ static func at_hand(w, h: Dictionary):
 		best = doing
 	# somebody who is tied there counts more than what lies about
 	if best == "" or h.get("car", "") != "" or doing == "" and w.s.has("tied") and w.s.tied.get("is", "") == "calls":
+		var car = null
 		for g in w.guests:
 			if g.has_method("at_hand"):
 				var hand = g.at_hand(w, h)
 				if hand != null and (best == "" or h.get("car", "") != "" or w.s.has("tied") and hand.target == w.scene.tied.who):
-					return hand
+					if h.get("car", "") != "" or w.s.has("tied") or g.get("KIND") != "town":
+						return hand
+					car = hand		# a car stands about anywhere: whatever else is there goes first
+		if car != null:
+			return car
 	if best == "":
 		return null
 	var v := verbs(w, h, best)
@@ -486,17 +491,24 @@ static func begin(w, h: Dictionary, target: String, how: String) -> void:
 
 
 ## Walking ends at something shut, and the place is behind it: whoever has only to push opens it and goes on.
-static func open_on_the_way(w, h: Dictionary, want: Dictionary) -> void:
+## A heavy gate opens only by an order for it, or for whoever comes home: a click that misses mustn't let them in.
+## True if something was done or said.
+static func open_on_the_way(w, h: Dictionary, want: Dictionary) -> bool:
 	for id in h.doors:
 		var d: Dictionary = w.s.doors[id]
 		if d.open or d.broken or h.doors[id].open or not is_in_reach(w, h, id, 0.6) or d.at.distance_to(want.at) > h.at.distance_to(want.at):
 			continue
-		if not verbs(w, h, id).any(func(v): return v.how == "open" and v.can and v.seconds < 3.0):		# a heavy gate only by an order for it: a click that misses mustn't let them in
+		var opens: Array = verbs(w, h, id).filter(func(v): return v.how == "open" and v.can)
+		if opens.is_empty():
 			continue
+		if opens[0].seconds >= 3.0 and not w.guests.any(func(g): return g.has_method("opens_for") and g.opens_for(h, id)):
+			w.tell(h.id, {"kind": "no", "text": "The gate is shut. Right click it to open it"})
+			return true
 		begin(w, h, id, "open")
 		h.doing.then = want.at
 		h.doing.then_run = want.get("run", false) == true
-		return
+		return true
+	return false
 
 
 static func work(w, h: Dictionary, dt: float) -> void:

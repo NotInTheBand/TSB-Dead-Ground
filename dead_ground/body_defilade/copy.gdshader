@@ -26,6 +26,7 @@ void fragment() {
 		all += 0.25 * from_given(textureLod(screen, vec2(0.25 + 0.5 * float(i % 2), 0.25 + 0.5 * float(i / 2)), 7.0).rgb);
 	}
 	float much = clamp(clamp(dot(all, vec3(0.3, 0.59, 0.11)), 0.02, 2.0) / MEAN, 0.4, 1.3);
+	much = night_on > 0.5 ? 0.8 : much;		// NIGHT in shade.gdshader
 	vec3 n = normalize(up_to);
 	vec3 c = from_given(texture(colour, UV * uv_scale.xy + uv_shift.xy).rgb) * from_given(tint.rgb);
 	c *= 0.72 + 0.34 * n.y + 0.12 * dot(n.xz, vec2(-0.7, -0.4));		// a little light from above, or it would be a flat cut-out

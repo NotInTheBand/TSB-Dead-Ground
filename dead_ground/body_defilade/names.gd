@@ -19,6 +19,7 @@ const GAME_MUST := ["map", "soldiers", "arena", "camera", "_cam_pivot", "_cam_ya
 const PARTS := {
 	"hiding": [{"ui/fog_of_war.gd": ["_show_man"]}, []],
 	"looks": [{"units/soldier.gd": ["_body", "_pose", "_die", "hit_limp", "hit_limp_leg", "set_weapon_hidden"], "units/soldier_pose.gd": ["no_weapon"]}, []],
+	"kit": [{"units/soldier.gd": ["_detail", "_pack_nodes"]}, []],
 	"copies": [{"units/soldier.gd": ["skeleton"]}, []],
 	"blows": [{"units/soldier.gd": ["melee_pose"], "ai/melee.gd": ["enabled", "clips"]}, ["melee"]],
 	"squads": [{"core/squad_book.gd": ["form"]}, []],

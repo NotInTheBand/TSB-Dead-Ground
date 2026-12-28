@@ -208,6 +208,35 @@ func _try_held() -> void:
 	kit.ok("so nobody died", crew.world.men.values().all(func(x): return x.up))
 
 
+## A player who is held by one of the infected: the hired man runs there and hits, although he may not shoot past them.
+func _try_player_is_held() -> void:
+	_start()
+	_hire(["timur"])
+	kit.run(w, 15.0)
+	var h: Dictionary = w.s.heroes.p1
+	var to: Vector2 = h.at + (h.at - crew.world.at("timur")).normalized() * 0.9
+	for id in crew.world.men:
+		if id != "timur":
+			w.s.crew.guards[id] = INF		# the others have no eyes for it
+	w.infected.add(w, {"id": "x", "kind": "stander", "at": [to.x, to.y], "facing": 0.0})
+	w.infected.wake(w, w.s.infected.x)
+	w.s.infected.x.health = 400.0
+	w.s.infected.x.target = "p1"
+	w.s.infected.x.state = "grab"
+	w.fight.held(w, h, "x")
+	kit.ok("one of them gets the player", h.state == "grabbed")
+	var t: float = kit.until(w, 12.0, func(): return h.state != "grabbed")
+	kit.ok("and the hired man gets them free (%.1f s, health %d)" % [t, h.health], t > 0.2 and t < 4.0 and h.state == "up")
+	kit.run(w, 6.0)
+	w.infected.add(w, {"id": "lies", "kind": "stander", "at": [h.at.x + 5.0, h.at.y], "facing": 0.0, "dead": true})
+	w.s.heroes.p1.seen.lies = {}
+	var no: String = w.wish("p1", {"do": "attack", "who": "timur", "target": "lies"})
+	t = kit.until(w, 15.0, func(): return not w.s.infected.lies.doubt)
+	kit.ok("sent to somebody who lies there he makes sure (%s, %.1f s)" % [no, t], no == "" and t < INF)
+	kit.run(w, 0.2)
+	kit.ok("and stays there", crew.hired.m.timur.order == "hold")
+
+
 func _try_pay_is_kept() -> void:
 	_start()
 	crew.jobs.found(300)

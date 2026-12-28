@@ -283,8 +283,17 @@ func _house(b: Dictionary, scene: Dictionary) -> void:
 		ground_floor = 2.8
 		_ground_floor(k, b, r, scene, pattern, c)
 	else:
-		# nobody ever gets in: dark inside when it is opened for the view
-		k.box(K.PLAIN, Vector3(r.get_center().x, LOW_CUT - 0.1, r.get_center().y), Vector3(r.size.x - THICK, 0.05, r.size.y - THICK), Color("#1c1f21"))
+		# nobody ever gets in. Opened for the view, it shows the boards of a ceiling with its beams, not a black hole
+		var inner := r.grow(-THICK * 0.5)
+		k.box(K.PLAIN, Vector3(inner.get_center().x, LOW_CUT - 0.14, inner.get_center().y), Vector3(inner.size.x, 0.05, inner.size.y), Color("#4b443b"))
+		var along: bool = inner.size.x >= inner.size.y		# beams lie across the shorter way
+		var length: float = inner.size.x if along else inner.size.y
+		var beams := maxi(2, roundi(length / 1.5))
+		for n in beams:
+			var on: float = (n + 0.5) / beams * length
+			var at := Vector2(inner.position.x + on, inner.get_center().y) if along else Vector2(inner.get_center().x, inner.position.y + on)
+			var size := Vector3(0.16, 0.08, inner.size.y) if along else Vector3(inner.size.x, 0.08, 0.16)
+			k.box(K.PLAIN, Vector3(at.x, LOW_CUT - 0.08, at.y), size, Color("#6a5f50"))
 	k.wall(pattern, r.position, Vector2(r.end.x, r.position.y), ground_floor, wall_top, THICK, c, THICK * 0.5)
 	k.wall(pattern, Vector2(r.position.x, r.end.y), r.end, ground_floor, wall_top, THICK, c, THICK * 0.5)
 	k.wall(pattern, r.position, Vector2(r.position.x, r.end.y), ground_floor, wall_top, THICK, c, -THICK * 0.5)

@@ -378,7 +378,7 @@ func send() -> void:
 
 
 func _pressed(id: String, button: int) -> void:
-	if button != MOUSE_BUTTON_LEFT:
+	if button != MOUSE_BUTTON_LEFT and not (button == MOUSE_BUTTON_RIGHT and id.begins_with("verb.")):
 		return
 	if id.begins_with("verb."):
 		s.do_verb(int(id.get_slice(".", 1)))

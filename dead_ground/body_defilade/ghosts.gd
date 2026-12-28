@@ -15,6 +15,7 @@ const HOLDS := 0.25          # seconds they are still shown, or they would flick
 var names
 var body
 var host: Node3D
+var night := false           # as in sight.gd. Before `setup`
 var took := 0                # microseconds of the last copy, for whoever measures
 
 var _copies := {}            # key -> {node, parts, bones, shade, ghost, on, at}
@@ -203,6 +204,7 @@ func _paint_of(from: Material) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = _shader
 	out.render_priority = LATE
+	out.set_shader_parameter("night_on", 1.0 if night else 0.0)
 	if from is BaseMaterial3D:
 		if from.albedo_texture != null:
 			out.set_shader_parameter("colour", from.albedo_texture)

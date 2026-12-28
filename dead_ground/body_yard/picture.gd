@@ -316,6 +316,7 @@ func _show(id: String, e: Dictionary) -> void:
 	f.doubt = e.get("doubt", false)
 	if e.kind == "car":
 		f.fig.show_state(e)
+		f.car = {"players": e.get("players", false), "name": e.get("name", "Car"), "lacks": e.get("lacks", false)}
 	if e.kind in ["hero", "person"]:
 		# a soldier has a rifle, unless the look says something else, such as "hands" for a cook
 		var worn: Dictionary = e.get("look", {})
@@ -710,9 +711,10 @@ func pick(on: Vector2) -> Dictionary:
 	var least: float = best.off if not best.is_empty() else INF
 	for id in _figures:
 		var f: Dictionary = _figures[id]
-		if id == me_id or not f.live or (f.kind == "infected" and f.state == "dead" and not f.doubt):
+		# a car that somebody could take stays one where it was last seen
+		if id == me_id or not (f.live or f.kind == "car") or (f.kind == "infected" and f.state == "dead" and not f.doubt):
 			continue
-		if f.kind == "car" and not view.seen.get(id, {}).get("players", false):
+		if f.kind == "car" and not f.get("car", {}).get("players", false):
 			continue
 		var low: Vector3 = f.fig.position
 		if camera.is_position_behind(low):
@@ -746,9 +748,9 @@ func _at_somebody(id: String, f: Dictionary) -> Dictionary:
 			hit.verb = "help" if f.state == "down" else "go"
 			hit.say = ("Help up: " if hit.verb == "help" else "") + hit.label
 		"car":
-			hit.label = str(e.get("name", "Car"))
+			hit.label = str(f.car.name)
 			hit.verb = "ride"
-			hit.say = ("Something is missing: " if e.get("lacks", false) else "Get in: ") + hit.label
+			hit.say = ("Something is missing: " if f.car.lacks else "Get in: ") + hit.label
 		_:
 			hit.label = str(e.get("name", ""))
 			hit.say = hit.label		# one walks up to them. "talk" is for when the rules know a click for it

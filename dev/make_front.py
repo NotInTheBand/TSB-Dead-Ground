@@ -115,7 +115,7 @@ scene = dict(
                 road_on=dict(at=[0, 604], radius=12, name="The road south")),
     tide=dict(budget=0),
     course=[
-        when("begin", dict(after=1), dict(goal="signs"), dict(goal="front", at=[0, 604], by=[[0, 105], [0, 290], [0, 490]]), *[dict(tell=id, what=dict(act="cower")) for id in look]),
+        when("begin", dict(after=1), dict(goal="signs"), dict(goal="front", at=[0, 604], by=[[0, 105], [0, 290], [0, 490]], open=True), *[dict(tell=id, what=dict(act="cower")) for id in look]),
         when("gift", dict(post=["mixed", "may_pass"], enters=["any", "crossroads"]), dict(talk="mixed", at=[0, 118], hear=25), dict(talk="mixed_leave", at=[0, 118], hear=25),
              dict(give="white_cloth", near=[0, 118, 25]), dict(goal_done="signs")),
         # the front fights: both armies shoot in the same direction, and whoever is there sees it

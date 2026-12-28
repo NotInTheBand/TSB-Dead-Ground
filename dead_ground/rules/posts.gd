@@ -108,7 +108,7 @@ func offers(hero: String) -> Array:
 			if man != "" and "man_speaks" not in now.answered:
 				out.append({"do": "man_speaks", "post": id, "man": man})
 		if _fights(id) != "" and not now.get("held", false):
-			if stance(id) == "open" and far < 8.0:
+			if stance(id) == "open" and (far < 8.0 or _alive(id).any(func(who): return w.at(hero).distance_to(w.at(who)) < 5.0)):
 				out.append({"do": "truth", "post": id})
 			elif far < d.shout:
 				var man := _countryman(id, w.party().filter(func(who): return w.is_up(who) and w.at(who).distance_to(w.at(hero)) < 12.0))

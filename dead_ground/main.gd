@@ -103,5 +103,8 @@ func _link_began(_world, shades: Dictionary) -> void:
 	box.set_value(PART + "_runs", true)
 
 
+# Asked only while a save is being written.
 func _shades() -> Dictionary:
+	if stage != null and stage.body != null:
+		stage.body.count_who_lies()
 	return {stage.player: stage.memory.save()} if stage != null and stage.memory != null else {}

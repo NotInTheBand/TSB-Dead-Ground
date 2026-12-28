@@ -185,7 +185,7 @@ func scene() -> Dictionary:
 func begin() -> void:
 	if party.kind == "guest":
 		return
-	var name_of: String = menu.set.name if menu.set.name != "" else "You"
+	var name_of: String = menu.set.name if menu.set.name != "" else str(menu.NAMELESS.p1)
 	players = party.side.players() if party.kind == "host" else [{"id": "p1", "name": name_of, "role": menu.set.role}]
 	me = "p1"
 	_stop()
@@ -444,7 +444,30 @@ func _process(dt: float) -> void:
 		if screen != null:
 			screen.edge.frame(picture.camera, picture.way.low, Vector2.ZERO, picture.way)
 		_put_beside(dt)
+		_put_aim()
 		plates.mark(picture.camera, picture.view, _card_top())
+
+
+## Where a bottle would land, while the order waits for its click. The rules work it out the same way (things.gd, `throw`).
+func _put_aim() -> void:
+	var on := get_viewport().get_mouse_position()
+	if screen == null or screen.asking != "throw" or not running or paused or not picture.view.has("me") or _over_plate(on):
+		picture.effects.aim(Vector2.ZERO, Vector2.INF)
+		return
+	var from := Vector2(picture.view.me.at[0], picture.view.me.at[1])
+	var wish_to: Vector2 = picture.ground_at(on)
+	var hit: Dictionary = picture.pick(on)
+	if hit.get("type", "") == "infected":
+		wish_to = hit.at
+	var way := (wish_to - from).limit_length(lib.json("data/numbers")["throw"].far)
+	var to := from
+	var steps := maxi(1, ceili(way.length() / 0.4))
+	for k in steps:
+		var next := from + way * float(k + 1) / steps
+		if ground != null and not ground.shot(from, next):
+			break
+		to = next
+	picture.effects.aim(from, to, to.distance_to(wish_to) > 0.5)
 
 
 ## The window with the verbs goes where the thing is that one stands at.
@@ -491,6 +514,11 @@ func _over_plate(at: Vector2) -> bool:
 ## the person walking there, and their eyes go on following the pointer.
 func _over_beside(at: Vector2) -> bool:
 	return screen != null and screen.window.beside != Vector2.INF and screen.window.kind in screen.window.IN_WORLD and screen.window.p.covers(at)
+
+
+## A line of that window that does something: there either button means the line and not the ground behind it.
+func _over_line(at: Vector2) -> bool:
+	return _over_beside(at) and screen.window.p.spot_at(at).begins_with("verb.")
 
 
 func _steer(dt: float) -> void:
@@ -602,7 +630,7 @@ func _label_of(hit: Dictionary) -> String:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and running and not paused \
-			and _over_beside(event.position) and not (screen.asking != "" and event.button_index == MOUSE_BUTTON_RIGHT):
+			and _over_beside(event.position) and not (event.button_index == MOUSE_BUTTON_RIGHT and (screen.asking != "" or _over_line(event.position))):
 		_unhandled_input(event)
 		get_viewport().set_input_as_handled()
 		return

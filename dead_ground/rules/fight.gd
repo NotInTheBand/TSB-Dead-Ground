@@ -84,6 +84,14 @@ static func by_itself(w, h: Dictionary) -> void:
 		swing(w, h, i)
 
 
+## Every level: with nobody awake in sight for a moment and nothing in hand, the pistol gets full again.
+static func in_the_quiet(w, h: Dictionary, dt: float) -> void:
+	var near: bool = h.seen.keys().any(func(id): return w.s.infected.has(id) and w.infected.is_awake(w.s.infected[id]))
+	h.quiet_for = 0.0 if near else minf(9.0, h.get("quiet_for", 0.0) + dt)
+	if h.quiet_for > 3.0 and h.doing.is_empty() and not h.weapon.is_empty():
+		reload(w, h)
+
+
 ## Easy and Normal: strikes at whoever comes within reach and shoots at whoever comes close, turning to them, while the legs
 ## go on with what they were told. Never while creeping: whoever is quiet wants to stay it.
 static func for_itself(w, h: Dictionary, dt: float) -> void:

@@ -218,6 +218,8 @@ static func tick(w, h: Dictionary, dt: float) -> void:
 			w.fight.loaded(w, h)
 	if h.drags != "":
 		w.things.drag(w, h, dt)
+	if h.want.get("kind", "") != "attack":
+		w.fight.in_the_quiet(w, h, dt)
 	if lv(w, "fights"):
 		# also on the way somewhere and at work. A target or a place to hit that somebody chose goes first
 		if h.want.get("kind", "") != "attack":
@@ -241,8 +243,11 @@ static func _follow(w, h: Dictionary, dt: float) -> void:
 		"go":
 			if not walk_to(w, h, want.at, want.get("run", false) == true):
 				h.want = {}
-				if h.at.distance_to(want.at) > 1.5 and lv(w, "fights"):
-					w.things.open_on_the_way(w, h, want)
+				var far: float = h.at.distance_to(want.at)
+				if far > 1.5 and lv(w, "fights") and w.things.open_on_the_way(w, h, want):
+					return
+				if far > 4.0:
+					w.tell(h.id, {"kind": "no", "text": "You can't get there"})
 		"use":
 			var no: String = w.things.why_not(w, h, want.target, want.how, true)
 			if no != "":

@@ -19,6 +19,8 @@ var _prey: Array = []
 var _ids: Array = []
 var _holds := {}                 # person -> the infected that holds them
 var _coming := {}                # player -> {"car", "how"}: on the way to a car
+var _stood := {}                 # player -> {car: Vector2}: where they last saw one that they could take
+var _stands := {}                # player at the wheel -> seconds that they want to drive and can't
 var _copy := {}
 var _kept                        # the world's copy at the last safe place, to notice a new one
 var _state                       # the world's state itself, to notice when it was put back
@@ -77,7 +79,9 @@ func tick(w, dt: float) -> void:
 	traffic.tick(dt)
 	_break_through()
 	_ride()
+	_say_what_stops(dt)
 	if w.turn % 4 == 0:
+		_remember_cars()
 		_gather()
 
 
@@ -122,6 +126,8 @@ func _gather() -> void:
 func _back() -> void:
 	_holds = {}
 	_coming = {}
+	_stood = {}
+	_stands = {}
 	people.put_back(_copy.people)
 	traffic.put_back(_copy.traffic)
 	for h in _w.s.heroes.values():
@@ -163,6 +169,7 @@ func load(from: Dictionary, whole: bool) -> void:
 	traffic.put_back(from.traffic, whole)
 	_holds = from.holds if whole else {}
 	_coming = from.coming
+	_stood = {}
 	_infected = from.infected
 	_heroes = from.heroes
 	_prey = from.prey
@@ -297,8 +304,13 @@ func wish(w, h: Dictionary, what: Dictionary):
 		if do != "use" or not traffic.cars.has(str(what.get("target", ""))) or h.state != "up":
 			return null
 		var c = traffic.cars[what.target]
-		if not h.seen.has(c.id):
-			return "You don't see that"
+		if not _knows(h, c):
+			var last = _stood.get(h.id, {}).get(c.id)
+			if last == null:
+				return "You don't see that"
+			h.doing = {}
+			h.want = {"kind": "go", "at": last, "run": bool(what.get("run", false))}		# it isn't there any more, which they see once they are
+			return ""
 		# a click that says no more than "this car": put in what it lacks, or else take the wheel if it is free
 		var how := str(what.get("how", ""))
 		if not how in ["drive", "in", "fit"]:
@@ -337,6 +349,15 @@ func wish(w, h: Dictionary, what: Dictionary):
 					return ""
 				"start":
 					return traffic.start(h.id)
+				"lights":
+					if not drives:
+						return "You aren't at the wheel"
+					if not traffic.cars[inside].engine:
+						return "Start it first"
+					traffic.cars[inside].dark = not traffic.cars[inside].dark
+					if w.has_meta("lights"):
+						w.remove_meta("lights")
+					return ""
 			return "" if get_out(h) else "It is moving too fast"
 		"attack", "ability", "help", "stance":
 			return "Not from in here"
@@ -365,6 +386,38 @@ func left(w, h: Dictionary) -> void:
 		traffic.cars[h.car].speed = 0.0
 		get_out(h)
 	_look()
+
+
+## Does the person see the car, or does it still stand where they saw it last? One finds its door without looking at it.
+func _knows(h: Dictionary, c) -> bool:
+	return h.seen.has(c.id) or _stood.get(h.id, {}).get(c.id, Vector2.INF).distance_to(c.at) < 0.5
+
+
+func _remember_cars() -> void:
+	for h in _w.s.heroes.values():
+		for c in traffic.all:
+			if c.players and h.seen.has(c.id):
+				if not _stood.has(h.id):
+					_stood[h.id] = {}
+				_stood[h.id][c.id] = c.at
+
+
+## Whoever wants to drive and stands behind something hears it once.
+func _say_what_stops(dt: float) -> void:
+	for h in _w.s.heroes.values():
+		var c = traffic.cars.get(h.get("car", ""))
+		if c != null and c.state == "burnt":
+			if _stands.get(h.id, 0.0) >= 0.0:
+				_stands[h.id] = -1.0
+				_w.tell(h.id, {"kind": "no", "text": "This car is finished. Get out and walk"})
+			continue
+		if c == null or c.driver != h.id or c.mode != "drive" or absf(c.speed) > 0.3:
+			_stands.erase(h.id)
+			continue
+		var before: float = _stands.get(h.id, 0.0)
+		_stands[h.id] = before + dt
+		if before < 3.0 and before + dt >= 3.0:
+			_w.tell(h.id, {"kind": "no", "text": "Something is in the way. Wait, or click a way around"})
 
 
 ## Those on the way to a car get in once they are there. Those in one are where it is.
@@ -408,7 +461,7 @@ func at_hand(_w2, h: Dictionary):
 		var verbs := [_verb("out", "Get out", 0.5, 4.0, absf(c.speed) < 2.0, "It is moving too fast")]
 		if c.driver == h.id:
 			if not c.engine:
-				verbs.push_front(_verb("start", "Start it", traffic.start_seconds(inside), traffic._d.loud.start, c.fuel and c.needs == "", "The tank is empty" if not c.fuel else traffic.lacks(h.id, inside)))
+				verbs.push_front(_verb("start", "Start it", traffic.start_seconds(inside), traffic._d.loud.start, c.fuel and c.needs == "" and c.state != "burnt", "It is finished" if c.state == "burnt" else "The tank is empty" if not c.fuel else traffic.lacks(h.id, inside)))
 			verbs.append(_verb("horn", "Horn", 0.0, traffic._d.loud.horn, true, ""))
 			if c.engine:
 				verbs.append(_verb("off", "Turn it off", 0.0, 0.0, true, ""))
@@ -416,7 +469,7 @@ func at_hand(_w2, h: Dictionary):
 	var best = null
 	var least := 2.2
 	for c in traffic.all:
-		if not c.players or c.state == "burnt" or not h.seen.has(c.id):
+		if not c.players or c.state == "burnt" or not _knows(h, c):
 			continue
 		var far: float = h.at.distance_to(Geometry2D.get_closest_point_to_segment(h.at, c.at - c.nose * c.half, c.at + c.nose * c.half)) - c.wide
 		if far < least:
@@ -465,9 +518,15 @@ func _verb(how: String, label: String, seconds: float, loud: float, can: bool, w
 func lights(n: Dictionary) -> Array:
 	var out := []
 	for c in traffic.all:
-		if c.engine and c.state != "burnt":
+		if c.engine and not c.dark and c.state != "burnt":
 			out.append({"id": c.id, "kind": "headlights", "at": c.at + c.nose * c.half, "reach": float(n.headlights), "look": c.nose.angle(), "wide": deg_to_rad(n.headlights_wide)})
 	return out
+
+
+## Whether the headlights of the car that somebody drives are on.
+func lights_on(h: Dictionary) -> bool:
+	var c = traffic.cars.get(h.get("car", ""))
+	return c != null and c.driver == h.id and c.engine and not c.dark
 
 
 func me(_w2, h: Dictionary) -> Dictionary:

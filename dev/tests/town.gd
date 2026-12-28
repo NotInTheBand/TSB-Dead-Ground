@@ -8,6 +8,7 @@ func _init() -> void:
 	var kit = load("res://dev/tests/kit.gd").new()
 	_outbreak(kit)
 	_cars(kit)
+	_remembered(kit)
 	_safe(kit)
 	_course(kit)
 	kit.done(self)
@@ -106,6 +107,54 @@ func _cars(kit) -> void:
 		w.infected.add(w, {"id": "x%d" % i, "kind": "stander", "at": [at.x + 6, at.y + i], "facing": 3.14})
 	t = kit.until(w, 40.0, func(): return w.s.heroes.p2.state == "grabbed")
 	kit.ok("they drag the one out who sits there (%.1f s)" % t, t < 40.0 and t > 2.0)
+
+
+## A car that was seen where it stands can be got into without looking at it. One that nobody saw can't.
+func _remembered(kit) -> void:
+	var made: Array = kit.scene_with_all("day_before", 1, 1)
+	var w = made[0]
+	var h: Dictionary = w.s.heroes.p1
+	kit.ok("a car nobody saw", w.wish("p1", {"do": "use", "target": "patrol", "how": ""}) == "You don't see that")
+	for i in 10:
+		w.body.tick(0.05)
+		w.tick(0.05)
+	w.wish("p1", {"do": "use", "target": "patrol", "how": "drive"})
+	for i in 200:
+		w.body.tick(0.05)
+		w.tick(0.05)
+	kit.ok("in it", h.get("car", "") == "patrol")
+	w.wish("p1", {"do": "use", "target": "patrol", "how": "start"})
+	for i in 100:
+		w.body.tick(0.05)
+		w.tick(0.05)
+	var town = w.guests.filter(func(g): return g.has_method("lights_on"))[0]
+	kit.ok("the engine brings the lights", town.lights_on(h))
+	kit.ok("the lights can be switched", w.wish("p1", {"do": "use", "target": "patrol", "how": "lights"}) == "")
+	kit.ok("off, and nobody gets out for it", not town.lights_on(h) and h.get("car", "") == "patrol" and not w.light.all(w).any(func(l): return l.id == "patrol"))
+	w.wish("p1", {"do": "use", "target": "patrol", "how": "lights"})
+	kit.ok("and on again", town.lights_on(h))
+	w.wish("p1", {"do": "use", "target": "patrol", "how": "off"})
+	w.wish("p1", {"do": "use", "target": "patrol", "how": "out"})
+	for i in 40:
+		w.body.tick(0.05)
+		w.tick(0.05)
+	w.wish("p1", {"do": "go", "at": [h.at.x, h.at.y + 14.0]})
+	for i in 160:
+		w.body.tick(0.05)
+		w.tick(0.05)
+	kit.ok("out of it, away and with their back to it", h.get("car", "") == "" and not h.seen.has("patrol"))
+	w.wish("p1", {"do": "use", "target": "patrol", "how": ""})
+	for i in 200:
+		w.body.tick(0.05)
+		w.tick(0.05)
+	kit.ok("and they get in again", h.get("car", "") == "patrol")
+	w.wish("p1", {"do": "use", "target": "patrol", "how": "out"})
+	w.things.give(w, h, "pistol_rounds", 6)
+	h.weapon = {"id": "pistol", "rounds": 1}
+	for i in 160:
+		w.body.tick(0.05)
+		w.tick(0.05)
+	kit.ok("with nobody about the pistol is loaded again without an order", int(h.weapon.get("rounds", 0)) > 1)
 
 
 func _safe(kit) -> void:

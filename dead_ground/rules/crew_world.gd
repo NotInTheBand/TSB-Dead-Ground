@@ -343,6 +343,21 @@ func is_foe(id: String) -> bool:
 	return w.s.infected.has(id) and not w.s.infected[id].state in ["dead", "lying"]
 
 
+## Whoever lies there: dead, or one who only seems so. Nobody can tell from afar.
+func is_body(id: String) -> bool:
+	return w.s.infected.has(id) and w.s.infected[id].state in ["dead", "lying"]
+
+
+## Who has hold of this player, the nearest to `from`. "": nobody.
+func holder(id: String, from: Vector2) -> String:
+	var h = _hero(id)
+	if h == null or h.state != "grabbed" or h.held.is_empty():
+		return ""
+	var all: Array = h.held.duplicate()
+	all.sort_custom(func(a, b): return at(a).distance_squared_to(from) < at(b).distance_squared_to(from))
+	return all[0]
+
+
 func is_after(id: String) -> bool:
 	return w.infected.is_awake(w.s.infected[id])
 

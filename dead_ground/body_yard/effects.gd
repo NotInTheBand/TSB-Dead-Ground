@@ -2,6 +2,7 @@ extends Node3D
 ## What happens for a moment: rings of a noise, a flash at the muzzle, stains, the spot one clicked on.
 
 const MOST_STAINS := 80
+const AIM_DOTS := 9
 
 var lib
 var K
@@ -17,6 +18,8 @@ var _ring_paint: ShaderMaterial
 var _stain_paint: ShaderMaterial
 var _air_paint: ShaderMaterial
 var _quad: QuadMesh
+var _aim: Node3D			# the dots of a throw and the ring where it lands
+var _aim_paint: StandardMaterial3D
 
 
 func setup(new_lib) -> void:
@@ -73,6 +76,52 @@ func clicked(at: Vector2, colour: Color) -> void:
 	_rings.append([m, 0.0, 0.6])
 	if on_click.is_valid():
 		on_click.call(at)
+
+
+## While a throw waits for its click: the way through the air and where it lands. Vector2.INF takes it away. `short`: it is
+## farther than the arm reaches or a wall is in the way.
+func aim(from: Vector2, to: Vector2, short := false) -> void:
+	if to == Vector2.INF:
+		if _aim != null:
+			_aim.visible = false
+		return
+	if _aim == null:
+		_make_aim()
+	_aim.visible = true
+	var c := Color("#e0a35a") if short else Color("#ffe3a0")
+	_aim_paint.albedo_color = Color(c, 0.9)
+	var high := 0.6 + from.distance_to(to) * 0.13
+	for i in AIM_DOTS:
+		var t := float(i + 1) / (AIM_DOTS + 1)
+		var on := from.lerp(to, t)
+		_aim.get_child(i).position = Vector3(on.x, lerpf(1.6, 0.15, t) + 4.0 * high * t * (1.0 - t), on.y)
+	_aim.get_child(AIM_DOTS).position = Vector3(to.x, 0.17, to.y)
+
+
+func _make_aim() -> void:
+	_aim_paint = StandardMaterial3D.new()
+	_aim_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_aim_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_aim_paint.no_depth_test = true
+	_aim = Node3D.new()
+	add_child(_aim)
+	var dot := SphereMesh.new()
+	dot.radius = 0.055
+	dot.height = 0.11
+	dot.radial_segments = 8
+	dot.rings = 4
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.62
+	ring.outer_radius = 0.74
+	ring.rings = 40
+	ring.ring_segments = 6
+	for i in AIM_DOTS + 1:
+		var m := MeshInstance3D.new()
+		m.mesh = dot if i < AIM_DOTS else ring
+		m.material_override = _aim_paint
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_aim.add_child(m)
+	_aim.get_child(AIM_DOTS).scale.y = 0.15
 
 
 func stain(at: Vector2, big := 0.0) -> void:

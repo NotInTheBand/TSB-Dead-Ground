@@ -366,6 +366,8 @@ Only scenes with `"light": {"night": true}`; everywhere else nothing of this cha
 
 **In the picture** (`body_yard/night.gd`, made by `picture.gd` only for such scenes): all light around the camera is drawn from above onto a map, with the shadows of walls, and every surface asks there (`night_light`, `night_shade` in `shaders/sight.gdshaderinc`). Four steps: lit is warm and clear; looked at without light keeps its own colours, dim and cool; remembered and never seen are drawn as by day. So no real lamp of the engine shines in a night scene, or what is only remembered would shine as well: whatever gives light belongs into `lights`. A new surface with `sight_shade` passes `night_shade(c, night_light(p))` as its second colour. `dev/night.gd` takes the pictures, with `day` the same ones to compare.
 
+**In Defilade** (`body_defilade/`): always night, unless the scenario's part says `"night": false`. There the shade itself works out the torches (`NIGHT_BY_TORCH` in `sight.gdshaderinc`, `_torches()` in `stage.gd`); lamps and windows of a scene give no light there yet. The shadows of the game's sun are halved and given back on leaving.
+
 Echo's evening: the town goes dark as the third wave begins, Echo's own lamps when the car hits the generator. In `echo_home` they are out until the job `generator` is done.
 
 ## From one scene into the next: `rules/onward.gd`
@@ -441,7 +443,7 @@ Scene `the_van` (`dev/make_van.py`), after town: `rules/tied.gd` (`setup(w)`, sc
 `docs/SAVING.md` has all of it, also what a body and a guest have to do for it.
 
 ## In a battle of Defilade: `body_defilade/`
-State of 28 December 2026: one short try in the real game, played by a script (`README.md` says what). Everything else was tried only outside the game, in a made-up stand-in. One player, no cars, no townspeople.
+State of 28 December 2026: two short automatic runs in the real game (`README.md` says what). Everything else was tried only outside the game, in a made-up stand-in. One player, no cars, no townspeople.
 
 `main.gd` waits for The Scenario Box. A scenario that has the part below gets a stage over its battle, on every way out it goes again and gives back what it borrowed. With `"saved_as": "notes"` beside it, the Box can save in the middle and go on.
 ```
