@@ -29,7 +29,7 @@ const NEW_EVERY := 20.0		# seconds after which one more stranger may walk into a
 
 ## What a wish may hold. Everything else is left out.
 const WISHES := {"go": ["at", "run"], "attack": ["target", "at"], "hold": [], "stance": ["to"], "use": ["target", "how", "run"], "pocket": ["n", "target", "at"], "drop": ["n"],
-	"swap": [], "help": ["target"], "look": ["at"], "follow": [], "fire": [], "hold_fire": [], "counter": ["how", "target", "to"], "ability": ["at", "target"], "call": [], "say": ["text"], "choose": ["id", "n"], "men": ["who", "how", "at"]}
+	"swap": [], "level": ["to"], "help": ["target"], "look": ["at"], "follow": [], "fire": [], "hold_fire": [], "counter": ["how", "target", "to"], "ability": ["at", "target"], "call": [], "say": ["text"], "choose": ["id", "n"], "men": ["who", "how", "at"]}
 
 var send: Callable
 var drop := Callable()

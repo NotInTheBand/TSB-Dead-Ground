@@ -64,7 +64,7 @@ static func _on(w, i: Dictionary, dt: float) -> void:
 		w.act(i.id, "crawl")
 		return
 	w.body.stop(i.id)
-	if best.rest > 0.0 or not w.body.sees(i.at, best.at) or best.held.size() >= 3:
+	if best.rest > 0.0 or not w.body.sees(i.at, best.at) or best.held.size() >= int(w.lv("holders")):
 		return
 	if i.reach == 0.0:
 		w.noise.only_players(w, "cloth", i.at, 5.0, i.id)      # a hand on the boot: a moment to react, always

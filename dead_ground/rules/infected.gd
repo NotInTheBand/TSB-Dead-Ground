@@ -73,10 +73,18 @@ static func hear(w, i: Dictionary, at: Vector2, far: float, loud: float, by: Str
 	i.place = at + Vector2.from_angle(w.rng.randf() * TAU) * far * w.numbers.hearing.off_share * w.rng.randf()
 	i.quick = loud >= 60.0
 	if i.state == "idle":
+		if not may_wake(w):
+			return
 		wake(w, i)
 		i.wait = w.rng.randf_range(0.4, 1.1)
 	i.state = "come"
 	i.tried = 0.0
+
+
+## How many a noise or a look can have woken at once. A blow always wakes.
+static func may_wake(w) -> bool:
+	var most: int = int(w.lv("awake")) * w.players.size()
+	return most >= 99 or w.s.infected.values().filter(func(i): return is_awake(i)).size() < most
 
 
 static func wake(w, i: Dictionary) -> void:
@@ -156,7 +164,7 @@ static func _think(w, i: Dictionary, dt: float) -> void:
 		"hunt":
 			# nobody is chased for ever: after a while a steady walk gets you away
 			var speed: float = kind.hurry if i.hunted < kind.hurry_for else kind.trudge
-			w.body.go(i.id, i.last, speed * i.pace)
+			w.body.go(i.id, i.last, minf(speed * i.pace, w.lv("fast") if i.hunted < w.lv("fast_for") else w.lv("slow")))
 			if kind.has("turn"):
 				w.body.turn(i.id, (i.last - i.at).angle(), kind.turn)
 			w.act(i.id, "hurry")
@@ -248,11 +256,11 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 	var half := deg_to_rad(kind.see_wide) / 2.0
 	var night: bool = w.light.is_night(w)
 	for h in w.s.heroes.values():
-		if h.state != "up" and h.state != "grabbed" or h.get("car", "") != "":
+		if h.state != "up" and h.state != "grabbed" or h.get("car", "") != "" or h.unseen > 0.0:
 			continue        # in a car: the car itself is what they go for
 		var d: Vector2 = h.at - i.at
 		var far := d.length()
-		var most: float = kind.see_idle if idle else kind.see
+		var most: float = (kind.see_idle if idle else kind.see) * w.lv("see")
 		if h.mode == "creep" or h.moved < 0.15:
 			most *= 0.65
 		elif h.mode == "run":
@@ -290,10 +298,12 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 	if i.state == "hunt" or i.state == "beat":
 		i.sure = 1.0
 	else:
-		i.sure += dt / kind.notice * (0.5 + 1.5 * i.see_share)
+		i.sure += dt / (kind.notice * w.lv("notice")) * (0.5 + 1.5 * i.see_share)
 	if i.sure < 1.0:
 		return
 	if idle:
+		if not may_wake(w):
+			return
 		wake(w, i)
 	if i.state == "beat" and best_at.distance_to(w.body.nearest(i.at, best_at)) > w.numbers.fight.grab_reach:
 		i.place = best_at        # still behind the wire
@@ -328,7 +338,7 @@ static func _grab(w, i: Dictionary, dt: float) -> void:
 	if i.reach < w.numbers.fight.aim_grab:
 		return
 	i.reach = 0.0
-	if h.held.size() >= 3:
+	if h.held.size() >= int(w.lv("holders")):
 		return
 	i.state = "grab"
 	w.body.stop(i.id)
@@ -352,7 +362,7 @@ static func hurt(w, i: Dictionary, harm: float, from: Vector2, by: String, stagg
 		if h != null and kind.has("front_says") and not h.told.has(kind.front_says):
 			h.told[kind.front_says] = true
 			w.tell(h.id, {"kind": "say", "who": "text", "name": "", "how": "text", "text": w.words.get("looked_at", {}).get(kind.front_says, ""), "seconds": 5.0, "at": w.plain(i.at), "off": 0.0})
-		harm *= kind.front_takes
+		harm *= maxf(kind.front_takes, w.lv("front"))
 		stagger *= kind.get("front_stagger", 1.0)
 	else:
 		harm *= kind.get("behind_takes", 1.0)

@@ -81,6 +81,15 @@ static func _all(w, when: Dictionary, who: Dictionary) -> bool:
 				yes = w.players.size() >= int(v)
 			"dark":
 				yes = w.s.dark.has(v)
+			"level":
+				yes = w.level in v
+			"armed":
+				# whether somebody holds a weapon, or with false: whether nobody does
+				for h in w.s.heroes.values():
+					if not h.weapon.is_empty():
+						yes = true
+						who.id = h.id
+				yes = yes == v
 			"flag":
 				yes = w.s.flags.has(v)
 			_:
@@ -102,6 +111,9 @@ static func do(w, all: Array, who: String) -> void:
 		elif d.has("goal"):
 			if not w.s.goals.any(func(g): return g.id == d.goal):
 				w.s.goals.append({"id": d.goal, "text": d.get("text", w.words.get("goals", {}).get(d.goal, d.goal)), "done": false})
+				for k in ["at", "spot", "spot_after"]:
+					if d.has(k):
+						w.s.goals[-1][k] = d[k]
 				w.tell_all({"kind": "goal", "id": d.goal})
 		elif d.has("goal_done"):
 			for g in w.s.goals:
@@ -133,6 +145,21 @@ static func do(w, all: Array, who: String) -> void:
 			for g in w.guests:
 				if g.has_method("do") and g.do(w, d, who):
 					break
+
+
+## The goals as a player gets them. `at` says where, if that is known: a goal with a `spot` says it only once that player had
+## the spot in sight, or once the flag `spot_after` is set.
+static func goals(w, h: Dictionary) -> Array:
+	var out := []
+	for g in w.s.goals:
+		var e := {"id": g.id, "text": g.text, "done": g.done}
+		if not g.done:
+			if g.get("spot") is String and w.s.spots.has(g.spot) and (h.spots.has(g.spot) or w.s.flags.has(g.get("spot_after", ""))):
+				e.at = w.plain(w.s.spots[g.spot].at)
+			elif g.get("at") is Array and g.at.size() == 2:
+				e.at = [float(g.at[0]), float(g.at[1])]
+		out.append(e)
+	return out
 
 
 static func end(w, how: String) -> void:

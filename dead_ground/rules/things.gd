@@ -302,7 +302,7 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 			"search":
 				if is_empty_for(w, h, x):
 					return []
-				return [_verb("search", "Search", x.seconds * quick, x.get("loud", 0.0))]
+				return [_verb("search", "Search", minf(x.seconds * quick, w.lv("search")), x.get("loud", 0.0))]
 			"read":
 				return [_verb("read", "Look", 0.6)]
 			"radio":
@@ -441,6 +441,8 @@ static func begin(w, h: Dictionary, target: String, how: String) -> void:
 		if v.can and (v.how == how or how == ""):
 			_do(w, h, v.how, v.label, v.seconds, target, place_of(w, target, h.at))
 			h.doing.loud = v.loud
+			if v.how == "search" and h.begun == target and w.lv("fights"):
+				h.doing.done = h.begun_share * h.doing.seconds       # goes on where they broke off
 			if v.how == "help":
 				h.doing.dressing = has(h, "dressing") > 0
 			if v.how in ["search"] + w.weapons.keys():
@@ -468,8 +470,12 @@ static func work(w, h: Dictionary, dt: float) -> void:
 			w.body.stop(o.id)
 		d.at = o.at
 	d.done += dt
+	if d.how == "search":
+		h.begun = d.target
+		h.begun_share = clampf(d.done / d.seconds, 0.0, 0.9)
 	if d.done < d.seconds:
 		return
+	h.begun = ""
 	h.doing = {}
 	w.act(h.id, "stand")
 	_finish(w, h, d)
@@ -548,7 +554,7 @@ static func _at_spot(w, h: Dictionary, x: Dictionary, how: String) -> void:
 				return
 			x.portions -= 1
 			x.took[h.id] = 1
-			for t in x.holds:
+			for t in x.holds + x.get("by_level", {}).get(w.level, []):
 				_found(w, h, t.thing, int(t.count))
 			if x.holds.is_empty():
 				w.tell(h.id, {"kind": "no", "text": "Empty"})

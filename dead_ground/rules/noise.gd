@@ -13,7 +13,7 @@ static func make(w, what: String, at: Vector2, loud: float, by := "", tell_playe
 	for i in w.s.infected.values():
 		if i.state == "dead" or i.id == by or at.distance_squared_to(i.at) > loud * loud:
 			continue
-		var far: float = _far(w, at, inside, i.at, i.inside) / i.ears
+		var far: float = _far(w, at, inside, i.at, i.inside) / (i.ears * w.lv("ears"))
 		if far < loud:
 			w.infected.hear(w, i, at, far, loud, by)
 	if tell_players:

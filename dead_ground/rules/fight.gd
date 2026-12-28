@@ -84,6 +84,57 @@ static func by_itself(w, h: Dictionary) -> void:
 		swing(w, h, i)
 
 
+## Easy and Normal: strikes at whoever comes within reach and shoots at whoever comes close, turning to them, while the legs
+## go on with what they were told. Never while creeping: whoever is quiet wants to stay it.
+static func for_itself(w, h: Dictionary, dt: float) -> void:
+	if h.stance == "creep":
+		return
+	var d := data(w, h)
+	var gun: bool = d.kind == "shot"
+	if gun and h.reload <= 0.0 and int(h.weapon.get("rounds", 0)) <= 0 and not reload(w, h):
+		# empty: the other hand has something
+		if h.other.is_empty() or data(w, {"weapon": h.other}).kind == "shot" or _nearest(w, h, 4.0) == null:
+			return
+		var o: Dictionary = h.other
+		h.other = h.weapon
+		h.weapon = o
+		h.cool = maxf(h.cool, 0.4)
+		return
+	var i = _nearest(w, h, w.numbers.up_again.shoots_from if gun else d.reach)
+	if i == null or h.weapon.is_empty() and not w.infected.is_awake(i):
+		if gun and h.want.is_empty():
+			h.aim = 0.0
+		return
+	h.strike = i.at
+	if absf(angle_difference(h.facing, (i.at - h.at).angle())) > (0.14 if gun else 0.9) and h.at.distance_to(i.at) > 0.2:
+		return
+	if not gun:
+		if h.cool <= 0.0:
+			swing(w, h, i)
+		return
+	if h.reload > 0.0:
+		return
+	h.aim += dt
+	if h.aim >= w.numbers.fight.aim and h.cool <= 0.0:
+		shoot(w, h, i, i.at)
+
+
+## The nearest whom one sees oneself: with a blade also one who stands there and knows nothing, with a gun only who is awake.
+## Whoever lies there might be dead, and nobody says that he isn't.
+static func _nearest(w, h: Dictionary, reach: float):
+	var best = null
+	var least := reach
+	for id in h.seen:
+		var i = w.s.infected.get(id)
+		if i == null or h.by.has(id) or i.state in ["dead", "lying"] or i.kind == "tied":
+			continue
+		var far: float = h.at.distance_to(i.at)
+		if far < least and (w.infected.is_awake(i) or i.state == "rising" or reach < 3.0) and w.body.shot(h.at, i.at):
+			least = far
+			best = i
+	return best
+
+
 static func _before(w, h: Dictionary, reach: float):
 	var best = null
 	var least := reach
@@ -113,12 +164,12 @@ static func swing(w, h: Dictionary, i) -> void:
 	w.noise.make(w, "blow", h.at, w.numbers.loud.blow, h.id)
 	if i == null:
 		return
-	var harm: float = d.harm * w.rng.randf_range(0.88, 1.12)
+	var harm: float = d.harm * w.rng.randf_range(0.88, 1.12) * (1.0 if h.weapon.is_empty() else w.lv("blow"))
 	if unaware:
 		harm *= n.unaware
-	elif w.rng.randf() < n.blow_misses:
+	elif w.rng.randf() < w.lv("miss"):
 		return      # a miss
-	var stagger: float = d.stagger * w.rng.randf_range(0.5, 1.25)
+	var stagger: float = maxf(d.stagger * w.rng.randf_range(0.5, 1.25), 0.0 if h.weapon.is_empty() else w.lv("knock"))
 	w.infected.hurt(w, i, harm, h.at, h.id, stagger, d.push)
 
 
@@ -211,10 +262,13 @@ static func be_held(w, h: Dictionary, dt: float) -> void:
 	if h.held.is_empty():
 		_loose(w, h)
 		return
-	w.hero.hurt(w, h, n.grab_each_second * dt * h.held.size(), h.held[0])
+	w.hero.hurt(w, h, w.lv("grab") * dt * h.held.size(), h.held[0])
 	if h.state != "grabbed":
 		return
-	h.free += dt / _needs(w, h)
+	if w.lv("by_itself") > 0:
+		h.free += dt / (w.lv("by_itself") * _needs(w, h) / n.free_seconds)
+	else:
+		h.free += dt / _needs(w, h)
 	if h.free >= 1.0:
 		_break_free(w, h)
 
@@ -228,7 +282,7 @@ static func _needs(w, h: Dictionary) -> float:
 static func struggle(w, h: Dictionary) -> String:
 	if h.struggled <= 0.0:
 		h.struggled = w.numbers.fight.struggle_every
-		h.free += w.numbers.fight.struggle / _needs(w, h)
+		h.free += w.lv("pull") / (_needs(w, h) / (w.numbers.fight.free_seconds if w.lv("by_itself") > 0 else 1.0))
 	return ""
 
 
@@ -237,11 +291,11 @@ static func _break_free(w, h: Dictionary) -> void:
 	for id in h.held:
 		var i: Dictionary = w.s.infected[id]
 		i.state = "hunt"
-		i.reel = n.reel
+		i.reel = w.lv("reel")
 		i.last = h.at
 		i.lost = 0.0
 		w.body.shove(id, (i.at - h.at).normalized() * n.push_away)
-		w.act(id, "hit", n.reel)
+		w.act(id, "hit", w.lv("reel"))
 	h.held = []
 	_loose(w, h)
 
@@ -249,7 +303,7 @@ static func _break_free(w, h: Dictionary) -> void:
 static func _loose(w, h: Dictionary) -> void:
 	h.held = []
 	h.free = 0.0
-	h.rest = w.numbers.fight.rest_after_grab
+	h.rest = w.lv("rest")
 	if h.state == "grabbed":
 		h.state = "up"
 		w.act(h.id, "stand")

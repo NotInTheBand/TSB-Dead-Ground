@@ -150,7 +150,7 @@ static func _sees_beside(w, eyes: Array, at: Vector2) -> bool:
 # ---------------------------------------------------------------- the view
 
 static func view(w, h: Dictionary) -> Dictionary:
-	var out := {"time": snappedf(w.time, 0.01), "scene": w.scene.id, "place": _place(w, h.at), "over": w.over, "me": _me(w, h)}
+	var out := {"time": snappedf(w.time, 0.01), "scene": w.scene.id, "level": w.level, "place": _place(w, h.at), "over": w.over, "me": _me(w, h)}
 	for g in w.guests:
 		if g.has_method("me"):
 			out.me.merge(g.me(w, h))
@@ -210,7 +210,7 @@ static func view(w, h: Dictionary) -> Dictionary:
 	out.doors = h.doors.duplicate(true)
 	out.at_hand = w.things.at_hand(w, h)
 	out.orders = _orders(w, h, out.at_hand)
-	out.goals = w.s.goals.duplicate(true)
+	out.goals = w.course.goals(w, h)
 	out.offers = []
 	for o in w.s.offers:
 		out.offers.append({"id": o.id, "label": o.label})

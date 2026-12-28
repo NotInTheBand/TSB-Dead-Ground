@@ -2,6 +2,12 @@ extends RefCounted
 ## One player's person: wishes, walking, breath, being held, being down.
 
 
+## A number that differs by level. `w` needs only `numbers` and `level`, because a friend's computer asks this, too.
+static func lv(w, what: String):
+	var all: Dictionary = w.numbers.levels
+	return all[w.level].get(what, all.hard[what])
+
+
 static func add(w, player: Dictionary, start: Array) -> void:
 	var role: Dictionary = w.roles.get(player.get("role", ""), w.roles.driver)
 	var h := {
@@ -11,6 +17,7 @@ static func add(w, player: Dictionary, start: Array) -> void:
 		"weapon": {}, "other": {}, "bag": [], "overshoes": false, "torch": false, "bandaged": false,
 		"look": null, "want": {}, "doing": {}, "choice": {}, "cool": 0.0, "aim": 0.0, "reload": 0.0, "moved": 0.0, "held": [], "free": 0.0,
 		"struggled": 0.0, "rest": 0.0, "scope": false, "set": {}, "drags": "", "called": 0.0,
+		"calm": 0.0, "unseen": 0.0, "strike": null, "begun": "", "begun_share": 0.0,
 		"step": 0.0, "from": Vector2(start[0], start[1]), "seen": {}, "by": {}, "spots": {}, "things": {}, "doors": {}, "heard": {}, "tracks": {}, "told": {}, "mode": "walk"}
 	for i in int(w.numbers.bag.places):
 		h.bag.append({})
@@ -181,6 +188,9 @@ static func tick(w, h: Dictionary, dt: float) -> void:
 	h.rest = maxf(0.0, h.rest - dt)
 	h.struggled = maxf(0.0, h.struggled - dt)
 	h.called = maxf(0.0, h.called - dt)
+	h.unseen = maxf(0.0, h.unseen - dt)
+	h.strike = null
+	_heal(w, h, dt)
 	var moving: float = h.at.distance_to(h.from) / dt
 	h.from = h.at
 	h.moved = moving
@@ -205,12 +215,16 @@ static func tick(w, h: Dictionary, dt: float) -> void:
 			w.fight.loaded(w, h)
 	if h.drags != "":
 		w.things.drag(w, h, dt)
+	if lv(w, "fights"):
+		# also on the way somewhere and at work. A target or a place to hit that somebody chose goes first
+		if h.want.get("kind", "") != "attack":
+			w.fight.for_itself(w, h, dt)
+	elif h.doing.is_empty() and h.want.is_empty():
+		w.fight.by_itself(w, h)
 	if not h.doing.is_empty():
 		w.things.work(w, h, dt)
 	elif not h.want.is_empty():
 		_follow(w, h, dt)
-	else:
-		w.fight.by_itself(w, h)
 	_face(w, h)
 	_breathe(w, h, dt, moving)
 	_steps(w, h, dt, moving)
@@ -272,14 +286,16 @@ static func _speed(w, h: Dictionary, at: Vector2, run: bool) -> float:
 		# whoever looks elsewhere walks slower: watching your back has its price
 		var way: Vector2 = h.at - h.get("before", h.at)
 		var off := absf(angle_difference(h.facing, way.angle())) if way.length() > 0.02 else 0.0
-		speed *= n.backwards if off > 2.0 else (n.sideways if off > 1.1 else 1.0)
+		speed *= lv(w, "backwards") if off > 2.0 else (lv(w, "sideways") if off > 1.1 else 1.0)
 	h.before = h.at
 	return speed * (1.0 - n.wound_slows * h.wounds) * (n.heavy if w.things.has(h, "battery") > 0 else 1.0)
 
 
 static func _face(w, h: Dictionary) -> void:
-	var to = null
-	if not h.doing.is_empty():
+	var to = h.strike
+	if to != null:
+		pass
+	elif not h.doing.is_empty():
 		to = h.doing.at
 	elif h.want.get("kind", "") == "attack" and h.want.get("face") != null:
 		to = h.want.face
@@ -288,7 +304,7 @@ static func _face(w, h: Dictionary) -> void:
 	elif h.look != null:
 		to = h.look
 	if to != null and h.at.distance_to(to) > 0.2:
-		w.body.turn(h.id, (to - h.at).angle(), deg_to_rad(w.numbers.sight.turn))
+		w.body.turn(h.id, (to - h.at).angle(), deg_to_rad(lv(w, "turn")))
 
 
 static func _breathe(w, h: Dictionary, dt: float, moving: float) -> void:
@@ -322,7 +338,19 @@ static func _steps(w, h: Dictionary, dt: float, moving: float) -> void:
 
 # ---------------------------------------------------------------- down
 
+## After some quiet seconds health comes back by itself, but only so far.
+static func _heal(w, h: Dictionary, dt: float) -> void:
+	if h.state == "grabbed" or h.state == "down" or w.s.infected.values().any(func(i): return i.state == "hunt" and i.target == h.id):
+		h.calm = 0.0
+		return
+	h.calm += dt
+	var to: float = minf(lv(w, "heals_to"), most(w, h))
+	if h.calm > w.numbers.up_again.heal_after and h.health < to:
+		h.health = minf(to, h.health + lv(w, "heals") * dt)
+
+
 static func hurt(w, h: Dictionary, harm: float, by: String) -> void:
+	h.calm = 0.0
 	h.health -= harm
 	if h.health <= 0.0 and h.state in ["up", "grabbed"]:
 		fall(w, h)
