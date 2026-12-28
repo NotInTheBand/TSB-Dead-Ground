@@ -3,6 +3,7 @@ extends VBoxContainer
 ## A press chooses him, with Shift one more. Only what his player can know is shown.
 
 signal chosen(men: Array)
+signal followed(id: String)		## a double click
 
 const TEXT := Color("e9e7dc")
 const QUIET := Color("b4b9ae")
@@ -13,6 +14,8 @@ var faces := Callable()  ## (who, pixels) -> Texture2D or null, as screen.face_o
 var larger := 1.0
 var picked := []
 var _plates := {}
+var _last := ""
+var _when := -10.0
 
 
 func _init() -> void:
@@ -48,12 +51,31 @@ func choose(id: String, more := false) -> void:
 	chosen.emit(picked.duplicate())
 
 
+## Chosen elsewhere. Says nothing.
+func show_picked(ids: Array) -> void:
+	var now := ids.filter(func(id): return _plates.has(id))
+	if now != picked:
+		picked = now
+		for id in _plates:
+			_fill(_plates[id], _plates[id].get_meta("man", {}))
+
+
+func _press(id: String) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if id == _last and now - _when < 0.4:
+		followed.emit(id)
+	else:
+		choose(id, Input.is_key_pressed(KEY_SHIFT))
+	_last = id
+	_when = now
+
+
 func _plate(id: String) -> Button:
 	var plate := Button.new()
 	plate.name = id
 	plate.custom_minimum_size = Vector2(192, 44) * larger
 	plate.focus_mode = FOCUS_NONE
-	plate.pressed.connect(func(): choose(id, Input.is_key_pressed(KEY_SHIFT)))
+	plate.pressed.connect(_press.bind(id))
 	plate.draw.connect(_draw_on.bind(plate))
 	return plate
 

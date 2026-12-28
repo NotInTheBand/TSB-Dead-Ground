@@ -21,7 +21,7 @@ func _go() -> void:
 	world.setup(lib, yard.ground, yard.scene(), yard.players, 1)
 	yard.world = world
 	yard._picture()
-	yard.hand.drawn = true
+	yard.cursor.drawn = true
 	if OS.get_cmdline_user_args().has("sheet"):
 		_sheet()
 		quit()
@@ -58,8 +58,8 @@ func _at(name: String, id: String, goal: Vector2, share := Vector2.INF) -> void:
 	print(name, " ", hit)
 	p.over = hit
 	p.way.goal = {"id": "x", "text": "", "at": goal}
-	yard.hand.at = on
-	yard.hand.show_shape(yard.hand.for_verb(hit.verb))
+	yard.cursor.at = on
+	yard.cursor.show_shape(yard.cursor.for_verb(hit.verb))
 	yard.voices.hint(yard._label_of(hit), on)
 	for i in 12:
 		p._find_grips()
@@ -70,7 +70,7 @@ func _at(name: String, id: String, goal: Vector2, share := Vector2.INF) -> void:
 
 ## All shapes on snow, in shade and on black, in the size for this window and twice as large.
 func _sheet() -> void:
-	var P = yard.hand
+	var P = yard.cursor
 	var names: Array = P.DRAWN.keys()
 	var sheet := Image.create_empty(names.size() * 90, 3 * 90, false, Image.FORMAT_RGBA8)
 	for row in 3:

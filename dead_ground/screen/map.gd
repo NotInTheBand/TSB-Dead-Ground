@@ -47,6 +47,7 @@ var _last := []
 var _doors := []
 var _times := 1.0
 var _houses := {}
+var _camera := PackedVector2Array()  # the corners of what the picture shows, on the ground
 
 
 func setup(screen) -> void:
@@ -389,6 +390,18 @@ func show(fresh: bool) -> void:
 	signs.queue_redraw()
 
 
+## Which part of the ground the picture shows: far left, far right, near right, near left. North stays up here, so this
+## says how the camera is turned.
+func show_camera(corners: PackedVector2Array) -> void:
+	if corners.size() != 4:
+		return
+	for i in 4:
+		if _camera.size() != 4 or corners[i].distance_to(_camera[i]) > 0.15:
+			_camera = corners
+			signs.queue_redraw()
+			return
+
+
 func _lay() -> void:
 	var m: Dictionary = s.look.m
 	var my: int = m.H - m.map
@@ -424,6 +437,15 @@ func _draw_signs() -> void:
 		signs.draw_arc(at, 18 * u, 0, TAU, 32, Color(dark, 0.55), 1.0, true)
 	else:
 		_fan(at, facing, _last[7][0][2], _last[7][0][3], 1.0)
+	if _camera.size() == 4:
+		var edge := PackedVector2Array()
+		for c in _camera:
+			edge.append(off + _to(c))
+		edge.append(edge[0])
+		signs.draw_polyline(edge, Color(dark, 0.45), 3.0 * u, true)
+		signs.draw_polyline(edge, Color(1, 1, 1, 0.8), 1.4 * u, true)
+		signs.draw_line(edge[0], edge[1], dark, 4.6 * u, true)			# the far side is the one on top of the window
+		signs.draw_line(edge[0], edge[1], Color.WHITE, 2.6 * u, true)
 	for i in range(1, _last[7].size()):     # whoever sees for this player: the same light, a thinner edge, and a dot where they stand
 		var e: Array = _last[7][i]
 		var there: Vector2 = off + _to(e[0])

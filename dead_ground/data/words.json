@@ -10,7 +10,7 @@
  "traits": {"title": "What you are good at",
   "eyes": "Eyes", "hands": "Hands", "legs": "Legs", "nerve": "Nerve",
   "eyes_for": "How wide you see", "hands_for": "How fast you search and repair", "legs_for": "How long you can run", "nerve_for": "Breaking free, and time while down"},
- "card": {"health": "Health", "of": "/ {most}", "down": "You are down", "grabbed": "It has hold of you", "dead": "Too late",
+ "card": {"nobody": "Nobody chosen", "not_chosen": "Not chosen", "health": "Health", "of": "/ {most}", "down": "You are down", "grabbed": "It has hold of you", "dead": "Too late",
   "again": "Get up again", "shot": "On your own, once", "call": "A friend can help you up", "call_short": "A friend can help", "crawl": "Crawl", "crawl_more": "Slowly, towards a friend",
   "dead_1": "They will bring you to the next stove your friends reach.", "dead_2": "Half of what you carried stays behind.",
   "next": "{weapon}", "next_two": "Muffled or long pistol", "next_two_short": "Muffled or long", "needs": "Needs {what}", "needs_bench": "Needs {what} and a bench", "ready": "Parts: ready", "wound": "1 wound", "wounds": "{n} wounds", "more": "+{n}",
@@ -18,7 +18,8 @@
  "conditions": {"wounded": "Wounded", "bandaged": "Bandaged", "tired": "Winded", "bleeding": "Bleeding", "grabbed": "Held fast", "away": "Line is gone", "slow": "Slowed down", "torch": "Torch", "overshoes": "Overshoes"},
  "car": {"drive": "You drive", "ride": "You ride along", "state": "Car", "loud": "Loud", "off": "Engine off"},
  "cars": {"post_van": "Post van", "bus": "Town bus", "small_car": "Small old car", "estate": "Estate car", "van": "Van", "truck": "Lorry", "ambulance": "Ambulance"},
- "orders": {
+ "few": {"free": "Get free!", "quiet": "Quiet", "torch": "Torch", "swap": "Other weapon", "on": ": on"},
+ "orders": {"fold": "Fewer", "unfold": "All orders",
   "move": {"name": "Move", "more": "Walk to a place. A right click on the ground does the same."},
   "attack": {"name": "Attack", "more": "Go for somebody, or for a place."},
   "hold": {"name": "Hold", "more": "Drop everything and stand still."},
@@ -73,5 +74,5 @@
  "talk": {"radio": "Radio", "me": "You", "somebody": "Somebody"},
  "chat": {"empty": "Say something. Whoever is near hears it.", "send": "Say it"},
  "found": {"one": "{thing}", "many": "{thing}, {n}"},
- "said": {"no_room": "All six pockets are full.", "empty_pocket": "That pocket is empty.", "nobody_down": "Nobody is down.", "no_other": "You have only the one weapon.", "not_now": "Not now."}
+ "said": {"no_torch": "You have no torch.", "no_room": "All six pockets are full.", "empty_pocket": "That pocket is empty.", "nobody_down": "Nobody is down.", "no_other": "You have only the one weapon.", "not_now": "Not now."}
 }

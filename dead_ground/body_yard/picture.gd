@@ -22,11 +22,15 @@ var over := {}		# what the pointer is at, as pick() gave it. Whoever steers sets
 var reach := Callable()	# (Vector2) -> Vector2: the nearest place one can get to. Without it nothing is "not possible"
 var marks			# set by yard.gd: where noises came from, around one's own person
 var camera: Camera3D
+var rings				# body_yard/rings.gd: who is one's own, and who of them is chosen
 var view := {}
 var me_id := ""
 
 var focus := Vector2.ZERO
-var pan := Vector2.ZERO
+var yaw := 0.0			# how far the camera is turned to the left. 0: north is up. Set by yard.gd, as the next three
+var follows := "me"		# whom the camera follows: "me", an id, or "" while it is free
+var spot := Vector2.ZERO	# where a free camera wants to be
+var pan := Vector2.ZERO	# beside that, only for tools that take pictures
 var zoom := 34.0
 var lead := Vector2.ZERO
 var bottom := 0.0		# where the card begins, in the window
@@ -44,7 +48,6 @@ var _eyes := {}			# who else sees for this player: id -> {a, b, fa, fb, wide, fa
 var _time := 0.0
 var _shake := 0.0
 var _first := true
-var _marker: MeshInstance3D
 var _env: Environment
 var _haze := 0.55
 
@@ -99,7 +102,8 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 		over.material_override = paint
 		camera.add_child(over)
 		over.position.z = -2.0
-	_make_marker()
+	rings = lib.of("body_yard/rings").new()
+	add_child(rings)
 
 
 func _light(good: bool) -> void:
@@ -140,20 +144,6 @@ func _light(good: bool) -> void:
 		add_child(sky)
 
 
-func _make_marker() -> void:
-	# a thin open ring under one's own person, with a point where they look
-	var K = lib.of("body_yard/kit")
-	var k = K.new()
-	for i in 20:
-		var a := TAU * i / 20.0
-		if absf(angle_difference(a, 0.0)) < 0.5:
-			continue
-		k.box(K.GLOW, Vector3(cos(a), 0, sin(a)) * 0.62, Vector3(0.05, 0.01, 0.2), ME, Basis(Vector3.UP, -a))
-	k.box(K.GLOW, Vector3(0.78, 0, 0), Vector3(0.24, 0.01, 0.05), ME)
-	_marker = k.build(self, {"reach": -1.0, "glow": -1.3})
-	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
 # ------------------------------------------------------------------ twenty times a second
 
 func show_view(v: Dictionary, sees := Callable()) -> void:
@@ -167,7 +157,10 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 	_me.fa = float(me.facing) if jump else _me.fb
 	_me.fb = float(me.facing)
 	if jump:
-		focus = at
+		if _first or follows in ["me", me_id]:
+			focus = at
+		if _first:
+			spot = at
 		_sight = {"wide": me.sight.wide, "far": me.sight.far, "near": me.sight.near}
 	_take_eyes(v.get("eyes", []))
 	for id in v.get("doors", {}):
@@ -319,7 +312,7 @@ func _open_houses(seen: Dictionary) -> void:
 	for id in seen:
 		if seen[id].get("state", "") != "dead":
 			people.append(_v(seen[id].at))
-	town.open_for(people, tan(PITCH))
+	town.open_for(people, tan(PITCH), Vector2(0, 1).rotated(-yaw))
 	town.put_out(view.me.get("lamps_out", []))
 
 
@@ -430,7 +423,6 @@ func _back_at_the_stove() -> void:
 		voices.wipe()
 	if marks != null:
 		marks.wipe()
-	pan = Vector2.ZERO
 	_first = true
 
 
@@ -499,8 +491,7 @@ func frame(dt: float, share: float) -> void:
 		if f.is_gone():
 			f.queue_free()
 			_leaving.erase(f)
-	_marker.position = Vector3(at.x, 0.13, at.y)
-	_marker.rotation.y = -facing
+	rings.frame(dt, _figures, me_id, facing)
 	var grips := []
 	for id in _held:
 		var f: Dictionary = _figures[id]
@@ -538,24 +529,64 @@ func _is_in(p: Vector2) -> bool:
 
 
 func _move_camera(dt: float, at: Vector2) -> void:
-	var to := at + pan + lead
-	focus = focus.lerp(to, 1.0 - exp(-dt * 6.0))
-	var up := Vector3(0, sin(PITCH), cos(PITCH)) * zoom
+	if follows in ["me", me_id]:
+		spot = at
+	elif follows != "" and _figures.has(follows) and _figures[follows].live:
+		var p: Vector3 = _figures[follows].fig.position
+		spot = Vector2(p.x, p.z)
+	focus = focus.lerp(spot + pan + lead, 1.0 - exp(-dt * (6.0 if follows != "" else 14.0)))
+	var up := Vector3(0, sin(PITCH), cos(PITCH)).rotated(Vector3.UP, yaw) * zoom
 	# the card covers the lower edge, so the middle of what is left is the middle
 	var high := get_viewport().get_visible_rect().size.y
 	var covered := clampf(high - bottom, 0.0, high * 0.4) if bottom > 0.0 else 0.0
-	camera.position = Vector3(focus.x, 0.0, focus.y + covered * 0.42 * zoom * 2.0 * tan(deg_to_rad(17.5)) / high / sin(PITCH)) + up
-	camera.rotation = Vector3(-PITCH, 0, 0)
+	var low := focus + from_screen(Vector2(0, covered * 0.42 * zoom * 2.0 * tan(deg_to_rad(17.5)) / high / sin(PITCH)))
+	camera.position = Vector3(low.x, 0.0, low.y) + up
+	camera.rotation = Vector3(-PITCH, yaw, 0)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - dt * 3.2)
 		if settings.get("shake", true):
 			var q := _shake * _shake * 0.35
-			camera.position += Vector3(sin(_time * 71.0), 0, cos(_time * 83.0)) * q
+			camera.position += Vector3(sin(_time * 71.0), 0, cos(_time * 83.0)).rotated(Vector3.UP, yaw) * q
 			camera.rotation.z = sin(_time * 61.0) * q * 0.03
 
 
-func centre() -> void:
-	pan = Vector2.ZERO
+## A way in the window (right, down) as one on the ground, however the camera is turned.
+func from_screen(way: Vector2) -> Vector2:
+	return way.rotated(-yaw)
+
+
+## The camera is free and wants to be there.
+func go_to(at: Vector2) -> void:
+	follows = ""
+	var s: Array = scene.size
+	spot = at.clamp(Vector2(s[0], s[1]), Vector2(s[2], s[3]))
+
+
+## The part of the ground that is in the picture above the card, for the small map.
+func in_picture() -> PackedVector2Array:
+	var win := get_viewport().get_visible_rect().size
+	var low := bottom if bottom > 0.0 else win.y
+	return PackedVector2Array([ground_at(Vector2.ZERO), ground_at(Vector2(win.x, 0)), ground_at(Vector2(win.x, low)), ground_at(Vector2(0, low))])
+
+
+## Which of these is under the pointer, "" for none.
+func own_at(on: Vector2, ids: Array) -> String:
+	var best := ""
+	var least := 1.0
+	var px := get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(17.5)) * zoom)
+	for id in ids:
+		if _figures.has(id):
+			var f = _figures[id].fig
+			var d := on.distance_to(Geometry2D.get_closest_point_to_segment(on, camera.unproject_position(f.position), camera.unproject_position(f.top()))) / maxf(px * 0.7, 22.0)
+			if d < least:
+				least = d
+				best = id
+	return best
+
+
+## Those of them who stand in a box drawn in the window.
+func own_in(box: Rect2, ids: Array) -> Array:
+	return ids.filter(func(id): return _figures.has(id) and box.intersects(Rect2(camera.unproject_position(_figures[id].fig.position), Vector2.ZERO).expand(camera.unproject_position(_figures[id].fig.top())).grow(4.0)))
 
 
 ## Where a thing, door, spot, person or car is in the window. INF: it isn't known or outside of the picture.
@@ -656,8 +687,7 @@ func _at_somebody(id: String, f: Dictionary) -> Dictionary:
 			hit.say = "Get in: " + hit.label
 		_:
 			hit.label = str(e.get("name", ""))
-			hit.verb = "talk"
-			hit.say = ("Talk to: " + hit.label) if hit.label != "" else "Talk"
+			hit.say = hit.label		# one walks up to them. "talk" is for when the rules know a click for it
 	return hit
 
 

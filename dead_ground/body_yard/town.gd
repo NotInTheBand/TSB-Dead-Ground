@@ -483,29 +483,47 @@ func _trees(scene: Dictionary) -> void:
 # ------------------------------------------------------------------ while it runs
 
 ## Which houses have to be opened, so that nobody one follows is hidden: those they are in, and those that stand between
-## them and the camera. The camera looks north, so that is the house to their south.
-func open_for(people: Array, slope: float) -> void:
+## them and the camera: `to_camera` is the way there on the ground, south as long as nobody turns it.
+func open_for(people: Array, slope: float, to_camera := Vector2(0, 1)) -> void:
 	var all := people.duplicate()
 	for h in houses.values():		# the whole room one stands in has to be free, not only the person
 		if h.enter and not people.is_empty() and h.rect.has_point(people[0]):
-			all.append(Vector2(people[0].x, h.rect.end.y - 0.3))
+			var way: Vector2 = _through(h.rect, people[0], to_camera)
+			all.append(people[0] + to_camera * maxf(way.y - 0.3, 0.0))
 	for id in houses:
 		var h: Dictionary = houses[id]
 		var want := 0.0
 		for p in all:
-			if _hides(h, p, slope):
+			if _hides(h, p, slope, to_camera):
 				want = 1.0
 				break
 		h.want = want
 
 
-func _hides(h: Dictionary, p: Vector2, slope: float) -> bool:
-	var r: Rect2 = h.rect
-	if r.has_point(p):
+func _hides(h: Dictionary, p: Vector2, slope: float, to_camera: Vector2) -> bool:
+	if h.rect.has_point(p):
 		return h.enter
-	if p.x < r.position.x - 0.8 or p.x > r.end.x + 0.8 or p.y > r.position.y + 0.2:
-		return false
-	return 0.9 + (r.position.y - p.y) * slope < h.high + 0.6
+	for beside in [0.0, -0.8, 0.8]:		# people are wide, and one wants to see a little around them
+		var way := _through(h.rect, p + to_camera.orthogonal() * beside, to_camera)
+		if way.y > way.x and way.x > -0.2 and 0.9 + way.x * slope < h.high + 0.6:
+			return true
+	return false
+
+
+## Where a line from `p` goes into a box and out of it, in metres. The second is less than the first: it misses.
+func _through(r: Rect2, p: Vector2, way: Vector2) -> Vector2:
+	var into := -INF
+	var out := INF
+	for k in 2:
+		if absf(way[k]) < 0.0001:
+			if p[k] < r.position[k] or p[k] > r.end[k]:
+				return Vector2(1, 0)
+			continue
+		var a := (r.position[k] - p[k]) / way[k]
+		var b := (r.end[k] - p[k]) / way[k]
+		into = maxf(into, minf(a, b))
+		out = minf(out, maxf(a, b))
+	return Vector2(into, out)
 
 
 func frame(dt: float, time: float, sight) -> void:

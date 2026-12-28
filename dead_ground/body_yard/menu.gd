@@ -5,6 +5,7 @@ extends Control
 signal started
 signal changed			# a switch that counts at once: text size, whole screen
 signal left
+signal level_wanted(to: String)	# another level in the middle of a match
 signal together			# the page for playing with others (lobby_page.gd)
 
 const FILE := "user://yard.json"
@@ -19,8 +20,15 @@ const ROLES := [
 	["signaller", "Signaller", "Puts the radio down somewhere and lets it hiss from afar."],
 ]
 
-var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "lean": true, "edge": false, "ears": true, "scene": ""}
+const LEVELS := [
+	["easy", "Easy", "They notice you late, and you get up again. For everybody who is new here."],
+	["normal", "Normal", "They come faster and hurt more. A mistake costs you something."],
+	["hard", "Hard", "Every noise counts, nobody helps you, and little lies around."],
+]
 
+var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "leans": false, "edge": false, "orders": false, "level": "easy", "ears": true, "scene": ""}
+
+var guest := false		# somebody else hosts, and so chooses the level
 var others := false		# plays with others: the match doesn't wait for a break
 
 var _box: PanelContainer
@@ -38,6 +46,8 @@ func _init() -> void:
 			if typeof(got.get(k)) == typeof(set[k]) or (set[k] is int and got.get(k) is float):
 				set[k] = int(got[k]) if set[k] is int else got[k]
 	set.text = 150 if set.text >= 150 else 100
+	if not LEVELS.any(func(l): return l[0] == set.level):
+		set.level = "easy"
 	set.quality = clampi(set.quality, 0, 1)
 
 
@@ -159,13 +169,14 @@ func start_page() -> void:
 	e.text_changed.connect(func(t: String): set.name = t.strip_edges())
 	row.add_child(e)
 	load("res://dead_ground/body_yard/scenes.gd").add_row(self)
+	_level_row(func(v): set.level = v)
 	_row("What you were", ROLES.map(func(r): return [r[0], r[1]]), set.role, func(v): set.role = v)
 	for r in ROLES:
 		if r[0] == set.role:
 			_say(r[2], 15, INK)
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		_say("This PC draws the simple way (OpenGL). Nothing is missing. If it is slow, choose the picture for a weak PC under Settings.", 14, Color("#e0a060"))
-	_say("Your person looks where the pointer is. You see only that. Right click: walk, hit, search, open. Twice: run. F1 shows all keys.", 15, INK)
+	_say("Your person looks where the pointer is, and you see only that. Right click: walk, hit, search, open. Twice: run. F1 shows all keys.", 15, INK)
 	_first = _button("Begin", true, func():
 		save()
 		started.emit(), _in)
@@ -189,7 +200,8 @@ func settings_page(back: Callable) -> void:
 	_row("Hear from your character", [[true, "yes"], [false, "no"]], set.ears, _switch.bind("ears"))
 	_say("Yes: a ring around your person shows from where a noise came that you can't see, and how far your own noises went. Later you hear from there, too. No: neither.", 13, SOFT)
 	_row("Your person looks", [["pointer", "to the pointer"], ["walk", "where they walk (hold Ctrl: to the pointer)"]], set.steer, _switch.bind("steer"))
-	_row("Camera", [[true, "leans to where you look"], [false, "stays on you"]], set.lean, _switch.bind("lean"))
+	_row("Camera", [[false, "stands still"], [true, "leans to where you look"]], set.leans, _switch.bind("leans"))
+	_row("Orders beside the card", [[false, "what you need now"], [true, "all twelve"]], set.orders, _switch.bind("orders"))
 	_row("Edge of the window", [[false, "does nothing"], [true, "moves the camera"]], set.edge, _switch.bind("edge"))
 	_row("Shakes when hit", [[true, "yes"], [false, "no"]], set.shake, _switch.bind("shake"))
 	_row("Text", [[100, "100 %"], [150, "150 %"]], set.text, _switch.bind("text"))
@@ -205,21 +217,31 @@ func _switch(v, what: String) -> void:
 
 const KEYS := [
 	["Pointer", "your person looks there, and you see only that"],
-	["Right click", "walk, hit, search, open, take: whatever you click"],
+	["Right click", "walk, hit, search, open, take: whatever you click. Held: walk after the pointer"],
 	["Twice, or Shift", "run. It is loud"],
-	["W A S D, wheel", "the camera: move, nearer, farther"],
-	["Space", "back to your person"],
+	["Left click, a box", "choose who gets your orders. Shift: one more, or one less"],
+	["Double left click", "the camera follows that one"],
+	["W A S D, Q, E, wheel", "the camera: move, turn left, turn right, nearer. It stays where you leave it"],
+	["Space", "the camera follows again"],
 	["F", "hit or shoot. Held: again and again, to get free"],
 	["Tab", "the other weapon"],
-	["E, T, X", "take or search, use, help up. It stands beside the thing"],
+	["C, T, X", "take or search, use, help up. A right click does the same"],
 	["Z", "quiet: slow, and hardly anybody hears you"],
+	["L", "your torch, if you have one"],
 	["N", "what only your person can do"],
 	["1 to 6", "use what is in that pocket"],
-	["H, R", "stay, and look somewhere until you say otherwise"],
+	["M, H, R", "move, stay, and look somewhere until you say otherwise"],
 	["J, Enter", "call out, say something"],
 	["O, I", "what to do, and how good your person is at things"],
 	["Esc, F1, F11", "a break, this page, whole screen"],
 ]
+
+
+func _level_row(does: Callable) -> void:
+	_row("How hard", LEVELS.map(func(l): return [l[0], l[1]]), set.level, does)
+	for l in LEVELS:
+		if l[0] == set.level:
+			_say(l[2], 15, INK)
 
 
 func keys_page(back: Callable) -> void:
@@ -260,10 +282,14 @@ func escape() -> bool:
 func pause_page(go_on: Callable) -> void:
 	_again = pause_page.bind(go_on)
 	_back = go_on
-	_begin(420)
+	_begin(560)
 	_say("A break", 28)
 	if others:
 		_say("Only for you. The match goes on, and your person stands where you left them.", 15, Color("#e0a060"))
+	if not guest:
+		_level_row(func(v):
+			set.level = v
+			level_wanted.emit(v))
 	_button("Go on", true, go_on, _in).grab_focus.call_deferred()
 	_button("Keys (F1)", false, func(): keys_page(pause_page.bind(go_on)), _in)
 	_button("Settings", false, func(): settings_page(pause_page.bind(go_on)), _in)
