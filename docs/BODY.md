@@ -7,7 +7,7 @@ Places are `Vector2(x, z)` in metres, x to the east, z to the south. Angles are 
 Scripts have no `class_name` and no `preload`. `lib.gd` hands them out.
 
 ## Tests
-`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `whole` that a loaded match goes on exactly like the one that was saved, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). Run `duels` and `bots` after changing a number in `data/`.
+`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `whole` that a loaded match goes on exactly like the one that was saved, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). `newcomer` somebody who plays for the first time (`-- level=easy,normal seeds=24 scene=cooper_street from=1 tell`): knows no place, reacts after 1.5 s, forgets F for 3 s, clicks beside one time in three. On Easy 23 of 24 have to get through. Run `duels`, `bots` and `newcomer` after changing a number in `data/`. The newcomer finds no way round long walls and knows nothing about cars, so it says nothing about The van.
 
 ## Rules: `rules/world.gd`
 ```
