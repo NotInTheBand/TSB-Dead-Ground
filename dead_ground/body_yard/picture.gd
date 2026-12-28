@@ -15,6 +15,7 @@ var sight
 var effects
 var voices			# set by yard.gd, lies over the picture
 var sounds
+var marks			# set by yard.gd: where noises came from, around one's own person
 var camera: Camera3D
 var view := {}
 var me_id := ""
@@ -61,6 +62,19 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	camera.far = 220.0
 	add_child(camera)
 	camera.current = true
+	if good:
+		var over := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(2, 2)
+		over.mesh = q
+		over.extra_cull_margin = 16000.0
+		over.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var paint := ShaderMaterial.new()
+		paint.shader = load("res://dead_ground/body_yard/shaders/unsharp.gdshader")
+		paint.render_priority = -20		# before everything that is see-through: rings, breath
+		over.material_override = paint
+		camera.add_child(over)
+		over.position.z = -2.0
 	_make_marker()
 
 
@@ -68,37 +82,38 @@ func _light(good: bool) -> void:
 	var dark: float = scene.get("light", {}).get("dark", 0.4)
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.012, 0.015, 0.018)
+	_env.background_color = Color(0.03, 0.038, 0.047)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color("#93a5b8")
-	_env.ambient_light_energy = lerpf(1.15, 0.7, dark)
+	_env.ambient_light_color = Color("#c3ccd8")
+	_env.ambient_light_energy = lerpf(1.0, 0.44, dark)
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.tonemap_exposure = 1.15
-	_env.tonemap_white = 2.5
+	_env.tonemap_exposure = 1.1
+	_env.tonemap_white = 2.2
 	_env.glow_enabled = good
-	_env.glow_intensity = 0.5
-	_env.glow_bloom = 0.04
-	_env.glow_hdr_threshold = 1.1
+	_env.glow_intensity = 0.45
+	_env.glow_bloom = 0.0
+	_env.glow_hdr_threshold = 1.25
 	_env.ssao_enabled = good
-	_env.ssao_radius = 1.4
-	_env.ssao_intensity = 2.6
-	_env.ssao_power = 1.4
-	_env.adjustment_enabled = true
-	_env.adjustment_contrast = 1.06
-	_env.adjustment_saturation = 1.05
+	_env.ssao_radius = 1.1
+	_env.ssao_intensity = 1.7
+	_env.ssao_power = 1.3
+	# OpenGL works contrast out before the picture is made lighter for the screen, and shade would turn black
+	_env.adjustment_enabled = RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	_env.adjustment_contrast = 1.05
+	_env.adjustment_saturation = 1.06
 	var w := WorldEnvironment.new()
 	w.environment = _env
 	add_child(w)
-	var sun := DirectionalLight3D.new()		# what is left of the day, from the upper left
-	sun.look_at_from_position(Vector3(-6, 8.5, -4.5), Vector3.ZERO)
-	sun.light_color = Color("#c3cbd6")
-	sun.light_energy = lerpf(1.5, 0.75, dark)
-	sun.shadow_enabled = true
-	sun.shadow_blur = 2.2
-	sun.shadow_opacity = 0.55		# overcast: the dark in the picture has to mean "not in sight", not "in the shade"
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if not good else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 95.0
-	add_child(sun)
+	# A covered sky: light from everywhere, a little more from the upper left, and nothing throws a shadow. So whatever is
+	# dark in the picture is out of sight.
+	for how in [[Vector3(-6, 8.5, -3.0), Color("#d5dbe4"), lerpf(0.95, 0.5, dark)], [Vector3(5, 7.0, 6.0), Color("#b9c4d3"), lerpf(0.4, 0.2, dark)]]:
+		var sky := DirectionalLight3D.new()
+		sky.look_at_from_position(how[0], Vector3.ZERO)
+		sky.light_color = how[1]
+		sky.light_energy = how[2]
+		sky.light_specular = 0.2
+		sky.shadow_enabled = false
+		add_child(sky)
 
 
 func _make_marker() -> void:
@@ -136,7 +151,7 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 		sight.door(id, d.get("open", false) or d.get("broken", false))
 	_memory.keep(v, sees)
 	var now: Dictionary = v.seen.duplicate()
-	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "mine": true}
+	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "snow": me.get("snow", 0.0), "mine": true}
 	var old: Dictionary = _memory.stale()
 	for id in now:
 		_show(id, now[id])
@@ -190,6 +205,12 @@ func _show(id: String, e: Dictionary) -> void:
 	f.kind = e.kind
 	f.fig.act(e.get("act", "stand"))
 	f.state = e.get("state", "")
+	if e.kind != "car":
+		# until the rules say how much lies on somebody: all of it on whoever has not moved, and it falls off with the first steps
+		var still: bool = e.kind == "infected" and f.state in ["stand", "lying", ""]
+		var most: float = e.get("snow", 0.9 if still and not _is_in(at) else 0.0)
+		f.snow = most if e.has("snow") or not f.has("snow") else move_toward(f.snow, most, 0.02)
+		f.fig.snowed(f.snow)
 	if e.kind == "car":
 		f.fig.show_state(e)
 	if e.kind == "hero":
@@ -245,9 +266,9 @@ func _mark_spots(list: Dictionary) -> void:
 		if not _spots.has(id) and not list[id].get("searched", false):
 			var K = lib.of("body_yard/kit")
 			var k = K.new()
-			var c := Color("#cfc9a8") if list[id].kind != "stove" else Color("#e0a050")
+			var c := Color("#b9a05a") if list[id].kind != "stove" else Color("#e08a3a")
 			k.box(K.GLOW, Vector3.ZERO, Vector3(0.13, 0.13, 0.13), c, Basis(Vector3(1, 0, 1).normalized(), PI / 4) * Basis(Vector3.UP, PI / 4))
-			var m = k.build(self, {"reach": -1.0, "glow": -1.2})
+			var m = k.build(self, {"reach": -1.0, "glow": -1.55})
 			m.position = Vector3(list[id].at[0], 1.55, list[id].at[1])
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			m.visible = false
@@ -262,9 +283,15 @@ func news(list: Array) -> void:
 			"say":
 				if n.get("how", "near") in ["near", "typed"] and n.has("at") and voices != null:
 					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)))
+				if marks != null and n.has("at") and float(n.get("off", 0.0)) > 0.0:
+					marks.heard("say", _v(n.at), n.off, 0.6)
 			"noise":
-				effects.noise(n.what, _v(n.at), n.get("off", 0.0), n.get("loud", 0.5))
+				if marks != null:
+					marks.heard(n.what, _v(n.at), n.get("off", 0.0), n.get("loud", 0.5))
 				sounds.moment(n.what, _v(n.at), n.get("loud", 0.5))
+			"own":
+				if marks != null and marks.on:
+					effects.own_noise(n.what, _v(n.at), n.far)
 			"shot":
 				var a := _v(n.from)
 				var b := _v(n.to)
@@ -312,6 +339,8 @@ func _back_at_the_stove() -> void:
 	effects.wipe()
 	if voices != null:
 		voices.wipe()
+	if marks != null:
+		marks.wipe()
 	pan = Vector2.ZERO
 	_first = true
 
@@ -351,6 +380,8 @@ func frame(dt: float, share: float) -> void:
 			f.fig.position.y = 0.09 if _is_in(f.b) else 0.0
 			places[id] = f.fig.top()
 		f.fig.frame(dt)
+		if f.live and f.kind in ["hero", "person"] and f.fig.breathes(dt) and not _is_in(f.b):
+			effects.breath(f.fig.mouth(), Vector2.from_angle(f.fb))
 		if f.kind == "hero" and id != me_id:
 			for i in view.get("friends", []).size():
 				if view.friends[i].id == id:
@@ -371,6 +402,8 @@ func frame(dt: float, share: float) -> void:
 	town.frame(dt, _time, sight)
 	effects.frame(dt)
 	_move_camera(dt, at)
+	if marks != null:
+		marks.frame(dt, camera, at, 0.4 if view.me.state == "down" else 1.0)
 	if voices != null:
 		voices.frame(dt, camera, places, names, bottom if bottom > 0.0 else voices.size.y)
 
@@ -414,6 +447,39 @@ func _move_camera(dt: float, at: Vector2) -> void:
 
 func centre() -> void:
 	pan = Vector2.ZERO
+
+
+## Where a thing, door, spot, person or car is in the window. INF: it isn't known or outside of the picture.
+func on_screen(id: String) -> Vector2:
+	var p := Vector3.INF
+	if _figures.has(id):
+		p = _figures[id].fig.position + Vector3(0, 0.6, 0)
+	elif view.get("spots", {}).has(id):
+		p = Vector3(view.spots[id].at[0], 1.0, view.spots[id].at[1])
+	elif view.get("things", {}).has(id):
+		p = Vector3(view.things[id].at[0], 0.2, view.things[id].at[1])
+	elif town.doors.has(id):
+		p = Vector3(town.doors[id].at.x, 1.1, town.doors[id].at.y)
+	if p == Vector3.INF or camera.is_position_behind(p):
+		return Vector2.INF
+	var on := camera.unproject_position(p)
+	return on if get_viewport().get_visible_rect().has_point(on) else Vector2.INF
+
+
+## What a window in the picture should leave free: [Rect2, how bad it is to cover it].
+func busy_places() -> Array:
+	var out := []
+	var high := get_viewport().get_visible_rect().size.y
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		var low := camera.unproject_position(f.fig.position)
+		var top := camera.unproject_position(f.fig.top())
+		var r := Rect2(low, Vector2.ZERO).expand(top).grow(high * 0.016)
+		if id == me_id:
+			out.append([r.grow(high * 0.02), 3.0])
+		elif f.live and f.state != "dead":
+			out.append([r, 4.0 if f.kind != "car" else 1.0])
+	return out
 
 
 ## Where the pointer meets the ground.

@@ -43,7 +43,7 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 			var k = K.new()
 			k.pole(K.PLAIN, Vector3(0, 0.25, 0), Vector3(-0.35, 1.25, 0), 0.025, 0.025, Color("#7a6248"), 6)
 			k.box(K.PLAIN, Vector3(0.06, 0.16, 0), Vector3(0.04, 0.36, 0.24), Color("#8a8d90"), Basis(Vector3.BACK, 0.34))
-			var m = k.build(self, {"reach": 0.4})
+			var m = k.build(self, {"reach": 0.4, "snow": 0.7})
 			m.position = Vector3(x.at[0], 0.03, x.at[1])
 			goes[x.id] = m
 	_trees(scene)
@@ -87,10 +87,10 @@ func _ground(scene: Dictionary) -> void:
 		up += 0.004
 	for b in scene.get("buildings", []):
 		if b.get("enter", false):
-			_plate("tiles" if b.get("look", "") in ["official"] or b.id == "chemist" else ("yard" if b.get("look", "") == "shed" else "floor"), b.rect, 0.09)
+			_plate("tiles" if b.get("look", "") in ["official"] or b.id == "chemist" else ("yard" if b.get("look", "") == "shed" else "floor"), b.rect, 0.09, true)
 
 
-func _plate(kind: String, r: Array, y: float) -> void:
+func _plate(kind: String, r: Array, y: float, inside := false) -> void:
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new()
 	p.size = Vector2(r[2], r[3])
@@ -101,6 +101,7 @@ func _plate(kind: String, r: Array, y: float) -> void:
 	var how: Array = KINDS.get(kind, KINDS.yard)
 	paint.set_shader_parameter("kind", how[0])
 	paint.set_shader_parameter("tint", how[1])
+	paint.set_shader_parameter("inside", inside)
 	paint.set_shader_parameter("box", Vector4(r[0], r[1], r[2], r[3]))
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -151,7 +152,7 @@ func _house(b: Dictionary, scene: Dictionary) -> void:
 		if w.get("building", "") == b.id:
 			_window(k, w, r, trim, enter)
 	_blind_sides(k, b, r, scene, trim, high)
-	var walls = k.build(self, {"reach": 0.42, "one_sided": 1.0})
+	var walls = k.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 0.95, "snow_from": 0.6 if enter else 0.05})
 	# the roof is a thing of its own, because it is known as soon as the house was seen
 	var t = K.new()
 	var rise := 0.0
@@ -169,7 +170,7 @@ func _house(b: Dictionary, scene: Dictionary) -> void:
 		var at := Vector3(r.position.x + r.size.x * (0.28 + 0.4 * i), high + rise * 0.72, r.position.y + r.size.y * (0.42 - 0.02 * i))
 		t.box(K.BRICK, at + Vector3(0, 0.45, 0), Vector3(0.75, 1.7, 0.75), Color("#6f5146"))
 		t.box(K.PLAIN, at + Vector3(0, 1.33, 0), Vector3(0.88, 0.1, 0.88), Color("#4b4a47"))
-	var roof = t.build(self, {"reach": 0.5})
+	var roof = t.build(self, {"reach": 0.5, "snow": 1.0})
 	houses[b.id] = {"rect": r, "top": high + rise + 1.5, "parts": [walls, roof], "roof": roof, "cut": 1000.0, "open": 0.0, "enter": enter, "known": 0.0, "high": high}
 
 
@@ -308,7 +309,7 @@ func _walls(scene: Dictionary) -> void:
 			for y in [0.4, w.height - 0.35]:
 				k.wall(K.PLAIN, a, b, y, y + 0.08, 0.06, Color("#51473a"))
 	if not k.is_empty():
-		k.build(self, {"reach": 0.42, "one_sided": 1.0})
+		k.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 1.0})
 
 
 func _door(d: Dictionary) -> void:
@@ -372,11 +373,12 @@ func _prop(p: Dictionary, good: bool) -> void:
 		return
 	var size: Array = p.get("size", [1, 1])
 	var flat: bool = p.get("height", 1.0) < 0.1
-	var m = k.build(self, {"reach": 0.5 if not flat else 0.2})
+	var m = k.build(self, {"reach": 0.5 if not flat else 0.2, "snow": 0.0 if how.get("stove", false) or p.get("light", false) else 0.9, "snow_from": 0.25})
 	var up := 0.0
 	for b in houses.values():
 		if b.enter and b.rect.has_point(_v(p.at)):
 			up = 0.09
+			K.put(m, "snow", 0.0)
 	m.position = Vector3(p.at[0], up, p.at[1])
 	m.rotation.y = -float(p.get("turn", 0.0))
 	props[p.id] = m
@@ -424,8 +426,9 @@ func _trees(scene: Dictionary) -> void:
 			m.position = Vector3(at.x, 0, at.y)
 			m.rotation.y = _dice.randf() * TAU
 			m.scale = Vector3.ONE * _dice.randf_range(0.8, 1.2)
-			m.set_instance_shader_parameter("tint", Color.WHITE)
-			m.set_instance_shader_parameter("reach", 1.0)
+			K.put(m, "tint", Color.WHITE)
+			K.put(m, "reach", 1.0)
+			K.put(m, "snow", 0.8)
 			add_child(m)
 			taken.append(Rect2(at - Vector2(2, 2), Vector2(4, 4)))
 
@@ -467,12 +470,12 @@ func frame(dt: float, time: float, sight) -> void:
 			if h.open > 0.0:
 				cut = lerpf(h.top, LOW_CUT, 1.0 - pow(1.0 - h.open, 2.0))
 			for p in h.parts:
-				p.set_instance_shader_parameter("cut", cut)
+				K.put(p, "cut", cut)
 				p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if h.open < 0.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if sight != null and h.known < 1.0:
 			if h.known > 0.0 or _was_seen(h.rect, sight):
 				h.known = minf(h.known + dt * 2.0, 1.0)
-				h.roof.set_instance_shader_parameter("known_all", h.known)
+				K.put(h.roof, "known_all", h.known)
 	if sight != null:
 		for b in big:
 			var to := 0.3
@@ -483,7 +486,7 @@ func frame(dt: float, time: float, sight) -> void:
 						break
 			if b.reach != to:
 				b.reach = move_toward(b.reach, to, dt * 14.0)
-				b.node.set_instance_shader_parameter("reach", b.reach)
+				K.put(b.node, "reach", b.reach)
 	for d in doors.values():
 		var to := 1.0 if d.open else 0.0
 		if d.now != to:

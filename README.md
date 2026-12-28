@@ -15,10 +15,11 @@ You lead one person, seen from above. You see only what this person looks at. Ev
 - `docs/BODY.md`: how these parts talk to each other.
 
 ## Try the Yard
-With Godot 4.7.1: `godot --path .`. F3 shows the pictures a second. `python3 dev/pack.py` makes the program for Windows in `build/`.
+With Godot 4.7.1: `godot --path .`. F1 shows the keys, F3 the pictures a second. `python3 dev/pack.py` makes the program for Windows in `build/`.
 
 - `python3 dev/two.py` starts two windows side by side, already in one match. On two computers: "Play together" on the first page, by address. Over the internet the host's router has to send the port (UDP) on. Nothing is encrypted.
 - `dev/shots.gd` takes pictures of set moments in a made-up world, `dev/play.gd` plays the start with the real rules.
+- `dev/through.gd` lets a test player go through the whole scene in the real program and takes pictures on the way: `godot --path . --script dev/through.gd -- <folder> seed=1 habit=loud role=medic`.
 - `dev/press.gd` tries mouse and keyboard, `dev/time.gd` measures how long the processor needs.
 
 ## Licence

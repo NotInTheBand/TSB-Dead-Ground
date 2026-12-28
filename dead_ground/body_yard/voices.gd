@@ -7,6 +7,7 @@ const INK := Color("#e8e4d8")
 const PLATE := Color(0.055, 0.07, 0.075, 0.84)
 
 var text_size := 1.0
+var keep_off := Rect2()	# the goals: words stay beside them
 var _said := []		# {who, at, off, label, age, seconds, sure}
 var _names := {}		# id -> Label
 var _hint: Label
@@ -72,6 +73,8 @@ func frame(dt: float, camera: Camera3D, places: Dictionary, names: Dictionary, b
 		# a voice from off the picture stays at its edge
 		var room := Rect2(8, 56, size.x - l.size.x - 16, bottom - l.size.y - 64)
 		l.position = l.position.clamp(room.position, room.end)
+		if keep_off.has_area() and keep_off.grow(6.0).intersects(Rect2(l.position, l.size)):
+			l.position.x = maxf(8.0, keep_off.position.x - l.size.x - 8.0)
 		var old: float = clampf((s.age - s.seconds) / 0.8, 0.0, 1.0)
 		l.modulate.a = (1.0 - old) * (1.0 if s.off <= 0.0 or sees else lerpf(0.95, 0.5, s.age / s.seconds))
 	for id in _names.keys():

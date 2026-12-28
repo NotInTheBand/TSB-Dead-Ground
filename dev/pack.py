@@ -49,6 +49,8 @@ def main():
             "README.txt": (HERE / "dev/README-yard.txt").read_text(),
             "LICENSES.txt": "=== DEAD GROUND ===\n\n" + own + "\n\n=== OPEN SANS ===\n\n" + fonts + "\n\n" + licences,
         }
+        # for a PC whose Vulkan is there but broken: where it is missing, Godot goes on by itself
+        texts["If nothing shows, start this.bat"] = '@echo off\nstart "" "%~dp0DeadGround-Yard.exe" --rendering-method gl_compatibility\n'
         out = build / "DeadGround-Yard-windows.zip"
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(work / "build" / "DeadGround-Yard.exe", "DeadGround-Yard/DeadGround-Yard.exe")

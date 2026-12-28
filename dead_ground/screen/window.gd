@@ -2,12 +2,15 @@ extends RefCounted
 ## The one window above the card. What needs an answer comes first: typing, a weapon's ways, a choice from the story.
 ## After that what the person is doing, and what can be done with whatever is at hand.
 
+const IN_WORLD := ["hand", "doing", "held"]
+
 var s
 var p
 var typing: LineEdit
 var pick := 0
 var top := 0                # upper edge of the window, for whatever stands above it
 var kind := ""              # what it shows now
+var beside := Vector2.INF   # set by whoever draws the ground: where `hand` and `doing` stand in the world. INF: above the card
 var boxes := 0              # how many answers there are
 var _last := []
 
@@ -83,9 +86,22 @@ func show(fresh: bool) -> void:
 func _open(w: int, h: int) -> Vector2:
 	var x: int = s.x1 - 8
 	top = s.top - h - 10
-	p.begin(Rect2(x, top, w, h))
-	p.plate(x, top, w, h, s.look.CARD, s.look.LAM_EDGE, {"line": 1, "tile": "metal"})
-	return Vector2(x, top)
+	var at := Vector2(x, top)
+	if beside != Vector2.INF and kind in IN_WORLD:
+		at = beside
+		top = s.top - 10
+	p.begin(Rect2(at, Vector2(w, h)))
+	p.plate(at.x, at.y, w, h, s.look.CARD, s.look.LAM_EDGE, {"line": 1, "tile": "metal"})
+	return at
+
+
+## Moves that window along with the thing it belongs to.
+func stand_beside(at: Vector2) -> void:
+	if (beside == Vector2.INF) != (at == Vector2.INF):
+		_last = []
+	beside = at
+	if at != Vector2.INF and p.visible and kind in IN_WORLD:
+		p.move_to(at)
 
 
 ## Width of the card's right part and the pockets, as in the art team's window for the weapons.
@@ -177,7 +193,8 @@ func _hand(hand: Dictionary) -> void:
 		wide_more = maxi(wide_more, look.wide(more, m.small))
 	var inner: int = kw + 10 + wide_word + 20 + wide_more
 	var w := clampi(maxi(inner, look.wide(label, m.body)) + 2 * m.pad, roundi(m.c1 * 0.9), _full())
-	wide_word = mini(wide_word, roundi((w - 2 * m.pad - kw - 30) * 0.55))
+	if inner + 2 * m.pad > w:
+		wide_word = mini(wide_word, roundi((w - 2 * m.pad - kw - 30) * 0.55))
 	var row: int = maxi(m.L, look.lh(m.key)) + 6
 	var at := _open(w, m.pad * 2 + m.L + 4 + rows.size() * row)
 	var x: float = at.x + m.pad

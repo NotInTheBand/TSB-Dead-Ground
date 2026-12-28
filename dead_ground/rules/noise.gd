@@ -6,6 +6,9 @@ extends RefCounted
 static func make(w, what: String, at: Vector2, loud: float, by := "", tell_players := true) -> void:
 	if loud <= 0.0:
 		return
+	if w.s.heroes.has(by):
+		# their own, for the ring that shows how far it went
+		w.tell(by, {"kind": "own", "what": what, "at": w.plain(at), "far": snappedf(loud, 0.1)})
 	var inside: String = w.body.is_inside(at)
 	for i in w.s.infected.values():
 		if i.state == "dead" or i.id == by or at.distance_squared_to(i.at) > loud * loud:

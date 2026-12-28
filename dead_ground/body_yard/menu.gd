@@ -18,7 +18,7 @@ const ROLES := [
 	["signaller", "Signaller", "Puts the radio down somewhere and lets it hiss from afar."],
 ]
 
-var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "lean": true, "edge": false}
+var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "lean": true, "edge": false, "ears": true}
 
 var others := false		# plays with others: the match doesn't wait for a break
 
@@ -122,7 +122,7 @@ func _row(label: String, choices: Array, now, does: Callable) -> void:
 	_in.add_child(row)
 	var l := _say(label, 15, SOFT, row)
 	l.size_flags_horizontal = Control.SIZE_FILL
-	l.custom_minimum_size.x = 170 * _t()
+	l.custom_minimum_size.x = 190 * _t()
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for c in choices:
 		_button(("● " if c[0] == now else "") + c[1], c[0] == now, func():
@@ -134,16 +134,17 @@ var _again := Callable()
 
 
 func start_page() -> void:
+	_back = Callable()
 	_again = start_page
 	_begin(760)
 	_say("DEAD GROUND", 34)
-	_say("The Yard: a test bench in grey boxes. Is it fun to look over your shoulder?", 15, SOFT)
+	_say("The Yard: a test bench. Is it fun to look over your shoulder?", 15, SOFT)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", int(8 * _t()))
 	_in.add_child(row)
 	var l := _say("Your name", 15, SOFT, row)
 	l.size_flags_horizontal = Control.SIZE_FILL
-	l.custom_minimum_size.x = 170 * _t()
+	l.custom_minimum_size.x = 190 * _t()
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var e := LineEdit.new()
 	e.text = set.name
@@ -157,45 +158,110 @@ func start_page() -> void:
 	for r in ROLES:
 		if r[0] == set.role:
 			_say(r[2], 15, INK)
-	_row("Your person looks", [["pointer", "to the pointer"], ["walk", "where they walk (hold Ctrl: to the pointer)"]], set.steer, func(v): set.steer = v)
-	_row("Text", [[100, "100 %"], [150, "150 %"]], set.text, func(v):
-		set.text = v
-		changed.emit())
-	_row("Window", [[false, "in a window"], [true, "whole screen"]], set.full, func(v):
-		set.full = v
-		changed.emit())
-	_row("Picture", [[1, "good"], [0, "for a weak PC"]], set.quality, func(v):
-		set.quality = v
-		changed.emit())
-	_row("Shakes when hit", [[true, "yes"], [false, "no"]], set.shake, func(v): set.shake = v)
-	_row("Camera", [[true, "leans to where you look"], [false, "stays on you"]], set.lean, func(v): set.lean = v)
-	_row("Edge of the window", [[false, "does nothing"], [true, "moves the camera"]], set.edge, func(v): set.edge = v)
-	_say("Right click: walk, hit, search, open. Twice, or with Shift: run. W A S D and the wheel: camera. Space: back to you. Esc: break.", 14, SOFT)
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		_say("This PC draws without Vulkan. The houses will look wrong. A newer driver for the graphics card may help.", 15, Color("#e0a060"))
+		_say("This PC draws the simple way (OpenGL). Nothing is missing. If it is slow, choose the picture for a weak PC under Settings.", 14, Color("#e0a060"))
+	_say("Your person looks where the pointer is. You see only that. Right click: walk, hit, search, open. Twice: run. F1 shows all keys.", 15, INK)
 	_first = _button("Begin", true, func():
 		save()
 		started.emit(), _in)
 	_button("Play together", false, func():
 		save()
 		together.emit(), _in)
+	var more := HBoxContainer.new()
+	more.add_theme_constant_override("separation", int(8 * _t()))
+	_in.add_child(more)
+	_button("Keys (F1)", false, func(): keys_page(start_page), more)
+	_button("Settings", false, func(): settings_page(start_page), more)
+	_button("Close the program", false, func(): get_tree().quit(), more)
 	_first.grab_focus.call_deferred()
+
+
+func settings_page(back: Callable) -> void:
+	_again = settings_page.bind(back)
+	_back = back
+	_begin(820)
+	_say("Settings", 28)
+	_row("Hear from your character", [[true, "yes"], [false, "no"]], set.ears, _switch.bind("ears"))
+	_say("Yes: a ring around your person shows from where a noise came that you can't see, and how far your own noises went. Later you hear from there, too. No: neither.", 13, SOFT)
+	_row("Your person looks", [["pointer", "to the pointer"], ["walk", "where they walk (hold Ctrl: to the pointer)"]], set.steer, _switch.bind("steer"))
+	_row("Camera", [[true, "leans to where you look"], [false, "stays on you"]], set.lean, _switch.bind("lean"))
+	_row("Edge of the window", [[false, "does nothing"], [true, "moves the camera"]], set.edge, _switch.bind("edge"))
+	_row("Shakes when hit", [[true, "yes"], [false, "no"]], set.shake, _switch.bind("shake"))
+	_row("Text", [[100, "100 %"], [150, "150 %"]], set.text, _switch.bind("text"))
+	_row("Window (F11)", [[false, "in a window"], [true, "whole screen"]], set.full, _switch.bind("full"))
+	_row("Picture", [[1, "good"], [0, "for a weak PC"]], set.quality, _switch.bind("quality"))
+	_back_button(back)
+
+
+func _switch(v, what: String) -> void:
+	set[what] = v
+	changed.emit()
+
+
+const KEYS := [
+	["Pointer", "your person looks there, and you see only that"],
+	["Right click", "walk, hit, search, open, take: whatever you click"],
+	["Twice, or Shift", "run. It is loud"],
+	["W A S D, wheel", "the camera: move, nearer, farther"],
+	["Space", "back to your person"],
+	["F", "hit or shoot. Held: again and again, to get free"],
+	["Tab", "the other weapon"],
+	["E, T, H", "take or search, use, help up. It stands beside the thing"],
+	["Z", "quiet: slow, and hardly anybody hears you"],
+	["N", "what only your person can do"],
+	["1 to 6", "use what is in that pocket"],
+	["X, R", "stay, and look somewhere until you say otherwise"],
+	["C, Enter", "call out, say something"],
+	["O, I", "what to do, and how good your person is at things"],
+	["Esc, F1, F11", "a break, this page, whole screen"],
+]
+
+
+func keys_page(back: Callable) -> void:
+	_again = keys_page.bind(back)
+	_back = back
+	_begin(820)
+	_say("Keys", 28)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", int(18 * _t()))
+	grid.add_theme_constant_override("v_separation", int(3 * _t()))
+	_in.add_child(grid)
+	for k in KEYS:
+		var l := _say(k[0], 15, Color("#d6e8ff"), grid)
+		l.size_flags_horizontal = Control.SIZE_FILL
+		l.custom_minimum_size.x = 150 * _t()
+		_say(k[1], 15, INK, grid)
+	_say("The letters stand on the card, too. Click them if you like that better.", 13, SOFT)
+	_back_button(back)
+
+var _back := Callable()
+
+
+func _back_button(back: Callable) -> void:
+	_button("Back", true, back, _in).grab_focus.call_deferred()
+
+
+## Esc on a page: one page back, or on with the game. False if there is nowhere to go.
+func escape() -> bool:
+	if visible and _back.is_valid():
+		var b := _back
+		_back = Callable()
+		b.call()
+		return true
+	return false
 
 
 func pause_page(go_on: Callable) -> void:
 	_again = pause_page.bind(go_on)
-	_begin(560)
+	_back = go_on
+	_begin(420)
 	_say("A break", 28)
 	if others:
 		_say("Only for you. The match goes on, and your person stands where you left them.", 15, Color("#e0a060"))
-	_row("Your person looks", [["pointer", "to the pointer"], ["walk", "where they walk"]], set.steer, func(v): set.steer = v)
-	_row("Shakes when hit", [[true, "yes"], [false, "no"]], set.shake, func(v): set.shake = v)
-	_row("Camera", [[true, "leans"], [false, "stays on you"]], set.lean, func(v): set.lean = v)
-	_row("Edge of the window", [[false, "does nothing"], [true, "moves the camera"]], set.edge, func(v): set.edge = v)
-	_row("Text", [[100, "100 %"], [150, "150 %"]], set.text, func(v):
-		set.text = v
-		changed.emit())
 	_button("Go on", true, go_on, _in).grab_focus.call_deferred()
+	_button("Keys (F1)", false, func(): keys_page(pause_page.bind(go_on)), _in)
+	_button("Settings", false, func(): settings_page(pause_page.bind(go_on)), _in)
 	_button("End it here", false, func(): left.emit(), _in)
 
 
@@ -203,6 +269,7 @@ func pause_page(go_on: Callable) -> void:
 ## `again`: what the first button says. "" for whoever has to wait for the host.
 func end_page(over: Dictionary, me: String, again := "Again") -> void:
 	_again = end_page.bind(over, me, again)
+	_back = Callable()
 	_begin(560)
 	var c: Dictionary = over.get("count", {})
 	_say("ROLL CALL" if over.get("how", "") == "through" else "NOBODY ANSWERED", 32)
@@ -223,6 +290,7 @@ func end_page(over: Dictionary, me: String, again := "Again") -> void:
 		_say(l[0], 17, SOFT, row)
 		var v := _say(l[1], 17, INK, row)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_say("Did you look over your shoulder? Did you once decide not to shoot? Did you want to open the next door?", 15, Color("#c9d6a0"))
 	if again != "":
 		_button(again, true, func(): started.emit(), _in).grab_focus.call_deferred()
 	else:
