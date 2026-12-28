@@ -4,11 +4,11 @@ import argparse, concurrent.futures, os, re, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-TOOLS = {"small_world", "saving", "plays", "bot", "holder", "driver", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
+TOOLS = {"small_world", "saving", "plays", "bot", "line", "group", "holder", "driver", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
 # Long ones, in parts of their own that run side by side.
 PARTS = {"waves": ["play", "medic"], "van": ["play", "parts"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "the_van", "front", "forgetful"], "damaged": ["_harm_street", "_harm_town"]}
 PARTS["whole"] += [n + "_damaged" for n in PARTS["whole"][:6]]
-SLOW = {"bots", "leak", "speed"}
+SLOW = {"bots", "together_bots", "programs", "leak", "speed"}
 
 p = argparse.ArgumentParser()
 p.add_argument("--only", default="")

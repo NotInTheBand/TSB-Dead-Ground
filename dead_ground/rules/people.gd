@@ -1424,13 +1424,19 @@ func make_way(at: Vector2, nose: Vector2) -> void:
 const KEPT := ["time", "fates", "count", "_n", "_made", "_homes", "_queues", "_next_come", "_said", "_shown", "_next_scream", "_mood_n", "_alarmed", "_it_is_real", "_taken", "_silent"]
 
 
+static var _fields := {}               # script -> the names of its fields: asking takes longer than copying
+
+
 ## The fields of a person or a car as plain values.
 static func copy_of(o: Object) -> Dictionary:
+	var script: int = o.get_script().get_instance_id()
+	if not _fields.has(script):
+		var all_ := o.get_property_list().filter(func(v): return v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE)
+		_fields[script] = all_.map(func(v): return v.name)
 	var out := {}
-	for v in o.get_property_list():
-		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			var x = o.get(v.name)
-			out[v.name] = x.duplicate(true) if x is Dictionary or x is Array else x
+	for k in _fields[script]:
+		var x = o.get(k)
+		out[k] = x.duplicate(true) if x is Dictionary or x is Array else x
 	return out
 
 

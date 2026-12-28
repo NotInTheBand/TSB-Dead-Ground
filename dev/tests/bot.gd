@@ -2,7 +2,7 @@ extends RefCounted
 ## A made-up player. It gets nothing but view() and news(), as a screen does, and what anybody can see on a map: streets
 ## and houses. It decides four times a second, which is about as fast as a person clicks.
 ## Habits: careful (creeps, looks back, goes round the queue), loud (runs, shoots what it sees), greedy (searches
-## everything), follower (stays with a friend and watches the other way).
+## everything), skipper (takes nothing and does nothing that isn't on the way south), follower (stays with a friend and watches the other way).
 
 const EVERY := 0.25
 
@@ -20,6 +20,8 @@ var looks_back := 0.0
 var next := 0.0
 var heard = null            # {"at", "time"}
 var leader := ""
+var told = null             # where the leader said they are going
+var said := -99.0
 var ended := false
 var home := Vector2(0, 0)
 var log := {"lowest": 100, "quiet": 0.0, "pressure": 0.0, "skipped": [], "found": 0}
@@ -59,6 +61,11 @@ func _errands() -> Array:
 	var past := [{"to": Vector2(6.5, 128)}, {"to": Vector2(4, 141)}, {"bottle": Vector2(-7, 139)}, {"to": Vector2(9, 146)}, {"to": Vector2(11, 156)}, {"to": Vector2(5, 162)}, {"to": Vector2(0, 178)}]
 	var front := [{"to": Vector2(0, 126)}, {"to": Vector2(0, 139)}, {"shoot_all": Vector2(0, 150)}, _use("kitchen_crates", "", Vector2(8, 148.6)), {"to": Vector2(0, 162)}, {"to": Vector2(0, 178)}]
 	var end := _end()
+	if habit == "skipper":
+		# straight to the south, with empty hands, round the queue by the lane or past the kitchen
+		var by := [{"to": Vector2(20, 54.5)}, {"to": Vector2(34, 56)}, {"to": Vector2(34, 150)}, {"to": Vector2(34, 172)}, {"to": Vector2(28, 179)}, {"to": Vector2(9, 179)}] if rng.randf() < 0.5 \
+			else [{"to": Vector2(-6, 70)}, {"to": Vector2(-6, 118)}] + past.filter(func(e): return not e.has("bottle"))
+		return gate + by + end
 	match habit:
 		"loud":
 			return out + gate + [_use("car_1"), {"to": Vector2(0, 80)}] + truck + shop + front + end
@@ -86,6 +93,8 @@ func think(w) -> void:
 			now = {}
 			waits = 0.0
 			fled = -99.0
+		if e.kind == "say" and e.how == "typed" and e.who == leader and e.text.begins_with("to "):
+			told = {"at": Vector2(float(e.text.get_slice(" ", 1)), float(e.text.get_slice(" ", 2))), "time": v.time}
 		if e.kind == "noise" and e.what in ["groan", "break", "beat"]:
 			heard = {"at": _v(e.at), "time": v.time}
 	if v.time < next or not v.over.is_empty():
@@ -145,6 +154,19 @@ func _defend(w, v: Dictionary, me: Dictionary, at: Vector2, close: Array) -> boo
 	var ready: bool = gun != "" and (me.weapon.id == gun and (me.weapon.rounds + me.weapon.spare) > 0 or (me.other != null and me.other.id == gun and (me.other.rounds > 0 or _in_bag(me, "pistol_rounds") >= 0)))
 	if v.time < fled + 2.0 and least > 2.0:
 		return true
+	if v.time < fled + 25.0 and least > 6.0 and least < 14.0:
+		# still after me, but slower than I walk
+		var away := (at - _v(close[0][2].at)).normalized()
+		var best_way := away
+		var most_way := -INF
+		for k in 12:
+			var d := away.rotated(TAU * k / 12.0)
+			var score := d.dot(away) + (1.0 if sees.call(at, at + d * 9.0) else 0.0) + 0.3 * d.y
+			if score > most_way:
+				most_way = score
+				best_way = d
+		w.wish(id, {"do": "go", "at": _a(at + best_way * 9.0)})
+		return true
 	if close[0][2].state == "rising":
 		_blade(w, me)
 		w.wish(id, {"do": "attack", "target": close[0][1]})
@@ -190,6 +212,22 @@ func _defend(w, v: Dictionary, me: Dictionary, at: Vector2, close: Array) -> boo
 				w.wish(id, {"do": "swap"})
 			w.wish(id, {"do": "attack", "target": target})
 			return true
+	if close[0][2].type == "stander_helmet" and least < 5.0 and near == 1:
+		# steel in front: round behind it, then strike
+		_blade(w, me)
+		var it := _v(close[0][2].at)
+		var there := (at - it).angle()
+		var off := angle_difference(close[0][2].facing, there)
+		w.wish(id, {"do": "look", "at": close[0][2].at})
+		if absf(off) > 1.45:
+			w.wish(id, {"do": "attack", "target": target})
+		else:
+			var side := 1.0 if off >= 0.0 else -1.0
+			if not sees.call(at, it + Vector2.from_angle(there + side * 0.9) * 1.6):
+				side = -side
+			w.wish(id, {"do": "stance", "to": "walk"})
+			w.wish(id, {"do": "go", "at": _a(it + Vector2.from_angle(there + side * 0.9) * 1.6)})
+		return true
 	if least < 5.0:
 		_blade(w, me)
 		w.wish(id, {"do": "look", "at": close[0][2].at})
@@ -266,6 +304,12 @@ func _errand(w, v: Dictionary, me: Dictionary, at: Vector2) -> void:
 		if at.distance_to(stove) > 2.0 and v.time - since < 50.0:
 			_walk(w, v, at, stove)
 			return
+	# friends talk: where to, now and then, if somebody can't see them
+	if habit != "follower" and v.time > said + 8.0 and v.friends.any(func(f): return f.state == "up" and not f.seen):
+		var there = now.get("to", now.get("near"))
+		if there != null:
+			said = v.time
+			w.wish(id, {"do": "say", "text": "to %d %d" % [there.x, there.y]})
 	# doesn't leave a friend behind, but doesn't wait for ever either
 	for f in v.friends:
 		if habit != "loud" and f.state == "up" and not f.seen and (f.heard == null or _v(f.heard.at).distance_to(at) > 9.0) and now.has("to"):
@@ -325,6 +369,8 @@ func _use_it(w, v: Dictionary, me: Dictionary, at: Vector2) -> void:
 		var no: String = w.wish(id, {"do": "use", "target": now.use, "how": how})
 		if no != "":
 			log.skipped.append("%s: %s" % [now.use, no])
+			if now.use == "chemist_door" and not todo.is_empty() and todo[0].get("use", "") == "medicine":
+				todo.pop_front()
 			now = {}
 		elif how in ["rest", "gun"] or how.begins_with("pistol"):
 			waits += EVERY
@@ -430,6 +476,11 @@ func _follow(w, v: Dictionary, me: Dictionary, at: Vector2) -> void:
 			to = _v(memory.stale()[leader].at)
 		if f.heard != null and not f.seen:
 			to = _v(f.heard.at)
+		if not f.seen and told != null and v.time - told.time < 40.0 and (to == null or at.distance_to(to) < 3.5):
+			if at.distance_to(told.at) > 2.5:
+				w.wish(id, {"do": "look", "at": _a(told.at)})
+				w.wish(id, {"do": "go", "at": _a(told.at)})
+				return
 		if to == null:
 			# lost them: calls, looks round, and goes on slowly
 			w.wish(id, {"do": "look", "at": _a(at + Vector2.from_angle(v.time * 2.0) * 5.0)})
@@ -470,7 +521,7 @@ func _note(v: Dictionary, news: Array) -> void:
 	var something := false
 	var press: bool = v.me.state == "grabbed"
 	for e in news:
-		if e.kind in ["hit", "found", "say", "goal", "down", "up", "shot", "break"] or (e.kind == "noise" and e.what in ["groan", "beat", "break", "glass", "grabbed", "shuffle"]):
+		if e.kind in ["hit", "found", "say", "goal", "down", "up", "shot", "break"] or (e.kind == "noise" and e.what in ["groan", "beat", "break", "glass", "grabbed", "shuffle", "cart"]):
 			something = true
 		if e.kind == "found":
 			log.found += 1
@@ -484,19 +535,23 @@ func _note(v: Dictionary, news: Array) -> void:
 				press = true
 	if something:
 		_quiet_from = t
-	log.quiet = maxf(log.quiet, t - _quiet_from)
+	if t - _quiet_from > log.quiet:
+		log.quiet = t - _quiet_from
+		log.quiet_at = "%s, %.0f s, %s" % [_v(v.me.at).round(), t, str(now).left(60)]
 	if press:
 		_calm_from = t
 		if _press_from < 0.0:
 			_press_from = t
-		log.pressure = maxf(log.pressure, t - _press_from)
+		if t - _press_from > log.pressure:
+			log.pressure = t - _press_from
+			log.pressure_at = "%s, %.0f s" % [_v(v.me.at).round(), t]
 	elif t - _calm_from > 4.0:
 		_press_from = -1.0
 
 
 func _pick(c: Dictionary) -> int:
 	if c.id == "pockets":
-		var want: Array = {"careful": ["Felt overshoes", "Empty bottle", "Dressing"], "loud": ["Dressing", "Tin of peaches"], "greedy": ["Torch", "Dressing"], "follower": ["Dressing", "Empty bottle"]}[habit]
+		var want: Array = {"careful": ["Felt overshoes", "Empty bottle", "Dressing"], "loud": ["Dressing", "Tin of peaches"], "greedy": ["Torch", "Dressing"], "follower": ["Dressing", "Empty bottle"], "skipper": []}[habit]
 		for x in want:
 			if x in c.answers and rng.randf() < 0.8:
 				return c.answers.find(x)

@@ -15,7 +15,7 @@ var of := 0
 
 
 func _init() -> void:
-	var seeds := 4
+	var seeds := 3
 	var only := ""
 	var people := 0
 	for a in OS.get_cmdline_user_args():
@@ -32,7 +32,7 @@ func _init() -> void:
 		elif a == "tell":
 			tell = true
 	for players in ([1, 2] if people < 3 else [people]):
-		for habit in ["careful", "loud", "greedy"]:
+		for habit in ["careful", "loud", "greedy", "skipper"]:
 			if (only == "" or only == habit) and (people == 0 or people == players):
 				for s in seeds:
 					jobs.append({"habit": habit, "players": players, "seed": s + 1})
@@ -102,6 +102,7 @@ func _play(job: Dictionary) -> Dictionary:
 		r.down += n
 	for b in bots:
 		r.lowest = mini(r.lowest, b.log.lowest)
+		r.where.append("%s quiet %.0f s at %s; pressed %.0f s at %s" % [b.id, b.log.quiet, b.log.get("quiet_at", ""), b.log.pressure, b.log.get("pressure_at", "")])
 		r.quiet = maxf(r.quiet, b.log.quiet)
 		r.pressure = maxf(r.pressure, b.log.pressure)
 	r.skipped = bots[0].log.skipped

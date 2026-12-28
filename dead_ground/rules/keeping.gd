@@ -117,6 +117,9 @@ static func load_state(w, d: Dictionary) -> String:
 	w.over = d.over.duplicate(true)
 	w.count = count
 	w._acts = d.acts.duplicate()
+	for p in w._news:
+		w._news[p] = []
+		w._all_tracks[p] = true
 	for g in w.guests:
 		if g.has_method("load"):
 			g.load(d.guests[g.KIND], whole)
@@ -192,10 +195,14 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 	for n in MOST_EACH:
 		if (from.get(n) is Dictionary or from.get(n) is Array) and from[n].size() > MOST_EACH[n]:
 			return null
-	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit"])
+	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit", "snow", "tracks"])
 	if s == null or not s.get("course") is Dictionary or not s.course.keys().all(func(id): return id is String):
 		return null
 	if not s.get("lit") is Dictionary or not s.lit.keys().all(func(id): return id is String and s.lit[id] is bool) or s.lit.size() > w.scene.get("buildings", []).size():
+		return null
+	for n in ["snow", "tracks"]:
+		s[n] = pattern[n].duplicate(true) if not from.has(n) else from[n].duplicate(true) if from[n] is Dictionary else null
+	if not _is_snow(w, s):
 		return null
 	# what guests keep in the state they look through themselves (`unfit`). A part that is newer than the save begins as in a new match
 	for n in ["crew", "refugees", "defence", "tied"]:
@@ -246,7 +253,7 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 
 
 static func _hero(w, from, pattern: Dictionary):
-	var h = _like(from, pattern, ["weapon", "other", "bag", "seen", "spots", "things", "doors", "heard"])
+	var h = _like(from, pattern, ["weapon", "other", "bag", "seen", "spots", "things", "doors", "heard", "tracks", "told"])
 	if h == null or not w.roles.has(h.role) or not h.state in ["up", "grabbed", "down", "dead"]:
 		return null
 	for n in ["weapon", "other"]:
@@ -290,7 +297,37 @@ static func _hero(w, from, pattern: Dictionary):
 		var e = h.heard[id]
 		if not e is Dictionary or not e.get("at") is Vector2 or not _is_number(e.get("off")) or not _is_number(e.get("time")):
 			h.heard.erase(id)
+	# which prints were looked at, and which hints were given
+	h.tracks = {}
+	h.told = {}
+	if from.get("tracks") is Dictionary:
+		for n in from.tracks:
+			if n is int and from.tracks[n] is int and n >= 0:
+				h.tracks[n] = from.tracks[n]
+	if from.get("told") is Dictionary and from.told.size() < 100:
+		h.told = from.told.duplicate(true)
 	return h
+
+
+## Snow and prints: their rows belong together, and `n` counts on from them.
+static func _is_snow(w, s: Dictionary) -> bool:
+	if not s.snow is Dictionary or not s.tracks is Dictionary or not _is_number(s.snow.get("falls")):
+		return false
+	for all in [s.snow.get("on"), s.snow.get("was"), s.tracks.get("from")]:
+		if not all is Dictionary:
+			return false
+	if not s.snow.on.values().all(_is_number) or not (s.snow.was.values() + s.tracks.from.values()).all(func(x): return x is Vector2):
+		return false
+	var t: Dictionary = s.tracks
+	if not t.get("n") is int or not t.get("at") is PackedVector2Array or not t.get("what") is PackedInt32Array:
+		return false
+	for n in ["way", "born", "lasts"]:
+		if not t.get(n) is PackedFloat32Array or t[n].size() != t.at.size():
+			return false
+	for x in t.what:
+		if x < 0 or x > w.snow.DRAG:
+			return false
+	return t.what.size() == t.at.size() and t.at.size() == mini(t.n, int(w.numbers.snow.most))
 
 
 static func _is_number(x) -> bool:

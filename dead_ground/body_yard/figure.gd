@@ -6,7 +6,7 @@ extends Node3D
 
 const SCALE := 1.1			# a little larger than life, or nobody finds them from 40 m
 const SKIN := Color("#b08f78")
-const DEAD_SKIN := Color("#8f8b78")
+const DEAD_SKIN := Color("#77735f")
 const OLIVE := Color("#5b6244")
 const OLIVE_DARK := Color("#474d37")
 const BOOT := Color("#26231f")
@@ -54,6 +54,11 @@ var _odd := 0.0				# makes each one differ
 var _ghost := 0.0
 var _gone := false
 var _shade := 0.0
+var _under: MeshInstance3D
+var _upper := []			# head, chest and arms: where snow lies
+var _snow := 0.0
+var _snow_from := 0.0
+var _air := 0.0
 var _sheet: MeshInstance3D
 var _model: Node3D
 var _player: AnimationPlayer
@@ -68,6 +73,7 @@ func setup(lib, id: String, new_kind: String, new_look: Dictionary) -> void:
 	dead = kind == "infected" or kind.begins_with("stander") or kind == "liar"
 	_odd = (absi(hash(id)) % 1000) / 1000.0
 	_time = _odd * 20.0
+	_air = _odd * 3.0
 	scale = Vector3.ONE * SCALE * (0.96 + 0.08 * _odd)
 	_make()
 	if look.get("sheet", false):
@@ -103,15 +109,16 @@ func _make() -> void:
 		c = [Color(look.coat), Color(look.get("legs", "#33343a")), {"woman_a": 0.62, "woman_b": 0.42, "man_a": 0.36}.get(look.get("model", ""), 0.0)]
 		top = c[0]
 		legs = c[1]
-	if dead:		# washed out and muddy
-		top = top.lerp(Color("#8f8468"), 0.25)
-		legs = legs.lerp(Color("#5b5040"), 0.4)
+	if dead:		# soaked, filthy and dark, whatever it was: on snow they have to stand out before anything else does
+		top = _filthy(top, 0.2)
+		legs = _filthy(legs, 0.1)
 	var skin := DEAD_SKIN if dead else SKIN.lerp(Color("#8a6a55"), _odd * 0.5)
 	var key := "%s/%s/%s/%s/%s/%s/%s" % [kind, look.get("clothes", ""), look.get("role", ""), helmet, look.get("coat", ""), look.get("legs", ""), look.get("model", "")]
-	# a dark spot under everybody, or grey clothes are lost on a grey road
-	_part(self, "under", func(k):
-		k.pole(K.PLAIN, Vector3(0, 0.02, 0), Vector3(0, 0.03, 0), 0.29, 0.27, Color("#15181a"), 14))
-	_parts[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_under = MeshInstance3D.new()		# the soft shadow that is left under a covered sky
+	_under.mesh = _flat()
+	_under.position.y = 0.035
+	_under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_under)
 	var hips := _joint("hips", _body, Vector3(0, 0.92, 0))
 	_part(hips, key + "/hips", func(k):
 		k.box(K.CLOTH, Vector3(0, 0.02, 0), Vector3(0.34, 0.2, 0.23), legs)
@@ -121,6 +128,7 @@ func _make() -> void:
 			k.box(K.PLAIN, Vector3(0, 0.1, 0), Vector3(0.4, 0.08, 0.29), Color("#3b3a2c"))
 			k.box(K.CLOTH, Vector3(0.2, 0.03, 0.03), Vector3(0.1, 0.17, 0.16), Color("#4e4d38")))
 	var chest := _joint("chest", hips, Vector3(0, 0.1, 0))
+	var first := _parts.size()
 	_part(chest, key + "/chest", func(k):
 		k.box(K.CLOTH, Vector3(0, 0.23, 0), Vector3(0.36, 0.44, 0.25), top, Basis(), 1.18)
 		k.pole(K.PLAIN, Vector3(0, 0.44, 0), Vector3(0, 0.56, -0.01), 0.065, 0.06, skin)
@@ -151,6 +159,7 @@ func _make() -> void:
 			k.pole(K.CLOTH, Vector3.ZERO, Vector3(0, -0.22, 0), 0.06, 0.046, top.darkened(0.06))
 			k.box(K.PLAIN, Vector3(0, -0.29, 0), Vector3(0.055, 0.15, 0.085), skin if not (hero and n == "l") else Color("#3a3a33")))
 		if n == "r":
+			_upper = _parts.slice(first)
 			_hand = Node3D.new()
 			_hand.position = Vector3(0, -0.3, 0)
 			low.add_child(_hand)
@@ -241,6 +250,49 @@ func _cover(lib) -> void:
 	_parts.append(_sheet)
 
 
+static func _filthy(c: Color, most: float) -> Color:
+	c = c.lerp(Color("#4a4334"), 0.5)
+	return c.darkened(clampf(1.0 - (most + 0.12) / maxf(c.get_luminance(), 0.01), 0.0, 0.8)) if c.get_luminance() > most + 0.12 else c
+
+
+static func _flat() -> PlaneMesh:
+	if not _made.has("flat"):
+		var m := PlaneMesh.new()
+		m.size = Vector2(1.25, 1.25)
+		m.material = ShaderMaterial.new()
+		m.material.shader = load("res://dead_ground/body_yard/shaders/spot.gdshader")
+		_made.flat = m
+	return _made.flat
+
+
+## Snow on head and shoulders, 0 to 1. It comes with standing outside and falls off with moving.
+func snowed(v: float) -> void:
+	v = snappedf(v, 0.05)
+	var from := 0.12 if movement in FLOOR_ACTS else 1.0
+	if v == _snow and from == _snow_from:
+		return
+	_snow = v
+	_snow_from = from
+	for p in _upper:
+		K.put(p, "snow", v * 0.68)
+		K.put(p, "snow_from", from)
+
+
+## Is it time for a breath? Quicker after running. The dead have none, and that is a way to tell them apart.
+func breathes(dt: float) -> bool:
+	if dead or shaded or _gone:
+		return false
+	_air -= dt * (2.2 if movement in ["run", "grabbed", "struggle", "grab"] else 1.0)
+	if _air > 0.0:
+		return false
+	_air = 2.9 + 0.5 * sin(_time)
+	return true
+
+
+func mouth() -> Vector3:
+	return _joints.head.global_position + Vector3(0, 0.1, 0)
+
+
 func _joint(n: String, under: Node3D, at: Vector3) -> Node3D:
 	var j := Node3D.new()
 	j.position = at
@@ -257,14 +309,14 @@ func _part(under: Node3D, key: String, make: Callable) -> void:
 		_made[key] = k.mesh()
 	var m := MeshInstance3D.new()
 	m.mesh = _made[key]
-	m.set_instance_shader_parameter("tint", Color.WHITE)
+	K.put(m, "tint", Color.WHITE)
 	under.add_child(m)
 	_parts.append(m)
 
 
 func _set_all(n: String, v: float) -> void:
 	for p in _parts:
-		p.set_instance_shader_parameter(n, v)
+		K.put(p, n, v)
 
 
 ## What is in the right hand.
@@ -296,7 +348,7 @@ func hold(id: String) -> void:
 			else:
 				k.box(K.PLAIN, Vector3(0, -0.02, -0.06), Vector3(0.05, 0.05, 0.2), Color("#46484a")))
 		_held[id] = _parts[before]
-		_held[id].set_instance_shader_parameter("reach", -1.0)
+		K.put(_held[id], "reach", -1.0)
 	_held[id].visible = true
 
 
@@ -339,6 +391,7 @@ func frame(dt: float) -> void:
 	if g != _ghost:
 		_ghost = g
 		_set_all("ghost", g)
+		K.put(_under, "tint", Color(0.03, 0.036, 0.045, 0.62 * g))
 	var s := move_toward(_shade, 1.0 if shaded else 0.0, dt * 5.0)
 	if s != _shade:
 		_shade = s

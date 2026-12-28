@@ -16,7 +16,7 @@ void fragment() {
 	vec2 v = UV * 2.0 - 1.0;
 	float edge = texture(rubble, UV * 0.35 + seed).r * 0.75 + texture(rubble, UV * 0.9 + seed).g * 0.25;
 	float a = smoothstep(0.08, 0.0, length(v) - edge * 1.1 + 0.18);
-	ALBEDO = sight_shade(tint.rgb, sight_live(at.xz, 0.3), sight_seen_before(at.xz));
+	ALBEDO = to_give(sight_shade(from_given(tint.rgb), sight_live(at.xz, 0.3), sight_seen_before(at.xz)));
 	ALPHA = a * tint.a;
 	ROUGHNESS = 0.35;
 }

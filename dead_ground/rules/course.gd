@@ -51,8 +51,9 @@ static func _all(w, when: Dictionary, who: Dictionary) -> bool:
 			"enters":
 				var up: Array = w.on_their_feet()
 				if v[0] == "all_up":
-					# those who are down outside are still waited for, but not those who are dead
-					yes = not up.is_empty() and up.all(func(h): return w.is_in(v[1], h.at)) and not w.s.heroes.values().any(func(h): return h.state == "down")
+					# those who are down outside are still waited for, but not those who are dead or whose line is gone
+					up = up.filter(func(h): return not w.away.has(h.id))
+					yes = not up.is_empty() and up.all(func(h): return w.is_in(v[1], h.at)) and not w.s.heroes.values().any(func(h): return h.state == "down" and not w.away.has(h.id))
 				else:
 					for h in up:
 						if (v[0] == "any" or v[0] == h.id) and w.is_in(v[1], h.at):
@@ -110,6 +111,9 @@ static func do(w, all: Array, who: String) -> void:
 			w.infected.rise(w, d.rise)
 		elif d.has("noise"):
 			w.noise.make(w, d.noise[0], Vector2(d.noise[1], d.noise[2]), float(d.get("loud", w.numbers.loud.get(d.noise[0], 25))), "scene")
+		elif d.has("sound"):
+			# far off, for people's ears only: nobody of the dead cares
+			w.noise.only_players(w, d.sound[0], Vector2(d.sound[1], d.sound[2]), float(d.get("loud", 40.0)), "scene")
 		elif d.has("offer"):
 			w.s.offers.append({"id": d.offer, "label": d.label, "do": d.do})
 		elif d.has("flag"):
@@ -129,6 +133,12 @@ static func do(w, all: Array, who: String) -> void:
 static func end(w, how: String) -> void:
 	w.count.minutes = snappedf(w.time / 60.0, 0.1)
 	w.over = {"how": how, "count": w.count.duplicate(true)}
+	var last: Dictionary = w.words.get("end", {})
+	w.over.merge({"card": last.get("card", ""), "sub": last.get("sub", "") if how == "through" else last.get("lost", ""), "came": "", "next": w.scene.get("next", "")})
+	# one line for what the players chose, by the talk that came of it
+	for t in last.get("came", {}):
+		if w.s.talked.has(t):
+			w.over.came = last.came[t]
 
 
 # ---------------------------------------------------------------- questions

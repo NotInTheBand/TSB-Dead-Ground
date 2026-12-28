@@ -324,6 +324,8 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 		var dn: Dictionary = n.doors
 		if d.broken or d.kind == "wire":
 			return []
+		if d.stays != "":
+			return [_verb("open", "Open", dn.open, 0.0, false, d.stays)]
 		var swings: Array = d.swings if d.swings.size() == 2 else [dn.open, dn.open]
 		var bar: bool = d.bar and w.body.is_inside(h.at) != ""
 		if d.open:

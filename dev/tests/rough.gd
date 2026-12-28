@@ -30,6 +30,11 @@ func _init() -> void:
 					if not no is String:
 						kit.ok("an answer in words", false)
 			kit.run(w, 0.1)
+			if k > 1200 and not states.has("dead"):
+				# friends help up in time now and then, and the dead have to be tried, too
+				for h in w.s.heroes.values():
+					if h.state == "down":
+						h.left = minf(h.left, 0.5)
 			if k % 10 == 0:
 				for p in w.players:
 					states[w.view(p.id).me.state] = true
@@ -38,6 +43,10 @@ func _init() -> void:
 				break
 		for h in w.s.heroes.values():
 			kit.ok("still a number", is_finite(h.at.x) and is_finite(h.health))
+		var other = kit.world(kit.street(), w.players.map(func(p): return p.role))
+		var keeping = kit.lib.of("rules/keeping")
+		var no: String = keeping.load_state(other, keeping.from_text(keeping.to_text(keeping.save(w))))
+		kit.ok("can be saved and loaded after all that: %s" % no, no == "")
 		if w.over.is_empty():
 			w.safe.back(w)
 			kit.run(w, 1.0)

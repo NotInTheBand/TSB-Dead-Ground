@@ -1,6 +1,6 @@
 {
 "talks": {
-  "wake": [["text", "", "A cart, going away. One wheel squeaks."], ["text", "", "You are lying in a row. Somebody has folded your hands."]],
+  "wake": [["text", "", "A cart, going away. One wheel squeaks."], ["text", "", "Nine people in a row. Somebody has folded their hands."]],
   "sheet": [["text", "", "Number 35 is moving."]],
   "ilka": [["ilka", "near", "Not so loud. They're only standing."], ["ilka", "near", "Don't come up. My husband is on the landing."], ["ilka", "near", "He's no trouble. I talk to him through the door and he stays where he is."], ["ilka", "near", "They read names on the post office radio, every evening. If you get there. Lidia Sorina, number four."]],
   "ilka_offer": [["ilka", "near", "I've jars up here I'll never open. Say when, and I'll drop one."]],
@@ -15,8 +15,7 @@
   "say_nothing": [["aska", "radio", "Somebody has their key down. I can hear a stove."], ["pause", "", "3 seconds"], ["aska", "radio", "You needn't say anything. The gate shuts at six."]],
   "krohn": [["text", "", "The squeaking wheel. Somebody lifts you."]]},
 "looked_at": {
-  "slip": "In pencil: {me}. No. {number}.",
-  "tag": "Your dog tag is gone.",
+  "tag": "Your dog tag. It says {me}.",
   "swept": "Four more places, swept and empty.",
   "queue": "They are standing in line. Some still hold their tins.",
   "boards": "Boards, cut to length. 36, 37, 38.",
@@ -25,6 +24,7 @@
   "note_no_7": "Please leave him be. He is quiet if you are.",
   "chemist_book": "The last dose was the chemist's own. The name is crossed out and another written over it.",
   "helmet": "The front of this one is all steel.",
+  "helmet_front": "It rings on the steel. His back is bare. He turns to where something breaks.",
   "stove": "The stove is still warm."},
 "question": {
   "text": "The handset is in your hand.",
@@ -33,18 +33,24 @@
   "nobody_answers": 3,
   "seconds": 25},
 "goals": {
-  "get_up": "Find something to hold",
-  "street": "Get to the post office",
+  "get_up": "Look around the yard",
+  "street": "Get south to the post office",
   "ilka": "Have Lidia's name read",
   "all_in": "Get everybody inside",
   "handset": "Take the handset"},
 "end": {
   "card": "Roll Call",
   "sub": "Somebody in Ostrel answers to your name.",
+  "came": {
+    "say_name": "The corporal won't call that name again tonight.",
+    "say_ilka": "Lidia Sorina's name was read. Up the street, somebody knocked on a window.",
+    "say_nothing": "You said nothing. The gate shuts at six, and they don't know that you are coming."},
   "lost": "Nobody was left to answer."},
 "names": {
   "ilka": "Lidia Sorina",
-  "aska": "Cpl. Aska"},
+  "aska": "Cpl. Aska",
+  "krohn": "Matvey Karpovich",
+  "semyon": "Semyon"},
 "back": {
   "all": "Everybody fell. It begins again where it was last warm."},
 "choices": {

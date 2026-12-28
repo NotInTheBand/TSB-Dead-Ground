@@ -43,7 +43,8 @@ static func attack(w, h: Dictionary, dt: float) -> void:
 			if i == null:
 				h.want = {}
 		return
-	if i != null and (far > d.far * 0.85 or not w.body.shot(h.at, at)):
+	# whom only a friend sees for them, they look at first and then walk nearer: nobody shoots what they don't see
+	if i != null and (far > d.far * 0.85 or not w.body.shot(h.at, at) or h.by.has(i.id) and off <= 0.14):
 		h.aim = 0.0
 		if not w.hero.walk_to(w, h, at, false):
 			w.tell(h.id, {"kind": "no", "text": "No clear shot"})
@@ -57,7 +58,7 @@ static func attack(w, h: Dictionary, dt: float) -> void:
 			w.tell(h.id, {"kind": "no", "text": "No rounds"})
 			h.want = {}
 		return
-	if off > 0.14:
+	if off > 0.14 or i != null and h.by.has(i.id):
 		h.aim = 0.0
 		return
 	h.aim += dt
@@ -106,7 +107,9 @@ static func swing(w, h: Dictionary, i) -> void:
 		h.tired = true
 	w.act(h.id, "blow", 0.5)
 	# asked before the noise of the blow wakes it
-	var unaware: bool = i != null and i.state in ["idle", "lying", "rising", "dead"]
+	# One that goes to a noise or hammers at a door doesn't know of you either, if you are behind it
+	var unaware: bool = i != null and (i.state in ["idle", "lying", "rising", "dead"] or i.state in ["come", "linger", "beat"] and i.reel <= 0.0
+		and absf(angle_difference(i.facing, (h.at - i.at).angle())) > 1.7)
 	w.noise.make(w, "blow", h.at, w.numbers.loud.blow, h.id)
 	if i == null:
 		return
@@ -131,7 +134,7 @@ static func shoot(w, h: Dictionary, i, at: Vector2) -> void:
 		var least := 1.2
 		for id in h.seen:
 			var o = w.s.infected.get(id)
-			if o != null and o.state != "dead" and o.at.distance_to(at) < least and w.body.shot(h.at, o.at):
+			if o != null and o.state != "dead" and not h.by.has(id) and o.at.distance_to(at) < least and w.body.shot(h.at, o.at):
 				least = o.at.distance_to(at)
 				i = o
 	var to: Vector2 = i.at if i != null else at

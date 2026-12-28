@@ -26,6 +26,7 @@ var course
 var safe
 var tide
 var liar
+var snow
 
 var s := {}
 var saved := {}             # `s` as it was at the last stove
@@ -33,9 +34,11 @@ var over := {}
 var count := {}             # what the last page tells. Stays when a stretch begins again
 var guests: Array = []      # further parts, such as people and traffic. See "Further parts" in docs/BODY.md
 var time := 0.0
+var away := {}              # players whose computer isn't there. Not in `s`: it has nothing to do with the match that is kept
 var turn := 0               # which tick this is
 
 var _news := {}             # player -> events
+var _all_tracks := {}       # who has to be told all tracks they know once more, because their screen begins anew
 var _acts := {}             # who does which movement, so that the body hears only of changes
 
 
@@ -64,6 +67,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 	safe = lib.of("rules/safe")
 	tide = lib.of("rules/tide")
 	liar = lib.of("rules/liar")
+	snow = lib.of("rules/snow")
 	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
 	s = {"heroes": {}, "infected": {}, "next": 1}
 	for p in players:
@@ -72,6 +76,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 		count.ups[p.id] = 0
 	things.setup(self)
 	doors.setup(self)
+	snow.setup(self)
 	for i in players.size():
 		hero.add(self, players[i], scene.start[i % scene.start.size()])
 	for i in scene.get("infected", []):
@@ -106,10 +111,12 @@ func tick(dt: float) -> void:
 			infected.tick(self, i, dt, (turn + n) % 5 == 0)
 		n += 1
 	for g in guests:
-		g.tick(self, dt)
+		if g.has_method("tick"):
+			g.tick(self, dt)
 	doors.tick(self, dt)
 	things.tick(self, dt)
 	tide.tick(self, dt)
+	snow.tick(self, dt)
 	course.tick(self, dt)
 	n = 0
 	for h in s.heroes.values():
@@ -146,6 +153,24 @@ func _clean(what: Dictionary) -> Dictionary:
 		elif k is String and (v is String or v is StringName):
 			out[k] = str(v).left(200)
 	return out
+
+
+## Somebody's line is gone. Their person sits it out: nobody goes for them, nobody has to wait for them, and they come along to
+## every stove that the others reach.
+func set_away(player: String, yes: bool) -> void:
+	if not s.heroes.has(player):
+		return
+	if not yes:
+		away.erase(player)
+		return
+	away[player] = true
+	var h: Dictionary = s.heroes[player]
+	if h.state == "up" or h.state == "grabbed":
+		if h.state == "grabbed":
+			fight.let_go(self, h)
+			h.state = "up"
+		hero.wish(self, h, {"do": "hold"})
+	h.look = null
 
 
 func view(player: String) -> Dictionary:

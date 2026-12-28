@@ -14,8 +14,8 @@
   "again": "Get up again", "shot": "On your own, once", "call": "A friend can help you up", "call_short": "A friend can help", "crawl": "Crawl", "crawl_more": "Slowly, towards a friend",
   "dead_1": "They will bring you to the next stove your friends reach.", "dead_2": "Half of what you carried stays behind.",
   "next": "Next: {weapon}", "next_two": "Next: quiet or strong", "next_two_short": "Quiet or strong", "needs": "Needs {what}", "ready": "Ready at a bench", "wound": "1 wound", "wounds": "{n} wounds", "more": "+{n}",
-  "breath": "Breath", "no_tag": "Your dog tag is gone.", "tag": "Your dog tag.", "nothing": "Nothing in your hands", "rest": "/ {n}"},
- "conditions": {"wounded": "Wounded", "bandaged": "Bandaged", "tired": "Tired", "bleeding": "Bleeding", "grabbed": "Held fast", "slow": "Slowed down", "torch": "Torch", "overshoes": "Overshoes"},
+  "breath": "Breath", "no_tag": "Your dog tag is gone.", "tag": "Your dog tag. It says {me}.", "nothing": "Nothing in your hands", "rest": "/ {n}"},
+ "conditions": {"wounded": "Wounded", "bandaged": "Bandaged", "tired": "Tired", "bleeding": "Bleeding", "grabbed": "Held fast", "away": "Line is gone", "slow": "Slowed down", "torch": "Torch", "overshoes": "Overshoes"},
  "car": {"drive": "You drive", "ride": "You ride along", "state": "Car", "loud": "Loud", "off": "Engine off"},
  "cars": {"post_van": "Post van", "bus": "Town bus", "small_car": "Small old car", "ambulance": "Ambulance"},
  "orders": {
@@ -54,7 +54,6 @@
   "battery": {"name": "Battery", "lines": ["For a car that doesn't start."], "but": "Heavy. Takes two pockets and slows you down."},
   "chemist_key": {"name": "Key with a blue ribbon", "lines": ["It belongs to somebody."]},
   "pistol_rounds": {"name": "Pistol rounds", "lines": ["For the pistol."]},
-  "slip": {"name": "Paper slip"},
   "set": {"name": "The set", "lines": ["It hisses. They come to it."]}},
  "thing_window": {"count": "{n} left", "use": "Use", "drop": "Drop"},
  "weapons": {
