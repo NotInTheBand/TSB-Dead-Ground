@@ -14,7 +14,7 @@ func keep(view: Dictionary, sees := Callable()) -> void:
 	_now = view.seen
 	# a friend who joined is shown a little ahead of what the host has seen for them (together/guest.gd)
 	var me: Dictionary = view.me.get("really", view.me)
-	var eyes: Array = view.get("eyes", [{"x": me.at[0], "z": me.at[1], "look": me.facing, "width": me.sight.wide, "far": me.sight.far, "ear": me.sight.near}])
+	var eyes: Array = view.get("eyes_really", view.get("eyes", [{"x": me.at[0], "z": me.at[1], "look": me.facing, "width": me.sight.wide, "far": me.sight.far, "ear": me.sight.near}]))
 	for id in view.seen:
 		_kept[id] = {"what": view.seen[id], "time": _time}
 	for id in _kept.keys():
