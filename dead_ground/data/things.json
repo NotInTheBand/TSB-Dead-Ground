@@ -1,5 +1,7 @@
 {
 "dressing": {"name": "Dressing", "stack": 2, "hint": "Stops the bleeding. Getting a friend up is quicker with one."},
+"triage_kit": {"name": "Triage kit", "stack": 2, "hint": "Gets a man you lead up again, within a minute. Without one he stays there."},
+"white_cloth": {"name": "White cloth", "stack": 1, "hint": "Held up, it says that you don't shoot. Your weapon stays on your back."},
 "stim": {"name": "Stim", "stack": 1, "hint": "Gets you up by yourself, once."},
 "tin": {"name": "Tin of peaches", "stack": 2, "hint": "Eat it. Sit still while you do."},
 "bottle": {"name": "Empty bottle", "stack": 2, "hint": "Throw it. They go where it breaks."},

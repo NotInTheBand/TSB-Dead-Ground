@@ -15,6 +15,34 @@
   "kostya": [
    "Костя",
    "Kostya"
+  ],
+  "marsh": [
+   "",
+   "Marsh"
+  ],
+  "cook": [
+   "",
+   "The cook"
+  ],
+  "belova": [
+   "Белова",
+   "Belova"
+  ],
+  "lapin": [
+   "Лапин",
+   "Lapin"
+  ],
+  "mother": [
+   "",
+   "The woman"
+  ],
+  "ru_medic": [
+   "",
+   "The medic"
+  ],
+  "ru_guard": [
+   "",
+   "The guard"
   ]
  },
  "barks": {
@@ -1024,5 +1052,28 @@
   "rucksack": "Bring the rucksack back",
   "names": "Bring back the names",
   "watch": "Stand watch"
+ },
+ "do": {
+  "ask": "Talk to {giver}",
+  "take": "{job} ({pay} rubles)",
+  "work": "Go on with it",
+  "work_wire": "Fasten the wire",
+  "work_generator": "Put the belt on",
+  "lift": "Pick it up",
+  "lift_pot": "Take the pot",
+  "lift_wire_roll": "Take a roll of wire",
+  "lift_belt": "Take the belt",
+  "lift_rucksack": "Take the rucksack",
+  "put_down": "Put it down",
+  "look": "Look at it",
+  "stop": "Stop",
+  "leave": "Leave it",
+  "counter": "Who can be hired",
+  "raise": "Hold up the white cloth",
+  "lower": "Put the cloth away",
+  "speak": "Say who you are",
+  "man_speaks": "Let him speak",
+  "man_shouts": "Let him shout across",
+  "truth": "Tell them the truth"
  }
 }

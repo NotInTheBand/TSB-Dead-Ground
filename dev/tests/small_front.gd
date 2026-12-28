@@ -1,8 +1,8 @@
 extends SceneTree
 ## Posts of both sides: whom they let through, whom they shoot at, and how a fight between two of them ends.
-##   godot --headless --path . --script survival/tests/people/front.gd [-- part of a test's name]
+##   godot --headless --path . --script dev/tests/small_front.gd [-- part of a test's name]
 
-const DIR := "res://survival/"
+const DIR := "res://dead_ground/"
 var bad := 0
 var count := 0
 var now := ""
@@ -32,9 +32,9 @@ func read(name: String) -> Variant:
 
 
 func start(heroes := 1, russians := 0, change := {}, seed_ := 1) -> void:
-	w = load(DIR + "tests/people/world.gd").new(seed_)
+	w = load("res://dev/tests/small_world.gd").new(seed_)
 	w.build({"places": {}}, Rect2(-150, -120, 400, 240))
-	var scene: Dictionary = read("front_test")
+	var scene: Dictionary = read("../../dev/tests/small_front")
 	for id in change:
 		scene[id].merge(change[id], true)
 	for i in 3:
@@ -319,9 +319,10 @@ func test_saved() -> void:
 	w.who.p1.at = Vector2(45, 4)
 	do("raise")
 	run(10.0)
-	var kept: Dictionary = posts.saved()
+	var kept: Dictionary = posts.save()
 	var again = load(DIR + "rules/posts.gd").new()
-	again.setup(w, read("posts"), posts.posts, kept)
+	again.setup(w, read("posts"), posts.posts)
+	again.load(kept)
 	posts = again
 	run(12.0)
 	ok(told("peace").size() == 1, "goes on after loading")

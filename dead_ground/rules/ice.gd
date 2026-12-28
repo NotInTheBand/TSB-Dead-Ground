@@ -8,7 +8,7 @@ const AGAIN := 5.0
 var w
 var ice := Rect2()
 var deck := Rect2()  ## the bridge over it
-var quiet_until := 0.0
+var m := {"quiet_until": 0.0}
 
 
 func setup(world, ice_: Array, deck_: Array) -> void:
@@ -27,11 +27,11 @@ func load_at(p: Vector2) -> int:
 
 
 func tick(_dt: float) -> void:
-	if w.time < quiet_until:
+	if w.time < m.quiet_until:
 		return
 	for who in w.party():
 		if w.is_there(who) and w.pace(who) > 0.2 and load_at(w.at(who)) > 2:
-			quiet_until = w.time + AGAIN
+			m.quiet_until = w.time + AGAIN
 			w.noise(w.at(who), LOUD, "ice", who)
 			w.tell("ice_cracks", {"at": w.at(who)})
 			return
@@ -41,11 +41,11 @@ func tick(_dt: float) -> void:
 
 ## Everything to remember, as plain data.
 func save() -> Dictionary:
-	return {"quiet_until": quiet_until}.duplicate(true)
+	return {"m": m}.duplicate(true)
 
 
 ## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
 func load(data: Dictionary) -> bool:
 	var all := data.duplicate(true)
-	quiet_until = all.quiet_until
+	m = all.m
 	return true

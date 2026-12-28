@@ -1,8 +1,8 @@
 extends SceneTree
 ## Jobs, rubles, hiring, sharing out, orders and answers at Echo.
-##   godot --headless --path . --script survival/tests/people/safehouse.gd [-- part of a test's name]
+##   godot --headless --path . --script dev/tests/small_home.gd [-- part of a test's name]
 
-const DIR := "res://survival/"
+const DIR := "res://dead_ground/"
 var bad := 0
 var count := 0
 var now := ""
@@ -36,10 +36,10 @@ func read(name: String) -> Variant:
 
 
 func start(heroes := 1, seed_ := 1) -> void:
-	var scene: Dictionary = read("echo_home")
+	var scene: Dictionary = read("../../dev/tests/small_home")
 	var words: Dictionary = read("echo_words")
 	var men: Dictionary = read("hired")
-	w = load(DIR + "tests/people/world.gd").new(seed_)
+	w = load("res://dev/tests/small_world.gd").new(seed_)
 	w.build(scene)
 	for i in heroes:
 		w.put("p%d" % (i + 1), Vector2(-3.0 + 2.0 * i, 6.0), "hero")
@@ -685,9 +685,9 @@ func test_skips_everything() -> void:
 
 
 func test_saved_in_the_middle() -> void:
-	var saving = load(DIR + "tests/people/saving.gd").new()
+	var saving = load("res://dev/tests/saving.gd").new()
 	start(2)
-	hire(2000, ["timur", "zakhar", "kostya"], {"timur": "p2"})
+	hire(2000, ["timur", "zakhar", "kostya"], {"timur": "p2", "zakhar": "p1", "kostya": "p1"})
 	go("p1", w.at("marsh"), 2.0)
 	do("p1", "ask")
 	do("p1", "take")

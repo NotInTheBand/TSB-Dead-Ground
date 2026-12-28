@@ -2,7 +2,7 @@ extends RefCounted
 ## Saves a scene in the middle, builds it anew, loads, and plays on with the same input: every tick has to be the same.
 ## Everything goes through the text that a save really is, so whatever isn't plain data shows up here.
 
-var keep = load("res://survival/rules/keep.gd").new()
+var keep = load("res://dead_ground/rules/keep.gd").new()
 var shapes := {}  ## for looking at: what kinds of values the rules remember
 
 
@@ -12,7 +12,10 @@ func twice(parts: Callable, again: Callable, go: Callable, ticks: int) -> String
 	var texts := {}
 	var all: Dictionary = parts.call()
 	for name in all:
-		texts[name] = keep.to_text(all[name].save())
+		var now: Dictionary = keep.plainly(all[name].save())
+		if not keep.is_plain(now):
+			return "%s isn't plain data: %s" % [name, keep.odd(now)]
+		texts[name] = keep.to_text(now)
 	var course := []
 	var states := []
 	for i in ticks:
@@ -23,7 +26,9 @@ func twice(parts: Callable, again: Callable, go: Callable, ticks: int) -> String
 	all = parts.call()
 	for name in all:
 		var data: Variant = keep.from_text(texts[name])
-		if data == null or not all[name].load(data):
+		if data == null:
+			return "%s isn't taken as text" % name
+		if not all[name].load(data):
 			return "%s doesn't take its own save" % name
 	for i in ticks:
 		go.call(i)
@@ -37,14 +42,14 @@ func twice(parts: Callable, again: Callable, go: Callable, ticks: int) -> String
 func _print_of(all: Dictionary) -> Dictionary:
 	var out := {}
 	for name in all:
-		out[name] = hash(var_to_bytes(all[name].save()))
+		out[name] = hash(var_to_bytes(keep.plainly(all[name].save())))
 	return out
 
 
 func _state(all: Dictionary) -> Dictionary:
 	var out := {}
 	for name in all:
-		out[name] = var_to_bytes(all[name].save())
+		out[name] = var_to_bytes(keep.plainly(all[name].save()))
 	return out
 
 
