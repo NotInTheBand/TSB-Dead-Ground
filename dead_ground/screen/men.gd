@@ -9,6 +9,7 @@ const QUIET := Color("b4b9ae")
 const DOES := {"come": "With you", "hold": "Holds", "watch": "Watches", "get_in": "Gets in"}
 
 var names := {}
+var faces := Callable()  ## (who, pixels) -> Texture2D or null, as screen.face_of
 var larger := 1.0
 var picked := []
 var _plates := {}
@@ -81,7 +82,11 @@ func _draw_on(plate: Button) -> void:
 	var big := roundi(15 * larger)
 	var little := roundi(13 * larger)
 	var x := 8 * larger
-	plate.draw_string(font, Vector2(x, 18 * larger), str(names.get(man.id, man.id)), HORIZONTAL_ALIGNMENT_LEFT, 110 * larger, big, TEXT)
+	var face = faces.call(man.id, roundi(36 * larger)) if faces.is_valid() else null
+	if face != null:
+		plate.draw_texture(face, Vector2(4, 4) * larger)
+		x = 48 * larger
+	plate.draw_string(font, Vector2(x, 18 * larger), str(names.get(man.id, man.id)), HORIZONTAL_ALIGNMENT_LEFT, (118 - x / larger) * larger, big, TEXT)
 	var says := "%s%s" % [DOES.get(man.does, ""), "" if man.fire else ", no shooting"]
 	var tint := QUIET
 	if man.is == "down":
@@ -90,7 +95,7 @@ func _draw_on(plate: Button) -> void:
 	elif man.rounds * 6 <= man.most:
 		says = "%s, %d rounds" % [DOES.get(man.does, ""), man.rounds]
 		tint = Color("e7be7c")
-	plate.draw_string(font, Vector2(x, 35 * larger), says, HORIZONTAL_ALIGNMENT_LEFT, 178 * larger, little, tint)
+	plate.draw_string(font, Vector2(x, 35 * larger), says, HORIZONTAL_ALIGNMENT_LEFT, 186 * larger - x, little, tint)
 	var bar := Rect2(Vector2(122, 10) * larger, Vector2(60, 7) * larger)
 	plate.draw_rect(bar, Color("2c332e"))
 	plate.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(man.health / 100.0, 0, 1), bar.size.y)), Color("a3b783"))

@@ -29,7 +29,10 @@ const CAN := Color("6fb0ff")
 const CAN_FILL := Color("1b3048")
 const HEALTH := Color("a3b783")
 const HEALTH_OFF := Color("2c332e")
-const BREATH := Color("9fc3cc")
+const BREATH := Color("a9c6d2")
+const STEP_OFF := Color("4e5751")
+const OLD := Color("9aa39d")              # what was last known of somebody
+const OLD_BAR := Color("7f8984")
 const DOWN := Color("f2a48c")
 const DOWN_FILL := Color("3a221d")
 const WARN := Color("e7be7c")
@@ -39,15 +42,18 @@ const SEAM := Color("4a514c")
 const PATCHES := ["a", "b", "c"]
 const PATCH_COLOURS := {"a": Color("e09a62"), "b": Color("86bdb4"), "c": Color("c5b2dc")}
 
-## Which picture stands for what. Whatever isn't here gets a plain box.
-const THINGS := {"dressing": "bandage", "stim": "shot", "pistol_rounds": "rounds", "parts": "parts", "tin": "tin", "bottle": "bottle",
-	"torch": "torch", "overshoes": "overshoes", "battery": "battery", "chemist_key": "key", "set": "set"}
-const WEAPONS := {"pistol": "pistol", "pistol_quiet": "pistol_muffled", "pistol_long": "pistol_long", "spade": "spade", "crowbar": "crowbar"}
-## The part of each weapon's picture that has something in it: x, y, width, height.
-const WEAPON_PART := {"pistol": Rect2(18, 7, 80, 46), "pistol_quiet": Rect2(18, 7, 96, 46), "pistol_long": Rect2(2, 7, 116, 40),
-	"spade": Rect2(0, 5, 120, 42), "crowbar": Rect2(0, 3, 120, 38)}
-const FACES := {"signaller": "pack", "medic": "bare", "driver": "hero", "scout": "hood"}
-const CONDITIONS := {"wounded": "wound", "bandaged": "bandaged", "tired": "tired", "bleeding": "wound", "grabbed": "held", "slow": "stop"}
+## Things are drawn as `thing-<id>` and painted as things/<id>.png. Whatever has neither gets a plain box.
+## The part of each weapon's picture that has something in it: x, y, width, height. All have the same scale.
+const WEAPON_PART := {"pistol": Rect2(18, 7, 80, 46), "pistol_quiet": Rect2(18, 7, 96, 46), "pistol_long": Rect2(0, 6, 146, 46),
+	"spade": Rect2(0, 11, 120, 30), "crowbar": Rect2(0, 11, 120, 38)}
+const WEAPONS := ["pistol", "pistol_quiet", "pistol_long", "spade", "crowbar"]
+## The painted portraits, 300 x 360: the middle of the head from the left, then where the part for the card begins above,
+## then the same for a small square face, and how large that is. Whoever plays without one of these gets the first.
+const FACES := {"driver": [148, -10, 152, 2, 216], "signaller": [156, -6, 152, 6, 222], "medic": [150, 2, 150, 14, 216], "scout": [166, 4, 166, 14, 222],
+	"aska": [150, 4, 150, 12, 222], "ilka": [150, 4, 150, 12, 222], "man": [150, 4, 150, 8, 222], "zakhar": [150, 4, 150, 8, 222], "timur": [150, 4, 150, 8, 222],
+	"lyosha": [150, 4, 150, 8, 222], "kostya": [150, 4, 150, 8, 222]}
+const TRAITS := ["eyes", "hands", "legs", "nerve"]
+const CONDITIONS := {"wounded": "wound", "bandaged": "bandaged", "tired": "winded", "bleeding": "wound", "grabbed": "held", "slow": "stop"}
 ## Not ills, only what one wears or carries: quieter, and with the picture of the thing.
 const WORN := {"torch": "torch", "overshoes": "overshoes"}
 
@@ -239,7 +245,9 @@ func picture(n: String, times: float, how := "") -> Texture2D:
 	var key := "%s|%.3f|%s" % [n, times, how]
 	if not _pictures.has(key):
 		var got: Texture2D = null
-		var text := FileAccess.get_file_as_string(_folder.path_join("svg").path_join(n + ".svg"))
+		if n.begins_with("thing-"):
+			got = _painted_thing(n.trim_prefix("thing-"), roundi(48.0 * times))
+		var text := "" if got != null else FileAccess.get_file_as_string(_folder.path_join("svg").path_join(n + ".svg"))
 		if text != "":
 			var image := Image.new()
 			if image.load_svg_from_string(text, times) == OK:
@@ -248,6 +256,57 @@ func picture(n: String, times: float, how := "") -> Texture2D:
 				image.fix_alpha_edges()
 				got = ImageTexture.create_from_image(image)
 		_pictures[key] = got
+	return _pictures[key]
+
+
+## A painted thing. Below 24 pixels the drawn one is clearer, if there is one.
+func _painted_thing(id: String, size: int) -> Texture2D:
+	if size < 24 and FileAccess.file_exists(_folder.path_join("svg").path_join("thing-" + id + ".svg")):
+		return null
+	var image := _painted("things", id)
+	if image == null or size < 1:
+		return null
+	image.resize(size, size, Image.INTERPOLATE_LANCZOS)
+	return ImageTexture.create_from_image(image)
+
+
+func _painted(where: String, n: String) -> Image:
+	var bytes := FileAccess.get_file_as_bytes(_folder.path_join(where).path_join(n + ".png"))
+	var image := Image.new()
+	if bytes.is_empty() or image.load_png_from_buffer(bytes) != OK:
+		return null
+	image.convert(Image.FORMAT_RGBA8)
+	return image
+
+
+## A painted face, cut for exactly this place, before cold daylight. `how`: "", "grey" (down) or "away" (out of earshot).
+func face(who: String, w: int, h: int, how := "") -> Texture2D:
+	var key := "face|%s|%d|%d|%s" % [who, w, h, how]
+	if not _pictures.has(key):
+		var image := _painted("faces", who)
+		if image != null:
+			var c: Array = FACES.get(who, FACES.driver)
+			var small := w == h
+			var high: float = c[4] if small else 352.0
+			var wide_ := high * w / h
+			var mid: float = clampf(c[2] if small else c[0], minf(150.0, wide_ / 2.0), maxf(150.0, 300.0 - wide_ / 2.0))
+			var part := Rect2i(roundi(mid - wide_ / 2.0), c[3] if small else c[1], roundi(wide_), roundi(high))
+			var light := Gradient.new()
+			light.offsets = [0.0, 0.5, 1.0]
+			light.colors = [Color("929ca0"), Color("626b6f"), Color("3a4246")]
+			var under := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+			for y in 16:
+				for x in 16:
+					under.set_pixel(x, y, light.sample((x + y) / 30.0))
+			under.resize(part.size.x, part.size.y, Image.INTERPOLATE_BILINEAR)
+			under.blend_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), -part.position)
+			under.resize(w, h, Image.INTERPOLATE_LANCZOS)
+			match how:
+				"grey": under.adjust_bcs(0.62, 1.0, 0.25)
+				"away": under.adjust_bcs(0.72, 1.0, 0.0)
+			_pictures[key] = ImageTexture.create_from_image(under)
+		else:
+			_pictures[key] = null
 	return _pictures[key]
 
 
@@ -277,7 +336,10 @@ func box(fill_with: Color, edge: Color, line: int, cut: int, which: String) -> S
 
 
 func thing_art(id: String) -> String:
-	return "thing-" + THINGS.get(id, "other")
+	for f in ["svg/thing-%s.svg", "things/%s.png"]:
+		if id.is_valid_ascii_identifier() and FileAccess.file_exists(_folder.path_join(f % id)):
+			return "thing-" + id
+	return "thing-other"
 
 
 ## Weapons can lie in a pocket, too.
@@ -286,11 +348,11 @@ func thing_name(id: String) -> String:
 
 
 func weapon_art(id: String) -> String:
-	return "weapon-" + WEAPONS[id] if WEAPONS.has(id) else ""
+	return "weapon-" + id if WEAPONS.has(id) else ""
 
 
 func face_art(role: String) -> String:
-	return "person-" + FACES.get(role, "hero")
+	return role if FACES.has(role) else "driver"
 
 
 # ---------- reading a view that may have holes

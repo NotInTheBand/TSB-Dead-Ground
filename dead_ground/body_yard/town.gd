@@ -44,8 +44,8 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 	for x in scene.get("spots", []):
 		if x.get("looks", "") == "spade":
 			var k = K.new()
-			k.pole(K.PLAIN, Vector3(0, 0.25, 0), Vector3(-0.35, 1.25, 0), 0.025, 0.025, Color("#7a6248"), 6)
-			k.box(K.PLAIN, Vector3(0.06, 0.16, 0), Vector3(0.04, 0.36, 0.24), Color("#8a8d90"), Basis(Vector3.BACK, 0.34))
+			# blade down, leaning against the wall, larger than it is so that it's found
+			k.tool("spade", Transform3D(Basis(Vector3.BACK, 0.3) * Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * 1.8), Vector3(0, 0.8, 0)))
 			var m = k.build(self, {"reach": 0.4, "snow": 0.7})
 			m.position = Vector3(x.at[0], 0.03, x.at[1])
 			goes[x.id] = m

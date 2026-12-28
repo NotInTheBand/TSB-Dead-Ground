@@ -12,6 +12,7 @@ const MISSING := Color("e7be7c")
 var words := {}  ## echo_words.json
 var men := {}  ## hired.json, men
 var names := {}  ## hero -> name to show, as plain text
+var faces := Callable()  ## (who, pixels) -> Texture2D or null, as screen.face_of
 var me := ""
 var host := ""
 var larger := 1.0
@@ -73,6 +74,12 @@ func _man(man: String, view: Dictionary, mine: bool) -> Control:
 	var picked: bool = view.draft.has(man)
 	var price := int(men[man].price)
 	var left: int = int(view.rubles) - int(view.price)
+	var face = faces.call(man, roundi(48 * larger)) if faces.is_valid() else null
+	if face != null:
+		var photo := TextureRect.new()
+		photo.texture = face
+		photo.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		row.add_child(photo)
 	var who := VBoxContainer.new()
 	who.custom_minimum_size.x = 210 * larger
 	who.add_theme_constant_override("separation", 0)

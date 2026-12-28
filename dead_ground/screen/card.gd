@@ -16,8 +16,8 @@ func setup(screen) -> void:
 func show(fresh: bool) -> void:
 	var me: Dictionary = s.me
 	var look = s.look
-	var now := [me.get("name"), me.get("role"), me.get("tag"), me.get("level"), roundi(look.num(me, "health")), me.get("most"), me.get("wounds"), snappedf(look.num(me, "breath", 1.0), 0.02),
-		me.get("state"), ceili(look.num(me, "left")), me.get("conditions"), me.get("weapon"), me.get("other"), me.get("car"), me.get("ability"), s.stim_at(), s.hurt, s.asking == "ability"]
+	var now := [me.get("name"), me.get("role"), me.get("traits"), roundi(look.num(me, "health")), me.get("most"), me.get("wounds"), snappedf(look.num(me, "breath", 1.0), 0.02),
+		me.get("state"), ceili(look.num(me, "left")), me.get("conditions"), me.get("weapon"), me.get("other"), me.get("car"), me.get("ability"), s.stim_at(), s.hurt, s.asking == "ability", p.hovered == "ability"]
 	if not fresh and now == _last:
 		return
 	_last = now.duplicate(true)
@@ -42,7 +42,7 @@ func _fill() -> void:
 	var fy: int = top - m.up
 	var fh: int = m.h + m.up - P
 	p.plate(cx + P, fy, m.face, fh, look.PHOTO, look.TAPE_INK, {"line": 1, "cut": 0, "tile": "paper"})
-	p.picture(look.face_art(look.text(me, "role")), Rect2(0, 0, 164, 212), cx + P + 4, fy + 4, m.face - 8, fh - 8, {"full": true, "how": "grey" if down or dead else ""})
+	p.face(look.face_art(look.text(me, "role")), cx + P + 4, fy + 4, m.face - 8, fh - 8, "grey" if down or dead else "")
 	if down or dead:
 		var d := roundi(m.face * 0.3)
 		p.block(cx + P + 4, fy + fh - d - 12, m.face - 8, d + 8, look.DOWN_FILL)
@@ -56,28 +56,36 @@ func _fill() -> void:
 	var y0: int = top + P
 	var tag_w := roundi(m.tape * 0.78)
 	p.plate(x1, y0, m.c1 - tag_w - 8, m.tape, look.TAPE, Color("5a5842"), {"line": 1, "cut": 0, "tile": "canvas"})
-	p.text("name", x1 + 8, y0, m.c1 - tag_w - 24, m.tape, look.tame(me.get("name")), m.name, {"bold": true, "c": look.TAPE_INK})
+	var called: String = look.tame(me.get("name"), 60)
+	p.text("name", x1 + 8, y0, m.c1 - tag_w - 24, m.tape, called, m.name, {"bold": true, "c": look.TAPE_INK})
+	if look.wide(called, m.name, true) > m.c1 - tag_w - 24:
+		p.spot("name", x1, y0, m.c1 - tag_w - 8, m.tape)
 	var tag_h := tag_w * 36.0 / 28.0
-	p.picture("tag-there" if me.get("tag") is bool and me.tag else "tag", Rect2(0, 0, 28, 36), x1 + m.c1 - tag_w, y0, tag_w, m.tape, {"middle": true})
+	p.picture("tag", Rect2(0, 0, 28, 36), x1 + m.c1 - tag_w, y0, tag_w, m.tape, {"middle": true})
 	p.spot("tag", x1 + m.c1 - tag_w, y0, tag_w, maxf(m.tape, tag_h))
 	var y: int = y0 + m.tape + (6 if look.tall_one else 4)
+	# the four traits: a sign each and what of four steps it has
+	var step := floori((m.sign - 2 * m.one) / 4.0)
+	var each: int = maxi(m.sign, 4 * step + 3 * m.one)
+	var gap := roundi(m.sign * 0.78)
+	var tx: int = x1 + m.c1 - 4 * each - 3 * gap
+	var traits: Dictionary = look.dict(me, "traits")
+	if not traits.is_empty():
+		var ty: int = y - (0 if look.worded else 2)
+		for i in 4:
+			var at_x: int = tx + i * (each + gap)
+			p.icon("sign-" + look.TRAITS[i], at_x + floori((each - m.sign) / 2.0), ty, m.sign, look.TEXT)
+			p.steps(at_x + floori((each - 4 * step - 3 * m.one) / 2.0), ty + m.sign + (3 if look.worded else 2) * m.one, step, maxi(4 * m.one, roundi(m.sign / 4.0)), roundi(look.num(traits, look.TRAITS[i])))
+		p.spot("traits", tx, ty, x1 + m.c1 - tx, m.L + 8)
+	else:
+		tx = x1 + m.c1 + 8
 	var role: String = look.text(me, "role")
-	var right := 0
-	if role != "" and not dead:
-		var may: String = look.text(look.dict(me, "ability"), "state", "can")
-		var lit: bool = s.asking == "ability" or may == "on"
-		var key_name: String = s.key_name("ability")
-		right = p.key("", 0, 0, key_name, {"measure": true})
-		var kc: Color = look.OFF if may == "off" or down else look.CAN
-		p.key("ability.key", x1 + m.c1 - right, y + roundi((m.L - look.lh(m.key)) / 2.0), key_name, {"c": kc, "edge": look.CELL_EDGE if may == "off" or down else look.CAN, "fill": look.CAN_FILL if lit else look.INK})
-		p.spot("ability", x1, y, m.c1, m.L)
-		right += 8
-	if me.has("level"):
-		var said: String = look.say("card.level", {"n": int(look.num(me, "level", 1))})
-		var lw: int = look.wide(said, m.body)
-		p.text("level", x1 + m.c1 - right - lw, y, lw, m.L, said, m.body, {"a": "right"})
-		right += lw + 8
-	p.text("role", x1, y, m.c1 - right, m.L, look.say("roles.%s.line" % role) if role != "" else "", m.body, {"c": look.SOFT})
+	if role != "":
+		# a click does what only this role can, as its key does
+		var lit: bool = s.asking == "ability" or look.text(look.dict(me, "ability"), "state") == "on" or p.hovered == "ability"
+		p.text("role", x1, y, tx - x1 - 8, m.L, look.say("roles.%s.name" % role), m.body, {"bold": true, "c": look.CAN if lit and not dead and not down else look.TEXT})
+		if not dead:
+			p.spot("ability", x1, y, tx - x1 - 8, m.L)
 
 	# health, or the time that is left
 	var ch: int = maxi(m.sign, m.L) + 4
@@ -107,24 +115,22 @@ func _fill() -> void:
 		p.text("health.now", x1 + m.c1 - w2 - w1 - 4, hy, w1, hh, now, m.big, {"bold": true, "a": "right"})
 		p.text("health.most", x1 + m.c1 - w2, hy + roundi(m.big * 0.12), w2, hh, of, m.body, {"c": look.SOFT, "a": "right"})
 		p.bar(x1, by, m.c1, m.bar, has / most, look.HEALTH)
-		# Breath: a thin line that only shows while some of it is gone.
-		var breath: float = look.num(me, "breath", 1.0)
-		if breath < 0.99:
-			var bh: int = 4 * m.one
-			var b_y: int = by + m.bar + (2 if look.small_one else 3) * m.one
-			p.block(x1, b_y, m.c1, bh, look.HEALTH_OFF)
-			p.block(x1, b_y, roundf(m.c1 * clampf(breath, 0.0, 1.0)), bh, look.WARN if breath < 0.25 else look.BREATH)
+		# Breath: a thin line without a number, always there.
+		var bh: int = (4 if m.bar >= 12 * m.one else 3) * m.one
+		var b_y: int = by + m.bar + 3 * m.one
+		p.block(x1, b_y, m.c1, bh, look.HEALTH_OFF)
+		p.block(x1, b_y, roundf(m.c1 * clampf(look.num(me, "breath", 1.0), 0.0, 1.0)), bh, look.BREATH)
 
 	# conditions, the worst first, as many as fit
 	var state_list := []
 	var wounds := int(look.num(me, "wounds"))
-	if (down or dead) and wounds > 0:
+	if wounds > 0:
 		state_list.append(["wound", look.say("card.wound") if wounds == 1 else look.say("card.wounds", {"n": wounds})])
 	if not down and not dead:
 		if state == "grabbed":
-			state_list.append(["held", look.say("conditions.grabbed")])
-		for k in ["bleeding", "wounded", "slow", "bandaged", "tired"]:
-			if k in look.list(me, "conditions"):
+			state_list.push_front(["held", look.say("conditions.grabbed")])
+		for k in ["bleeding", "wounded", "slow", "tired", "bandaged"]:
+			if k in look.list(me, "conditions") and not (k == "wounded" and wounds > 0):
 				state_list.append([look.CONDITIONS[k], look.say("conditions." + k)])
 		for k in look.list(me, "conditions"):
 			if k is String and not look.CONDITIONS.has(k):
@@ -144,7 +150,7 @@ func _fill() -> void:
 		if look.WORN.has(ill):
 			p.icon("thing-" + look.WORN[ill], sx, cy + roundi((ch - m.sign) / 2.0), m.sign, Color.WHITE, 48.0)
 		else:
-			p.icon("sign-" + ill if ill in look.CONDITIONS.values() else "sign-wound", sx, cy + roundi((ch - m.sign) / 2.0), m.sign, look.DOWN if ill in ["wound", "held"] else look.WARN)
+			p.icon("sign-" + ill if ill in look.CONDITIONS.values() else "sign-wound", sx, cy + roundi((ch - m.sign) / 2.0), m.sign, look.DOWN if ill == "held" or ill == "wound" and (down or dead) else look.WARN)
 		p.text("state.%d" % i, sx + m.sign + 6, cy, w, ch, state_list[i][1], m.small)
 		sx += m.sign + 6 + w + 14 if not look.small_one else m.sign + 6 + w + 12
 	p.block(x1 + m.c1 + 9, top + P + 2, 1, m.h - 2 * P - 4, look.SEAM)
@@ -206,7 +212,7 @@ func _weapon(x2: int, y0: int, bottom: int) -> void:
 	else:
 		var part: Rect2 = look.WEAPON_PART.get(id, Rect2(0, 0, 120, 52))
 		if look.weapon_art(id) != "":
-			var most_w := roundi(m.c2 * (0.52 if shoots else 0.66))
+			var most_w := roundi(m.c2 * (0.62 if id == "pistol_long" else 0.52 if shoots else 0.66))
 			var ww := mini(roundi(wh * part.size.x / part.size.y), most_w)
 			p.picture(look.weapon_art(id), part, x2, y0, ww, wh)
 		p.spot("weapon", x2, y0, m.c2, bottom - y0)
@@ -235,6 +241,11 @@ func _weapon(x2: int, y0: int, bottom: int) -> void:
 	var a := y1 + roundi((m.L - d) / 2.0)
 	if ways.is_empty():
 		p.block(x2, a, d, d, look.TEXT)
+		var gives := ""                    # what it is good for, where the next step would stand
+		for k in ["gain", "same"]:
+			if gives == "" and look.has("weapons.%s.%s" % [id, k]):
+				gives = look.say("weapons.%s.%s" % [id, k])
+		p.text("weapon.gives", tx, y2, m.c2 - d - 10, m.L, gives, m.body, {"c": look.SOFT})
 		return
 	var missing: String = look.text(weapon, "missing")
 	var ready := missing == ""             # the parts are there
@@ -248,7 +259,8 @@ func _weapon(x2: int, y0: int, bottom: int) -> void:
 	var small: int = m.sign - 4 * m.one
 	p.icon("sign-have" if ready else "sign-missing", tx, y3 + roundi((m.LS - small) / 2.0), small, c)
 	var what: String = look.thing_name(missing) if not ready else ""
-	p.text("step.needs", tx + m.sign + 2, y3, m.c2 - d - 10 - m.sign - 2, m.LS, look.say("card.ready") if ready else look.say("card.needs", {"what": what.to_lower() if what.length() > 1 else what}), m.small, {"c": look.TEXT if ready else look.WARN})
+	var needs: String = look.say("card.ready") if ready else look.say("card.needs_bench" if look.worded else "card.needs", {"what": what.to_lower() if what.length() > 1 else what})
+	p.text("step.needs", tx + m.sign + 2, y3, m.c2 - d - 10 - m.sign - 2, m.LS, needs, m.small, {"c": look.TEXT if ready else look.WARN})
 	var b := y2 + roundi((m.L - d) / 2.0)
 	p.block(x2 + d / 2 - 1, a + d, 2, b - a - d, Color("6c746d"))
 	p.block(x2, a, d, d, look.TEXT)
@@ -316,6 +328,7 @@ func _pressed(id: String, button: int) -> void:
 		"other": s.swap()
 		"weapon": s.open_ways()
 		"ability": s.ability()
+		"face", "traits": s.show_traits()
 		"help.shot": s.use_pocket(s.stim_at())
 		"help.call": s.order("call")
 		"help.crawl": s.order("move")

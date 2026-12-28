@@ -1,7 +1,7 @@
 extends RefCounted
 ## Made-up views for trying the screen: the art team's six states and what else can happen.
 
-const ALL := ["normal", "friend_down", "down", "car", "upgrade", "pocket", "order", "traits", "hand", "doing", "held", "choice", "talk", "asking", "chat", "dead", "alone", "hostile"]
+const ALL := ["normal", "friend_down", "down", "car", "upgrade", "pocket", "order", "traits", "tag", "hand", "doing", "held", "choice", "talk", "asking", "chat", "dead", "alone", "hostile"]
 const NASTY := ["[color=red][url=http://x]Click me[/url][/color]", "\u202eevil\u202c Zoë\nsecond line", "Ḩ̷̢̛̥͕͈̝̞̟͖͇͑̓̿̏̋̽ḛ̶̈́̎͒̅l̵̝̿p̷̙̈́ Владимир Александрович Преображенский 指挥官 قائد"]
 
 
@@ -30,10 +30,10 @@ static func scene() -> Dictionary:
 
 static func of(state: String) -> Dictionary:
 	var v := {"time": 100.0, "scene": "try", "place": "Bondarnaya Street", "over": {},
-		"me": {"id": "p1", "name": "Your name", "role": "driver", "at": [25, 84], "facing": 1.25, "state": "up", "left": 0.0, "health": 72, "most": 100, "wounds": 0, "breath": 0.62, "stance": "creep",
-			"traits": {"eyes": 2, "hands": 4, "legs": 3, "nerve": 2}, "conditions": ["bandaged", "tired"], "weapon": {"id": "pistol", "rounds": 9, "spare": 27, "ways": ["pistol_quiet", "pistol_long"], "missing": "parts"},
+		"me": {"id": "p1", "name": "Your name", "role": "driver", "at": [25, 84], "facing": 1.25, "state": "up", "left": 0.0, "health": 72, "most": 100, "wounds": 1, "breath": 0.22, "stance": "creep",
+			"traits": {"eyes": 2, "hands": 4, "legs": 3, "nerve": 2}, "conditions": ["wounded", "tired"], "weapon": {"id": "pistol", "rounds": 9, "spare": 27, "ways": ["pistol_quiet", "pistol_long"], "missing": "parts"},
 			"other": {"id": "spade"}, "bag": [{"thing": "dressing", "count": 2}, {"thing": "stim", "count": 1}, {"thing": "tin", "count": 1}, {"thing": "bottle", "count": 3}, {"thing": "pistol_rounds", "count": 27}, null],
-			"tag": false, "doing": null, "sight": {"wide": 1.75, "far": 32.0, "near": 3.0}},
+			"tag": true, "doing": null, "sight": {"wide": 1.75, "far": 32.0, "near": 3.0}},
 		"friends": [{"id": "p2", "name": "Friend one", "role": "signaller", "health": 88, "state": "up", "seen": false, "heard": {"at": [25, 50], "off": 6.0, "age": 3.0}},
 			{"id": "p3", "name": "Friend two", "role": "scout", "health": 46, "state": "up", "seen": false, "heard": {"at": [8, 84], "off": 7.0, "age": 9.0}},
 			{"id": "p4", "name": "Friend three", "role": "medic", "health": 100, "state": "up", "seen": true, "heard": null}],
@@ -43,6 +43,11 @@ static func of(state: String) -> Dictionary:
 	var on := ["quiet"]
 	var must := []
 	match state:
+		"tag":
+			v.me.name = "Maximiliana v. Hohenberg"
+			v.me.weapon = {"id": "pistol_quiet", "rounds": 9, "spare": 27, "ways": []}
+			for i in 3:
+				v.friends[i].name = ["Севастьян Благовещенский", "Александра Добровольская", "Winterwanderer of Norrby"][i]
 		"friend_down":
 			v.friends[0].merge({"state": "down", "left": 41.0, "health": 0}, true)
 			on = []

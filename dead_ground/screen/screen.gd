@@ -550,6 +550,11 @@ func cancel() -> bool:
 	return true
 
 
+func show_traits() -> void:
+	traits_open = not traits_open
+	refresh()
+
+
 func start_chat() -> void:
 	cancel_place()
 	ways_open = false
@@ -631,9 +636,7 @@ func key(event: InputEvent) -> bool:
 			match what:
 				"ability": ability()
 				"goals": talk.show_goals()
-				"traits":
-					traits_open = not traits_open
-					refresh()
+				"traits": show_traits()
 				"offer":
 					var all := offers()
 					if all.is_empty():
@@ -680,6 +683,18 @@ func longest(who: String, left: float) -> float:
 	if left > had:
 		_longest[who] = maxf(left, 1.0)
 	return _longest.get(who, 1.0)
+
+
+## The painted face of somebody who plays or speaks, `high` pixels square. null: nobody painted them.
+func face_of(who: String, high: int) -> Texture2D:
+	var painted := who
+	if who in ["me", look.text(me, "id", "?")]:
+		painted = look.text(me, "role")
+	else:
+		for f in look.list(view, "friends"):
+			if look.text(f, "id") == who:
+				painted = look.text(f, "role")
+	return look.face(painted, high, high) if look.FACES.has(painted) else null
 
 
 ## Names for {me} and {p1} to {p4} in texts of the story.

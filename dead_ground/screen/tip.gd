@@ -88,10 +88,13 @@ func show(fresh: bool) -> void:
 			var why: String = look.tame(look.dict(s.me, "ability").get("why"), 160)
 			if why != "":
 				rows.append([why, look.WARN])
-		"face": return _traits()
+		"name": title = look.tame(s.me.get("name"), 60)
+		"face", "traits": return _traits()
 	if title == "":
 		p.close()
 		return
+	if rows.is_empty() and keys.is_empty():
+		return _line(title, s.card.p.spots[id].position.x - 8 if s.card.p.spots.has(id) else x)
 	var w := wide
 	var nh: int = look.lh(m.name)
 	var l: int = m.L + 2
@@ -100,8 +103,6 @@ func show(fresh: bool) -> void:
 		high += maxi(l, look.high(r[0], m.body, w - 2 * m.pad))
 	if not keys.is_empty():
 		high += 8 + m.LS + 4
-	if rows.is_empty() and keys.is_empty():
-		w = mini(wide, look.wide(title, m.name, true) + 2 * m.pad + 4)
 	x = mini(x, m.w - w - 8)
 	var y: int = s.top - high - 10
 	p.begin(Rect2(x, y, w, high))
@@ -128,49 +129,64 @@ func show(fresh: bool) -> void:
 	p.done()
 
 
-## Over the photo: who this is, what only they can do, and the four traits.
+## One sentence: the dog tag, a name that was cut.
+func _line(said: String, x: float) -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var w: int = mini(look.wide(said, m.body) + 2 * m.pad, m.w - 16)
+	var h: int = m.L + 16
+	x = minf(x, m.w - w - 8)
+	p.begin(Rect2(x, s.top - 10 - h, w, h))
+	p.plate(x, s.top - 10 - h, w, h, look.CARD, look.LAM_EDGE, {"line": 1, "tile": "metal"})
+	p.text("tip.name", x + m.pad, s.top - 2 - h, w - 2 * m.pad, m.L, said, m.body)
+	p.done()
+
+
+## Over the photo: the role, what only it can do and with which key, and the four traits by name.
 func _traits() -> void:
 	var look = s.look
 	var m: Dictionary = look.m
-	var w := roundi(m.body * 25 / 4.0) * 4
 	var role: String = look.text(s.me, "role")
-	var who: String = look.tame(s.me.get("name"), 60)
 	var can: String = look.say("roles.%s.can" % role) if role != "" else ""
-	var inner: int = w - 2 * m.pad
-	var nh: int = look.high(who, m.name, inner, 2)
-	var ch: int = look.high(can, m.body, inner)
-	var row: int = m.L + 4
 	var traits: Dictionary = look.dict(s.me, "traits")
-	var high: int = m.pad * 2 + nh + m.L + 4 + ch + 12 + (4 * row if not traits.is_empty() else 0)
+	var row: int = maxi(m.L, m.sign) + 4
+	var names := 0
+	var fors := 0
+	for k in look.TRAITS:
+		names = maxi(names, look.wide(look.say("traits." + k), m.body, true))
+		fors = maxi(fors, look.wide(look.say("traits.%s_for" % k), m.body))
+	var tw: int = floori((m.sign - 2 * m.one) / 4.0) + 3 * m.one
+	var steps: int = 4 * tw + 3 * m.one
+	var inner: int = ceili((m.sign + 10 + names + 14 + steps + 16 + fors) / 4.0) * 4
+	var w: int = inner + 2 * m.pad + 4
+	var nh: int = look.lh(m.name)
+	var ch: int = maxi(m.L, look.high(can, m.body, inner))
+	var high: int = 2 * m.pad + nh + ch + 10 + (4 * row if not traits.is_empty() else 0)
 	var x: int = s.cx + m.pad
-	var y: int = s.top - m.up - high - 8
+	var y: int = s.top - m.up - 10 - high
 	p.begin(Rect2(x, y, w, high))
 	p.plate(x, y, w, high, look.CARD, look.LAM_EDGE, {"line": 1, "tile": "metal"})
-	x += m.pad
-	y += m.pad
-	p.lines("tip.name", x, y, inner, who, m.name, {"bold": true, "most": 2})
+	x += m.pad + 2
+	y += m.pad - 2
+	var k_w := 0
+	if role != "":
+		k_w = p.key("tip.key", 0, 0, s.key_name("ability"), {"measure": true})
+		p.key("tip.key", x + inner - k_w, y + roundi((nh - look.lh(m.key)) / 2.0), s.key_name("ability"), {"edge": look.CAN, "c": look.CAN})
+	p.text("tip.role", x, y, inner - k_w - 8, nh, look.say("roles.%s.name" % role) if role != "" else "", m.name, {"bold": true})
 	y += nh
-	p.text("tip.role", x, y, inner, m.L, look.say("roles.%s.name" % role) if role != "" else "", m.body, {"c": look.SOFT})
-	y += m.L + 4
-	p.lines("tip.can", x, y, inner, can, m.body)
+	p.lines("tip.can", x, y, inner, can, m.body, {"c": look.SOFT})
 	y += ch + 6
 	if not traits.is_empty():
 		p.block(x, y, inner, 1, look.SEAM)
 		y += 6
-		var names := ["eyes", "hands", "legs", "nerve"]
-		var tw := 0
-		for k in names:
-			tw = maxi(tw, look.wide(look.say("traits." + k), m.body, true))
-		var d: int = roundi(m.small * 0.7)
-		for k in names:
-			var n := clampi(roundi(look.num(traits, k)), 0, 5)
-			p.text("trait." + k, x, y, tw, row, look.say("traits." + k), m.body, {"bold": true})
-			for i in 5:
-				if i < n:
-					p.block(x + tw + 12 + i * (d + 3), y + roundi((row - d) / 2.0), d, d, look.TEXT)
-				else:
-					p.frame(x + tw + 12 + i * (d + 3), y + roundi((row - d) / 2.0), d, d, look.CARD_EDGE, 1)
-			var fx: int = x + tw + 12 + 5 * (d + 3) + 10
-			p.text("trait.%s.for" % k, fx, y, x + inner - fx, row, look.say("traits.%s_for" % k), m.small, {"c": look.SOFT})
+		for k in look.TRAITS:
+			var at := x
+			p.icon("sign-" + k, at, y + roundi((row - m.sign) / 2.0), m.sign, look.TEXT)
+			at += m.sign + 10
+			p.text("trait." + k, at, y, names, row, look.say("traits." + k), m.body, {"bold": true})
+			at += names + 14
+			p.steps(at, y + roundi((row - m.bar) / 2.0), tw, m.bar, roundi(look.num(traits, k)))
+			at += steps + 16
+			p.text("trait.%s.for" % k, at, y, x + inner - at, row, look.say("traits.%s_for" % k), m.body, {"c": look.SOFT})
 			y += row
 	p.done()
