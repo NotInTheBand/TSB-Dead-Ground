@@ -60,7 +60,7 @@ func frame(m, _dt: float) -> void:
 
 
 func hand(m, weapon: String) -> void:
-	if m.names.can("looks"):
+	if m.names.can("looks") and m.body_of() != null:
 		m.body_of().set_weapon_hidden(not weapon.begins_with("pistol"))
 
 

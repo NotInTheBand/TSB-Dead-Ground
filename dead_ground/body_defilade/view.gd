@@ -36,6 +36,7 @@ func setup(lib_, names_, body_, scene_: Dictionary, voices_, host: Node3D) -> vo
 	game = body.game
 	scene = scene_
 	voices = voices_
+	voices.height = func(at: Vector2) -> float: return body.ground(at - body.offset).y
 	_host = host
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)

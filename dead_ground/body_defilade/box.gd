@@ -161,8 +161,9 @@ func time() -> float:
 
 
 ## The game itself, or null.
-func game() -> Node:
-	return _battle.field.game() if _there() else null
+func game():
+	var g = _battle.field.game() if _there() and _battle.field != null else null
+	return g if is_instance_valid(g) else null
 
 
 # --- To the story ------------------------------------------------------------------------------

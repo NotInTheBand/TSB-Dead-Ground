@@ -7,6 +7,7 @@ const INK := Color("#e8e4d8")
 const PLATE := Color(0.055, 0.07, 0.075, 0.84)
 
 var text_size := 1.0
+var height := Callable()		# height of the land at a place, where it isn't flat
 var _said := []		# {who, at, off, label, age, seconds, sure}
 var _names := {}		# id -> Label
 var _hint: Label
@@ -64,7 +65,7 @@ func frame(dt: float, camera: Camera3D, places: Dictionary, names: Dictionary, b
 			_said.erase(s)
 			continue
 		var sees: bool = places.has(s.who)
-		var p: Vector3 = places[s.who] if sees else Vector3(s.at.x, 2.0, s.at.y)
+		var p: Vector3 = places[s.who] if sees else Vector3(s.at.x, 2.0 + (height.call(s.at) if height.is_valid() else 0.0), s.at.y)
 		if sees:
 			s.at = Vector2(p.x, p.z)
 		var on := camera.unproject_position(p)
