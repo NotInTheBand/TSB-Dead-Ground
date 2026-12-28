@@ -48,7 +48,7 @@ for i, (x, z, w, d, side) in enumerate(houses):
     homes.append(dict(id=id, at=at, facing=facing, room=5))
 buildings[4]["name"] = "Bread"
 homes[4].update(id="bakery", shop=True)
-buildings[28]["name"] = "Chemist"  # shut in the middle of the day: nobody's home
+buildings[28]["name"] = "Chemist"  # shut early: nobody's home
 
 
 def prop(id, kind, x, z, w, d, height, blocks="walk", turn=0, **more):
@@ -64,6 +64,40 @@ props = [
 wire = [[[-66, -240], [-66, -208]], [[-66, -208], [-62, -208]], [[-42, -208], [-34.5, -208]], [[-27.5, -208], [-20, -208]], [[-20, -208], [-20, -240]]]
 for i, ((x0, z0), (x1, z1)) in enumerate(wire):
     props.append(prop(f"wire_{i + 1}", "wire", (x0 + x1) / 2, (z0 + z1) / 2, round(math.dist([x0, z0], [x1, z1]), 2), 0.5, 1.1, "walk", round(math.atan2(z1 - z0, x1 - x0), 3)))
+
+# It is evening, and the last one on which everything burns: a lamp every 40 m along the roads, light in the windows, floods at the post
+lights = []
+
+
+def light(kind, x, z, high, reach, of="town"):
+    lights.append(dict(id=f"{kind}_{len(lights) + 1}", kind=kind, at=[round(x, 1), round(z, 1)], high=high, reach=reach, **({"from": of} if of else {})))
+
+
+for a, b, _ in ways:
+    (x0, z0), (x1, z1) = points[a], points[b]
+    long = math.dist(points[a], points[b])
+    if a == "start":
+        continue  # the road in from outside is dark
+    for k in range(int(long // 40)):
+        t = (k * 40 + 24) / long
+        side = 5.2 if k % 2 else -5.2
+        x, z = x0 + (x1 - x0) * t - (z1 - z0) / long * side, z0 + (z1 - z0) * t + (x1 - x0) / long * side
+        if any(math.dist((x, z), l["at"]) < 16 for l in lights):
+            continue
+        light("lamp", x, z, 5, 15)
+        props.append(prop(f"lamp_post_{len(lights)}", "lamp_post", x, z, 0.3, 0.3, 5.0))
+for x, z in ((-61, -209.5), (-34, -209.5), (-76, -190), (232, -8), (262, 26), (232, 22)):
+    light("lamp", x, z, 6, 19 if z < -100 else 16)
+    props.append(prop(f"lamp_post_{len(lights)}", "lamp_post", x, z, 0.3, 0.3, 6.0))
+for x, z in ((373.5, 73), (386.5, 73)):
+    light("lamp", x, z, 6, 16, None)
+    props.append(prop(f"lamp_post_{len(lights)}", "lamp_post", x, z, 0.3, 0.3, 6.0))
+props += [prop("echo_bags_1", "sandbags", 373.2, 74.4, 5, 0.8, 1.0, "walk"), prop("echo_bags_2", "sandbags", 387, 74.4, 5, 0.8, 1.0, "walk"),
+          prop("echo_tent", "tent", 391, 81, 8, 6, 2.8, "both"), prop("echo_crates", "crates", 371, 78, 2, 1.2, 1.1)]
+for i, h in enumerate(homes):
+    if i % 5 not in (1, 3):  # two in five are already asleep, or gone
+        out = (math.cos(h["facing"]), math.sin(h["facing"]))
+        light("window", h["at"][0] - out[1] * 3.4, h["at"][1] + out[0] * 3.4, 1.8, 5)
 
 RED, YELLOW = "#a63a32", "#d9a92b"
 look = dict(
@@ -114,13 +148,14 @@ def when(id, w, *do):
 
 man = dict(at=FALLS, hear=45)
 course = [
-    when("radio", dict(after=1), dict(goal="radio"), dict(talk="radio"), dict(offer="radio_off", label="Turn it off", do=[dict(flag="radio_off")])),
-    when("radio_off", dict(flag="radio_off"), dict(hush=True), dict(goal_done="radio"), dict(goal="north")),
+    when("radio", dict(after=1), dict(goal="radio"), dict(talk="radio"), dict(offer="radio_off", label="Turn the radio off", do=[dict(flag="radio_off")])),
+    when("radio_off", dict(flag="radio_off"), dict(hush=True), dict(goal_done="radio"), dict(goal="north", at=[-46, -212], by=[[-170, -199], [-60, -200]])),
+    when("drives_on", dict(enters=["any", "on_the_road"]), dict(goal="north", at=[-46, -212], by=[[-170, -199], [-60, -200]])),  # with it on, too
     when("decide", {"after": 4, "from": "radio_off"}, dict(talk="decide"), dict(talk="decide_2", players=2)),
     when("book", dict(enters=["any", "gate"]), dict(talk="gate_book", at=[-31.5, -211.5], hear=22), *[dict(talk=f"gate_book_{n}", at=[-31.5, -211.5], hear=22, players=n) for n in (2, 3, 4)],
          dict(talk="gate_book_end", at=[-31.5, -211.5], hear=22)),
-    when("hollis", dict(enters=["any", "op_north"]), dict(talk="hollis", at=[-46, -218], hear=22), dict(goal_done="north"), dict(goal="echo")),
-    when("no_need_to_ask", dict(enters=["any", "upper_town"]), dict(goal_done="north"), dict(goal="echo")),
+    when("hollis", dict(enters=["any", "op_north"]), dict(talk="hollis", at=[-46, -218], hear=22), dict(goal_done="north"), dict(goal="echo", at=[380, 70], by=[points[p] for p in ("north", "corner", "cross", "square", "bend")])),
+    when("no_need_to_ask", dict(enters=["any", "upper_town"]), dict(goal_done="north"), dict(goal="echo", at=[380, 70], by=[points[p] for p in ("north", "corner", "cross", "square", "bend")])),
     when("man_comes", dict(enters=["any", "square"]), dict(tell="man", what=dict(walk=FALLS, fear=60))),
     when("man", dict(person_at=["man", FALLS, 1.5]), dict(silence="square", seconds=600), dict(tell="man", what=dict(act="kneel")), dict(talk="man", all=True, **man)),
     when("nina", dict(talk_over="man"), dict(tell="nina", what=dict(walk=[246.2, 9]))),
@@ -130,7 +165,7 @@ course = [
 
 WEST = dict(clothes="soldier")
 scene = dict(
-    id="day_before", name="The day before", size=SIZE, light=dict(hour=13.0, dark=0.0),
+    id="day_before", name="The day before", size=SIZE, light=dict(hour=18.5, dark=0.4, night=True), lights=lights, kit=["torch"],
     start=[[-283, -195.2, -H], [-285, -195.2, -H], [-283, -193.8, -H], [-285, -193.8, -H]],
     ground=[dict(kind="grass", rect=[SIZE[0], SIZE[1], SIZE[2] - SIZE[0], SIZE[3] - SIZE[1]]), dict(kind="yard", rect=[-66, -240, 46, 32]), dict(kind="pavement", rect=[203, -34, 82, 74])]
     + [dict(kind="pavement", rect=strip(a, b, 7)) for a, b, _ in ways[1:]] + [dict(kind="road", rect=strip(a, b, 3.6)) for a, b, _ in ways],
@@ -143,11 +178,13 @@ scene = dict(
                     corners=[[-30, -48], [20, -48], [60, -48], [100, -48], [20, -33], [58, -33], [118, -48], [150, -48], [180, -48], [140, -33], [103, -20], [118, 20]],
                     square=[[128, -48], [129.2, -48], [160, -48], [161.2, -48], [60, -47.5], [61.2, -47.5]], bench=[[225, 34], [227, 34], [261, 34], [263, 34]]),
         homes=homes, queues=[], away=[[-296, -194], [104, -196], [104, 86]]),
-    places=dict(gate=dict(at=[-31, -205], radius=6), op_north=dict(at=[-46, -217], radius=9, name="OP North"), upper_town=dict(rect=[-50, -70, 160, 54], name="Ostrel"),
-                square=dict(at=[245, 0], radius=34, name="The square"), echo_road=dict(at=[380, 70], radius=12, name="The road to Echo")),
-    tide=dict(budget=0),
+    places=dict(on_the_road=dict(at=[-215, -198], radius=20), gate=dict(at=[-31, -205], radius=6), op_north=dict(at=[-46, -217], radius=9, name="OP North"), upper_town=dict(rect=[-50, -70, 160, 54], name="Ostrel"),
+                square=dict(at=[245, 0], radius=34, name="The square"), echo_road=dict(at=[380, 70], radius=9, name="The road to Echo")),
+    tide=dict(budget=0), next="echo_eve",
     crew=dict(folk=dict(hollis=dict(at=[-46, -219.5], side="west", facing=H, look=WEST, name="Hollis"), amory=dict(at=[-31.5, -211.5], side="west", facing=H, look=WEST, name="Amory"),
-                        west_1=dict(at=[-54, -213], side="west", facing=H, look=WEST), west_2=dict(at=[-40, -214], side="west", facing=2.2, look=WEST))),
+                        west_1=dict(at=[-54, -213], side="west", facing=H, look=WEST), west_2=dict(at=[-40, -214], side="west", facing=2.2, look=WEST),
+                        # somebody stands where the road to Echo begins, so that the end isn't an empty road
+                        echo_1=dict(at=[375.4, 75.5], side="west", facing=-H, look=WEST), echo_2=dict(at=[384.8, 76.2], side="west", facing=-H, look=WEST))),
     course=course)
 
 

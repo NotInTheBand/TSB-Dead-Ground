@@ -3,10 +3,25 @@
  "name": "The front line",
  "size": [-90, -12, 90, 638],
  "light": {
-  "hour": 15.0,
-  "dark": 0.15
+  "hour": 20.0,
+  "dark": 0.5,
+  "night": true
  },
- "start": [[-1, 0, 1.571], [1, 0, 1.571], [-1, -2, 1.571], [1, -2, 1.571]],
+ "lights": [
+  {"id": "fire_1", "kind": "fire", "at": [6, 124], "high": 0.8, "reach": 9},
+  {"id": "lantern_2", "kind": "lantern", "at": [-5.5, 114], "high": 1.6, "reach": 8},
+  {"id": "lantern_3", "kind": "lantern", "at": [2.6, 299.6], "high": 1.4, "reach": 7},
+  {"id": "lamp_4", "kind": "lamp", "at": [-5, 507], "high": 3, "reach": 17},
+  {"id": "lamp_5", "kind": "lamp", "at": [5, 507], "high": 3, "reach": 17},
+  {"id": "lamp_6", "kind": "lamp", "at": [-5, 573], "high": 3, "reach": 17},
+  {"id": "lamp_7", "kind": "lamp", "at": [5, 573], "high": 3, "reach": 17},
+  {"id": "fire_8", "kind": "fire", "at": [8, 505.5], "high": 0.8, "reach": 7},
+  {"id": "fire_9", "kind": "fire", "at": [-8, 574.5], "high": 0.8, "reach": 7},
+  {"id": "lantern_10", "kind": "lantern", "at": [1.3, 537.4], "high": 1.4, "reach": 6}
+ ],
+ "kit": ["pistol", "torch"],
+ "start": [[-1, 44, 1.571], [1, 44, 1.571], [-1, 42, 1.571], [1, 42, 1.571]],
+ "yaw": 3.1416,
  "ground": [
   {"kind": "grass", "rect": [-90, -12, 180, 650]},
   {"kind": "road", "rect": [-3.5, -12, 7, 650]},
@@ -37,6 +52,14 @@
   {"id": "bank_4", "kind": "sandbags", "at": [6.5, 570], "size": [7, 0.8], "height": 1.0, "turn": 0, "blocks": "walk"},
   {"id": "rail_1", "kind": "railing", "at": [-3.4, 540], "size": [44, 0.3], "height": 1.1, "turn": 1.571, "blocks": "walk"},
   {"id": "rail_2", "kind": "railing", "at": [3.4, 540], "size": [44, 0.3], "height": 1.1, "turn": 1.571, "blocks": "walk"},
+  {"id": "lamp_post_1", "kind": "lamp_post", "at": [-5, 507], "size": [0.3, 0.3], "height": 3.0, "turn": 0, "blocks": "walk"},
+  {"id": "lamp_post_2", "kind": "lamp_post", "at": [5, 507], "size": [0.3, 0.3], "height": 3.0, "turn": 0, "blocks": "walk"},
+  {"id": "lamp_post_3", "kind": "lamp_post", "at": [-5, 573], "size": [0.3, 0.3], "height": 3.0, "turn": 0, "blocks": "walk"},
+  {"id": "lamp_post_4", "kind": "lamp_post", "at": [5, 573], "size": [0.3, 0.3], "height": 3.0, "turn": 0, "blocks": "walk"},
+  {"id": "truck", "kind": "army_truck", "at": [1.6, 208], "size": [2.6, 7], "height": 2.8, "turn": 0.25, "blocks": "both", "state": "damaged"},
+  {"id": "truck_crates", "kind": "crates", "at": [-2.6, 212.5], "size": [1.8, 1.6], "height": 1.4, "turn": 0.3, "blocks": "both"},
+  {"id": "wreck", "kind": "small_car", "at": [-1.7, 404], "size": [1.7, 3.8], "height": 1.5, "turn": 0.5, "blocks": "both", "state": "damaged"},
+  {"id": "bags_road", "kind": "sandbags", "at": [3.6, 409], "size": [3.4, 0.8], "height": 1.0, "turn": 0, "blocks": "walk"},
   {"id": "birch_1", "kind": "tree", "at": [-67.7, 219.4], "size": [0.5, 0.5], "height": 9, "turn": 0, "blocks": "both"},
   {"id": "birch_2", "kind": "tree", "at": [-60.0, 228.6], "size": [0.5, 0.5], "height": 9, "turn": 0, "blocks": "walk"},
   {"id": "birch_3", "kind": "tree", "at": [-75.8, 272.5], "size": [0.5, 0.5], "height": 9, "turn": 0, "blocks": "walk"},
@@ -209,19 +232,23 @@
   {"id": "birch_170", "kind": "tree", "at": [-60.2, 216.4], "size": [0.5, 0.5], "height": 9, "turn": 0, "blocks": "walk"}
  ],
  "spots": [
-  {"id": "stove", "kind": "stove", "at": [6, 124], "label": "The stove", "seconds": 3}
+  {"id": "stove", "kind": "stove", "at": [6, 124], "label": "The stove", "seconds": 3},
+  {"id": "crates", "kind": "search", "at": [-2.6, 211.9], "label": "Crates off the truck", "seconds": 3, "holds": [{"thing": "pistol_rounds", "count": 8}, {"thing": "dressing", "count": 1}], "for_each_two": true},
+  {"id": "wreck_car", "kind": "search", "at": [-1.2, 402.2], "label": "The car", "seconds": 3, "holds": [{"thing": "tin", "count": 1}, {"thing": "bottle", "count": 1}, {"thing": "pistol_rounds", "count": 6}], "for_each_two": true}
  ],
  "infected": [
-  {"id": "stander_1", "kind": "stander", "at": [-48, 236], "facing": 1.0},
-  {"id": "stander_2", "kind": "stander", "at": [-66, 268], "facing": 1.0},
-  {"id": "stander_3", "kind": "stander", "at": [-44, 322], "facing": 1.0},
-  {"id": "stander_4", "kind": "stander", "at": [-62, 352], "facing": 1.0},
-  {"id": "stander_5", "kind": "stander", "at": [30, 170], "facing": 1.0},
-  {"id": "stander_6", "kind": "stander", "at": [44, 178], "facing": 1.0},
-  {"id": "stander_7", "kind": "stander", "at": [-38, 60], "facing": 1.0},
-  {"id": "stander_8", "kind": "stander", "at": [52, 92], "facing": 1.0},
-  {"id": "stander_9", "kind": "stander", "at": [36, 400], "facing": 1.0},
-  {"id": "stander_10", "kind": "stander", "at": [44, 412], "facing": 1.0}
+  {"id": "stander_1", "kind": "stander", "at": [17, 219], "facing": 1.0, "look": {"clothes": "soldier"}},
+  {"id": "stander_2", "kind": "stander", "at": [-18, 398], "facing": 1.0, "look": {"clothes": "soldier_east"}},
+  {"id": "stander_3", "kind": "stander", "at": [-48, 236], "facing": 1.0, "look": {"clothes": "coat_grey"}},
+  {"id": "stander_4", "kind": "stander", "at": [-66, 268], "facing": 1.0, "look": {"clothes": "work_blue"}},
+  {"id": "stander_5", "kind": "stander", "at": [-44, 322], "facing": 1.0, "look": {"clothes": "soldier"}},
+  {"id": "stander_6", "kind": "stander", "at": [-62, 352], "facing": 1.0, "look": {"clothes": "soldier_east"}},
+  {"id": "stander_7", "kind": "stander", "at": [30, 170], "facing": 1.0, "look": {"clothes": "coat_grey"}},
+  {"id": "stander_8", "kind": "stander", "at": [44, 178], "facing": 1.0, "look": {"clothes": "work_blue"}},
+  {"id": "stander_9", "kind": "stander", "at": [-46, 22], "facing": 1.0, "look": {"clothes": "soldier"}},
+  {"id": "stander_10", "kind": "stander", "at": [52, 92], "facing": 1.0, "look": {"clothes": "soldier_east"}},
+  {"id": "stander_11", "kind": "stander", "at": [36, 400], "facing": 1.0, "look": {"clothes": "coat_grey"}},
+  {"id": "stander_12", "kind": "stander", "at": [44, 412], "facing": 1.0, "look": {"clothes": "work_blue"}}
  ],
  "people": [
   {"id": "polina", "name": "Polina", "keep": true, "at": [-0.9, 538.6], "look": {"model": "woman_a", "coat": "#cfc8ba", "hat": "#a63a32"}, "day": [], "facing": 0, "fear": 50},
@@ -244,8 +271,8 @@
  "crew": {
   "sight": "owner",
   "points": {"crossroads": [0, 120], "bridge": [0, 540]},
-  "folk": {"nance": {"at": [-1.5, 118], "side": "west", "facing": -1.571, "look": {"clothes": "soldier"}, "name": "Cpl. Nance"}, "west_n2": {"at": [3, 118], "side": "west", "facing": -1.047, "look": {"clothes": "soldier"}, "name": ""}, "west_n3": {"at": [7, 122], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_n4": {"at": [-4, 121], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}, "name": ""}, "gurin": {"at": [1.2, 117.5], "side": "ru", "facing": -1.571, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": "Sgt. Gurin"}, "ru_g2": {"at": [6, 126], "side": "ru", "facing": 0.0, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_g3": {"at": [4.2, 125.5], "side": "ru", "facing": 0.785, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_g4": {"at": [-6, 124], "side": "ru", "facing": 2.356, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "lone": {"at": [0.5, 300.4], "side": "west", "facing": -1.571, "look": {"clothes": "soldier"}, "name": ""}, "pryce": {"at": [0.8, 507.5], "side": "west", "facing": -1.571, "look": {"clothes": "soldier"}, "name": "Lt. Pryce"}, "west_1": {"at": [-6, 508.5], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_p3": {"at": [-4, 508.5], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_p4": {"at": [4, 508.5], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_p5": {"at": [6, 508.5], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_p6": {"at": [9, 509], "side": "west", "facing": 0.785, "look": {"clothes": "soldier"}, "name": ""}, "sadov": {"at": [-0.8, 572], "side": "ru", "facing": -1.571, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": "Lt. Sadovsky"}, "ru_1": {"at": [-6, 571.5], "side": "ru", "facing": -1.571, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_s3": {"at": [-4, 571.5], "side": "ru", "facing": -1.571, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_s4": {"at": [4, 571.5], "side": "ru", "facing": -1.571, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_s5": {"at": [6, 571.5], "side": "ru", "facing": -1.571, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_s6": {"at": [9, 571], "side": "ru", "facing": -0.785, "look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}},
-  "posts": {"mixed": {"side": "mixed", "at": [0, 118], "men": ["nance", "gurin", "west_n2", "west_n3", "west_n4", "ru_g2", "ru_g3", "ru_g4"], "begins": 30, "lines": {"friend": "mixed_call"}}, "lone": {"side": "west", "at": [0, 300], "men": ["lone"], "begins": -100, "asks": true, "minds": {"west": 0}, "lines": {"call": "lone_warning", "others": "lone_russians", "answer": "lone_answer", "open": "lone_open"}}, "north": {"side": "west", "at": [0, 510], "men": ["pryce", "west_1", "west_p3", "west_p4", "west_p5", "west_p6"], "begins": -20, "fights": "south", "left": 4, "lines": {"pass": "bridge_west", "stopped": "cloth"}}, "south": {"side": "ru", "at": [0, 570], "men": ["sadov", "ru_1", "ru_s3", "ru_s4", "ru_s5", "ru_s6"], "begins": -10, "fights": "north", "left": 4, "lines": {"pass": "bridge_east", "man_shouts": "kostya_shouts"}}},
+  "folk": {"nance": {"at": [-1.5, 118], "side": "west", "facing": -1.571, "look": {"clothes": "soldier"}, "name": "Cpl. Nance"}, "west_n2": {"at": [3, 118], "side": "west", "facing": -1.047, "look": {"clothes": "soldier"}, "name": ""}, "west_n3": {"at": [7, 122], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_n4": {"at": [-4, 121], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}, "name": ""}, "gurin": {"at": [1.2, 117.5], "side": "ru", "facing": -1.571, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": "Sgt. Gurin"}, "ru_g2": {"at": [6, 126], "side": "ru", "facing": 0.0, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_g3": {"at": [4.2, 125.5], "side": "ru", "facing": 0.785, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_g4": {"at": [-6, 124], "side": "ru", "facing": 2.356, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "lone": {"at": [0.5, 300.4], "side": "west", "facing": -1.571, "look": {"clothes": "soldier"}, "name": ""}, "pryce": {"at": [0.8, 507.5], "side": "west", "facing": -1.571, "look": {"clothes": "soldier"}, "name": "Lt. Pryce"}, "west_1": {"at": [-6, 508.5], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_p3": {"at": [-4, 508.5], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_p4": {"at": [4, 508.5], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_p5": {"at": [6, 508.5], "side": "west", "facing": 1.571, "look": {"clothes": "soldier"}, "name": ""}, "west_p6": {"at": [9, 509], "side": "west", "facing": 0.785, "look": {"clothes": "soldier"}, "name": ""}, "sadov": {"at": [-0.8, 572], "side": "ru", "facing": -1.571, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": "Lt. Sadovsky"}, "ru_1": {"at": [-6, 571.5], "side": "ru", "facing": -1.571, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_s3": {"at": [-4, 571.5], "side": "ru", "facing": -1.571, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_s4": {"at": [4, 571.5], "side": "ru", "facing": -1.571, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_s5": {"at": [6, 571.5], "side": "ru", "facing": -1.571, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}, "ru_s6": {"at": [9, 571], "side": "ru", "facing": -0.785, "look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": ""}},
+  "posts": {"mixed": {"side": "mixed", "at": [0, 118], "men": ["nance", "gurin", "west_n2", "west_n3", "west_n4", "ru_g2", "ru_g3", "ru_g4"], "begins": 30, "lines": {"friend": "mixed_call"}}, "lone": {"side": "west", "at": [0, 300], "men": ["lone"], "begins": -100, "asks": true, "minds": {"west": 0}, "lines": {"call": "lone_warning", "others": "lone_russians", "answer": "lone_answer", "open": "lone_open"}}, "north": {"side": "west", "at": [0, 510], "men": ["pryce", "west_1", "west_p3", "west_p4", "west_p5", "west_p6"], "begins": -20, "fights": "south", "left": 4, "lines": {"pass": "bridge_west", "stopped": "cloth", "truth": "truth_west"}}, "south": {"side": "ru", "at": [0, 570], "men": ["sadov", "ru_1", "ru_s3", "ru_s4", "ru_s5", "ru_s6"], "begins": -10, "fights": "north", "left": 4, "lines": {"pass": "bridge_east", "man_shouts": "kostya_shouts", "truth": "truth_east"}}},
   "ice": [-90, 520, 180, 40],
   "deck": [-3.5, 518, 7, 44]
  },
@@ -254,20 +281,22 @@
   "lone": {"at": [0, 299], "radius": 7},
   "river": {"at": [0, 540], "radius": 78},
   "bridge": {"at": [0, 540], "radius": 45, "name": "The bridge"},
-  "road_on": {"at": [0, 624], "radius": 12, "name": "The road south"}
+  "road_on": {"at": [0, 604], "radius": 12, "name": "The road south"}
  },
  "tide": {
   "budget": 0
  },
  "course": [
-  {"id": "begin", "when": {"after": 1}, "do": [{"goal": "signs"}, {"goal": "front"}, {"tell": "polina", "what": {"act": "cower"}}, {"tell": "anatoly", "what": {"act": "cower"}}, {"tell": "vera", "what": {"act": "cower"}}, {"tell": "ivan", "what": {"act": "cower"}}]},
+  {"id": "begin", "when": {"after": 1}, "do": [{"goal": "signs"}, {"goal": "front", "at": [0, 604], "by": [[0, 105], [0, 290], [0, 490]]}, {"tell": "polina", "what": {"act": "cower"}}, {"tell": "anatoly", "what": {"act": "cower"}}, {"tell": "vera", "what": {"act": "cower"}}, {"tell": "ivan", "what": {"act": "cower"}}]},
   {"id": "gift", "when": {"post": ["mixed", "may_pass"], "enters": ["any", "crossroads"]}, "do": [{"talk": "mixed", "at": [0, 118], "hear": 25}, {"talk": "mixed_leave", "at": [0, 118], "hear": 25}, {"give": "white_cloth", "near": [0, 118, 25]}, {"goal_done": "signs"}]},
+  {"id": "held", "when": {"after": 9, "from": "gift"}, "do": [{"send": 7, "each_more": 3, "within": 22, "to": [0, 121], "from": [[72, 116], [76, 121], [-74, 118]]}]},
   {"id": "lone_gift", "when": {"post": ["lone", "may_pass"], "enters": ["any", "lone"]}, "do": [{"give": "triage_kit", "near": [0, 299, 9]}]},
   {"id": "hear_river", "when": {"enters": ["any", "river"]}, "do": []},
   {"id": "bridge_people", "when": {"enters": ["any", "bridge"]}, "do": [{"talk": "bridge_people", "at": [-0.8, 541], "hear": 70}]},
-  {"id": "quiet", "when": {"peace": true}, "do": [{"talk": "both_quiet", "at": [0, 540], "hear": 70}, {"tell": "polina", "what": {"walk": [0, 632]}}, {"tell": "anatoly", "what": {"walk": [0, 632]}}, {"tell": "vera", "what": {"walk": [0, 632]}}, {"tell": "ivan", "what": {"walk": [0, 632]}}]},
-  {"id": "wave_peace", "when": {"peace": true, "after": 11, "from": "quiet"}, "do": [{"talk": "both_turn", "at": [0, 570], "hear": 90}]},
-  {"id": "wave_near", "when": {"peace": true, "after": 11, "from": "quiet"}, "do": [{"flag": "wave"}]},
+  {"id": "quiet", "when": {"peace": true}, "do": [{"tell": "polina", "what": {"walk": [0, 632]}}, {"tell": "anatoly", "what": {"walk": [0, 632]}}, {"tell": "vera", "what": {"walk": [0, 632]}}, {"tell": "ivan", "what": {"walk": [0, 632]}}]},
+  {"id": "both_quiet", "when": {"peace": true, "after": 10, "from": "quiet"}, "do": [{"talk": "both_quiet", "at": [0, 540], "hear": 70}]},
+  {"id": "wave_peace", "when": {"peace": true, "after": 21, "from": "quiet"}, "do": [{"talk": "both_turn", "at": [0, 570], "hear": 90}]},
+  {"id": "wave_near", "when": {"peace": true, "after": 21, "from": "quiet"}, "do": [{"flag": "wave"}]},
   {"id": "wave_late", "when": {"after": 150, "from": "hear_river"}, "do": [{"flag": "wave"}]},
   {"id": "wave", "when": {"flag": "wave"}, "do": [{"send": 18, "each_more": 4, "within": 35, "to": [0, 540], "from": [[74, 532], [76, 540], [73, 547]]}]},
   {"id": "over", "when": {"enters": ["all_up", "road_on"]}, "do": [{"goal_done": "front"}, {"end": "through"}]}

@@ -2,7 +2,11 @@
 "id": "the_van",
 "name": "The van",
 "size": [-62, 143, 62, 600],
-"light": {"hour": 18.6, "dark": 0.55},
+"light": {"hour": 18.6, "dark": 0.55, "night": true},
+"lights": [
+  {"id": "post_fire", "kind": "fire", "at": [-7.8, 198.6], "high": 0.8, "reach": 6},
+  {"id": "cellar_light", "kind": "lantern", "at": [-13.4, 157.7], "high": 1.0, "reach": 6, "from": "battery"},
+  {"id": "garage_fire", "kind": "fire", "at": [12.2, 241.8], "high": 0.8, "reach": 6}],
 "start": [[4.5, 202.5, 1.571], [5.8, 203.5, 1.571], [3.2, 202, 1.571], [6.4, 202, 1.571]],
 "kit": ["spade", "pistol", "torch"],
 "ground": [
@@ -220,7 +224,7 @@
   {"id": "wash_shelf", "kind": "search", "at": [-23.2, 160.5], "label": "Shelf with bandages", "seconds": 4, "holds": [{"thing": "dressing", "count": 2}, {"thing": "stim", "count": 1}], "for_each_two": false},
   {"id": "cellar_beds", "kind": "read", "at": [-13.5, 173.6], "label": "The beds", "seconds": 1, "holds": [], "for_each_two": false, "reads": "cellar_beds"},
   {"id": "tied_look", "kind": "read", "at": [-14.6, 160.6], "label": "The last bed", "seconds": 1, "holds": [], "for_each_two": false, "reads": "tied"},
-  {"id": "battery", "kind": "search", "at": [-12.4, 157.9], "label": "The battery under the lamp", "seconds": 3, "holds": [{"thing": "battery", "count": 1}], "for_each_two": false},
+  {"id": "battery", "kind": "search", "at": [-12.4, 157.9], "label": "The battery under the lamp", "seconds": 3, "holds": [{"thing": "battery", "count": 1}], "for_each_two": false, "verb": "Take"},
   {"id": "aid_truck_load", "kind": "search", "at": [-28.6, 166.6], "label": "Back of the truck", "seconds": 4, "holds": [{"thing": "tin", "count": 1}, {"thing": "bottle", "count": 1}, {"thing": "pistol_rounds", "count": 4}], "for_each_two": false, "loud": 5},
   {"id": "garage_bench_1", "kind": "bench", "at": [25.4, 236], "label": "Workbench", "seconds": 6, "holds": [], "for_each_two": false, "loud": 8},
   {"id": "garage_stove_1", "kind": "stove", "at": [12.2, 241.8], "label": "Stove", "seconds": 6, "holds": [], "for_each_two": false},
@@ -273,12 +277,14 @@
 "town": {"tension": 0, "keep": 0, "places": {}, "homes": [], "queues": [], "away": [[0, 596]]},
 "tied": {"who": "tied", "house": "no_15", "loud": 48, "every": 4.5, "brings": 14},
 "places": {"post_yard": {"rect": [-9, 200, 18, 13], "name": "Post office yard"}, "post_office": {"rect": [-9, 184.4, 18, 15.6], "name": "Post office"}, "mill_street": {"rect": [-62, 219, 124, 7], "name": "Mill Street"}, "back_lane": {"rect": [-37, 143, 6, 76], "name": "Back lane"}, "cellar": {"rect": [-24, 157, 16, 24], "name": "No. 15, the cellar"}, "garage": {"rect": [11, 230, 16, 13], "name": "Garage"}, "south_road": {"rect": [-9, 226, 18, 330], "name": "South road"}, "past": {"rect": [-20, 562, 40, 38], "name": "South of the barrier"}},
+"next": "front",
+"crew": {},
 "tide": {"budget": 0, "awake_most": 22, "to": [-28, 172], "group": [1, 3], "pause": [5, 10], "wave": 60, "rest": 8, "from": [[-34, 146], [-58, 222], [58, 222], [2, 300]]},
 "course": [
-  {"id": "begin", "when": {"start": true}, "do": [{"goal": "battery", "at": [-12.4, 157.9]}]},
-  {"id": "dark", "when": {"done": "battery"}, "do": [{"lamp_out": true}, {"talk": "lamp_out", "at": [-13.4, 159.4], "hear": 40}, {"goal_done": "battery"}, {"goal": "start", "at": [0, 204]}]},
+  {"id": "begin", "when": {"start": true}, "do": [{"goal": "battery", "at": [-12.4, 157.9], "by": [[0, 216], [-32, 220], [-26, 172], [-21.5, 173], [-20, 178], [-16.5, 178]]}]},
+  {"id": "dark", "when": {"done": "battery"}, "do": [{"lamp_out": true}, {"lights_out": "battery"}, {"talk": "lamp_out", "at": [-13.4, 159.4], "hear": 40}, {"goal_done": "battery"}, {"goal": "start", "at": [0, 204], "by": [[-16.5, 178], [-20, 178], [-21.5, 173], [-26, 172], [-32, 220], [0, 216]]}]},
   {"id": "torch", "when": {"tied": "torch"}, "do": [{"talk": "torch_left", "at": [-13.4, 159.4], "hear": 8}]},
   {"id": "fitted", "when": {"fitted": "post_van"}, "do": [{"goal_done": "battery"}, {"goal": "start", "at": [0, 204]}, {"talk": "double", "at": [0, 206.5], "hear": 14}]},
-  {"id": "runs", "when": {"runs": "post_van"}, "do": [{"goal_done": "start"}, {"goal": "out", "at": [0, 570]}, {"tide": 4}]},
+  {"id": "runs", "when": {"runs": "post_van"}, "do": [{"goal_done": "start"}, {"goal": "out", "at": [0, 570], "by": [[0, 222], [0, 300], [0, 400], [0, 490]]}, {"tide": 4}]},
   {"id": "past", "when": {"enters": ["all_up", "past"]}, "do": [{"goal_done": "out"}, {"end": "through"}]}]
 }

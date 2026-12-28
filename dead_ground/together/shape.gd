@@ -32,7 +32,7 @@ const VIEW := {
 	"doors": {"*": {"open": "b", "locked": "b", "broken": "b", "barred?": "b", "harm?": "n", "bags?": "n", "wrecked?": "b"}},
 	"at_hand": "?hand",
 	"orders": [{"id": "t", "state": "t", "why": "l"}, 24],
-	"goals": [{"id": "t", "text": "l", "done": "b", "at?": "p"}, 60],
+	"goals": [{"id": "t", "text": "l", "done": "b", "at?": "p", "on?": "n"}, 60],
 	"offers": [{"id": "t", "label": "l"}, 20],
 	"choice": "?choice"}
 const PARTS := {
@@ -44,7 +44,7 @@ const PARTS := {
 	"counter": {"men": ["t", 40], "draft": {"*": "t"}, "price": "n", "rubles": "n", "to_place": ["t", 40], "ready": "b"}}
 const NEWS := {
 	"came": {"who": "seat"}, "left": {"who": "seat"},
-	"say": {"who": "t", "name": "t", "how": "t", "text": "l", "seconds": "n", "at": "p", "off": "n", "under?": "l"}, "noise": {"what": "t", "at": "p", "off": "n", "loud": "n"},
+	"say": {"who": "t", "name": "t", "how": "t", "text": "l", "seconds": "n", "at": "p", "off": "n", "under?": "l", "answers?": "b"}, "noise": {"what": "t", "at": "p", "off": "n", "loud": "n"},
 	"hit": {"who": "t", "at": "p", "by": "t"}, "shot": {"from": "p", "to": "p"}, "blood": {"at": "p"}, "found": {"thing": "thing", "count": "n"}, "no": {"text": "l"},
 	"down": {"who": "t"}, "up": {"who": "t"}, "dead": {"who": "t"}, "goal": {"id": "t"}, "break": {"what": "t", "at": "p"}, "throw": {"thing": "thing", "from": "p", "to": "p"},
 	"safe": {"what": "t", "at": "p"}, "back": {"text": "l"}, "tracks": {"points": ["track", 200], "all?": "b"}}

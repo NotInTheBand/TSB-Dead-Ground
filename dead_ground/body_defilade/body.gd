@@ -197,9 +197,45 @@ func door(id: String, open: bool) -> void:
 	if open and d.game != null and names.can("doors"):
 		var all = names.script("world/village_doors.gd").current
 		if is_instance_valid(all):
+			d.leaf = _leaf_of(d, all)
 			all.open(d.game, ground((d.from + d.to) / 2.0), false)
 	for m in men.values():
 		m.again()
+
+
+## How the leaf of a door hangs now, as [picture of all leaves, which one, how], or null.
+func _leaf_of(d: Dictionary, all) -> Variant:
+	if not names.can("leaves"):
+		return null
+	var leaves = all.leaf_mmi.get(d.game.key)
+	if not leaves is MultiMeshInstance3D or leaves.multimesh == null or d.game.row < 0 or d.game.row >= leaves.multimesh.instance_count:
+		return null
+	return [leaves, d.game.row, all._drawn(d.game)]
+
+
+## Doors that opened where the player doesn't look are drawn shut until they know better. `known`: the doors of a view.
+func show_doors(known: Dictionary, all_of_them := false) -> void:
+	for id in doors:
+		var d: Dictionary = doors[id]
+		if d.get("leaf") == null:
+			continue
+		if all_of_them or known.get(id, {}).get("open", false) or known.get(id, {}).get("broken", false):
+			d.leaf = null
+			var all = names.script("world/village_doors.gd").current
+			if is_instance_valid(all):
+				all._put(d.game)
+
+
+## In every picture, after the game has moved its own.
+func keep_doors() -> void:
+	for d in doors.values():
+		var leaf = d.get("leaf")
+		if leaf == null:
+			continue
+		if is_instance_valid(leaf[0]) and leaf[1] < leaf[0].multimesh.instance_count:
+			leaf[0].multimesh.set_instance_transform(leaf[1], leaf[2])
+		else:
+			d.leaf = null
 
 
 func is_inside(at: Vector2) -> String:
@@ -288,6 +324,14 @@ func struck() -> Dictionary:
 	return out
 
 
+## Every soldier that is under our rules, also those who wait and those who are dead.
+func everybody() -> Array:
+	var out: Array = _waiting + _free.infected + _free.hero.values()
+	for m in men.values() + _corpses:
+		out.append(m.body_of())
+	return out.filter(func(s) -> bool: return is_instance_valid(s))
+
+
 ## True the first time: whoever is put here again has his squad already.
 func is_new(s) -> bool:
 	var first: bool = not _alone.has(s)
@@ -297,6 +341,7 @@ func is_new(s) -> bool:
 
 ## Everybody as they were before, on every way out.
 func let_go() -> void:
+	show_doors({}, true)
 	for m in men.values() + _corpses:
 		m.give_back()
 	men = {}

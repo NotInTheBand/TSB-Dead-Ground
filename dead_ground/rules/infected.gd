@@ -12,7 +12,7 @@ static func add(w, e: Dictionary) -> Dictionary:
 		"state": "dead" if e.get("dead", false) else ("lying" if e.get("lying", false) else "idle"), "doubt": e.get("dead", false), "health": float(kind.health), "ears": float(kind.ears),
 		"home": at, "home_facing": float(e.get("facing", 0.0)), "inside": w.body.is_inside(at), "sits": look.get("sits", false),
 		"left": 0.0, "wait": 0.0, "place": at, "target": "", "last": at, "lost": 0.0, "sure": 0.0, "reel": 0.0, "reach": 0.0,
-		"groan": 1.0, "strong": 0.0, "drift": _between(w, kind.drift_every), "door": "", "quick": false, "tried": 0.0, "hunted": 0.0, "pace": _between(w, kind.paces) * (w.numbers.fight.limps if look.get("limps", false) else 1.0)}
+		"groan": 1.0, "strong": 0.0, "drift": _between(w, kind.drift_every), "door": "", "quick": false, "tried": 0.0, "hunted": 0.0, "heard": 0.0, "pace": _between(w, kind.paces) * (w.numbers.fight.limps if look.get("limps", false) else 1.0)}
 	w.s.infected[i.id] = i
 	w.snow.begin(w, i.id, at, float(e.get("snow", 1.0)))
 	w.body.put(i.id, "infected", at, i.facing, look)
@@ -81,6 +81,28 @@ static func hear(w, i: Dictionary, at: Vector2, far: float, loud: float, by: Str
 	i.tried = 0.0
 
 
+## The course sends somebody somewhere, as if to a noise that nobody else heard: whoever stands or wanders, not whoever is after
+## somebody or lies there. `heard`: how far their feet can be heard on the way. With a `door` they throw themselves against it for
+## so many seconds, from whatever side they are on, and go back to where they stood. They learn nothing about the players by it.
+static func send(w, id: String, to: Vector2, heard := 0.0, door := "", seconds := 8.0) -> void:
+	var i = w.s.infected.get(id)
+	if i == null or not i.state in ["idle", "come", "linger"] or w.kinds[i.kind].has("mind"):
+		return
+	if i.state == "idle":
+		wake(w, i)
+	i.state = "come"
+	i.place = to
+	i.tried = 0.0
+	i.quick = false
+	i.heard = heard
+	i.wait = w.rng.randf_range(0.0, 1.5)      # never all with the same foot
+	if w.s.doors.has(door) and not w.s.doors[door].open:
+		i.state = "beat"
+		i.door = door
+		i.place = i.home
+		i.left = seconds
+
+
 ## How many a noise or a look can have woken at once. A blow always wakes.
 static func may_wake(w) -> bool:
 	var most: int = int(w.lv("awake")) * w.players.size()
@@ -138,7 +160,10 @@ static func tick(w, i: Dictionary, dt: float, think: bool) -> void:
 		i.groan -= dt
 		if i.groan <= 0.0:
 			i.groan = w.numbers.loud.groan_every * w.rng.randf_range(0.7, 1.4)
-			w.noise.only_players(w, "groan", i.at, w.numbers.loud.groan, i.id)
+			if i.heard > 0.0 and i.state == "come":
+				w.noise.only_players(w, "shuffle", i.at, i.heard, i.id)
+			else:
+				w.noise.only_players(w, "groan", i.at, w.numbers.loud.groan, i.id)
 	if think and i.state != "grab":
 		_think(w, i, dt * 5.0)
 
@@ -228,6 +253,7 @@ static func _linger(w, i: Dictionary, kind: Dictionary) -> void:
 			i.left = 45.0
 			return
 	i.state = "linger"
+	i.heard = 0.0
 	i.left = _between(w, kind.linger)
 	i.target = ""
 	w.body.stop(i.id)
@@ -399,6 +425,8 @@ static func die(w, i: Dictionary, by: String) -> void:
 	i.state = "dead"
 	i.health = 0.0
 	w.count.killed += 1
+	if w.s.heroes.has(by) or w.guests.any(func(g): return g.get("KIND") == "crew" and g.hired.m.has(by)):
+		w.count.ours += 1
 	w.body.stop(i.id)
 	w.act(i.id, "fall", 1.0)
 	w.noise.make(w, "fall", i.at, w.numbers.loud.fall, i.id)

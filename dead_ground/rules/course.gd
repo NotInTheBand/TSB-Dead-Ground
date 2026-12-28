@@ -1,6 +1,9 @@
 extends RefCounted
 ## How a scene goes on: entries that wait for something and then do something, each once. And the talks.
 
+const BY := 4.5				# metres at which a place on the way to a goal counts as passed
+const BY_CAR := 14.0
+
 
 static func setup(w) -> void:
 	w.s.course = {}         # entry -> when it came, by `clock`
@@ -19,6 +22,7 @@ static func did(w, id: String, h: Dictionary) -> void:
 
 static func tick(w, dt: float) -> void:
 	w.s.clock += dt
+	_pass_by(w)
 	for e in w.scene.get("course", []):
 		if w.s.course.has(e.id):
 			continue
@@ -111,10 +115,20 @@ static func do(w, all: Array, who: String) -> void:
 		elif d.has("goal"):
 			if not w.s.goals.any(func(g): return g.id == d.goal):
 				w.s.goals.append({"id": d.goal, "text": d.get("text", w.words.get("goals", {}).get(d.goal, d.goal)), "done": false})
-				for k in ["at", "spot", "spot_after"]:
+				for k in ["at", "by", "spot", "spot_after"]:
 					if d.has(k):
 						w.s.goals[-1][k] = d[k]
 				w.tell_all({"kind": "goal", "id": d.goal})
+		elif d.has("goal_gone"):
+			w.s.goals = w.s.goals.filter(func(g): return g.id != d.goal_gone)
+		elif d.has("goal_says"):
+			# the same goal, told anew: how far it has come
+			for g in w.s.goals:
+				if g.id == d.goal_says and g.text != d.text:
+					g.text = d.text
+					if d.has("at"):
+						g.at = d.at
+					w.tell_all({"kind": "goal", "id": g.id})
 		elif d.has("goal_done"):
 			for g in w.s.goals:
 				if g.id == d.goal_done and not g.done:
@@ -122,6 +136,12 @@ static func do(w, all: Array, who: String) -> void:
 					w.tell_all({"kind": "goal", "id": g.id})
 		elif d.has("rise"):
 			w.infected.rise(w, d.rise)
+		elif d.has("walk_to"):
+			var to = w.from_plain(d.get("to", [0, 0]))
+			for n in d.walk_to.size():
+				# beside each other, not on one spot
+				var at: Vector2 = to if n == 0 else w.body.nearest(to, to + Vector2.from_angle(n * 2.4) * 0.9 * sqrt(n))
+				w.infected.send(w, d.walk_to[n], at, float(d.get("heard", 0.0)), d.get("door", ""), float(d.get("seconds", 8.0)))
 		elif d.has("noise"):
 			w.noise.make(w, d.noise[0], Vector2(d.noise[1], d.noise[2]), float(d.get("loud", w.numbers.loud.get(d.noise[0], 25))), "scene")
 		elif d.has("sound"):
@@ -129,6 +149,8 @@ static func do(w, all: Array, who: String) -> void:
 			w.noise.only_players(w, d.sound[0], Vector2(d.sound[1], d.sound[2]), float(d.get("loud", 40.0)), "scene")
 		elif d.has("offer"):
 			w.s.offers.append({"id": d.offer, "label": d.label, "do": d.do})
+			if d.has("near"):
+				w.s.offers[-1].near = d.near		# [x, z, metres]: only whoever stands there is asked
 		elif d.has("flag"):
 			w.s.flags[d.flag] = true
 		elif d.has("lights_out"):
@@ -158,8 +180,61 @@ static func goals(w, h: Dictionary) -> Array:
 				e.at = w.plain(w.s.spots[g.spot].at)
 			elif g.get("at") is Array and g.at.size() == 2 and g.at.all(func(x): return x is float or x is int):
 				e.at = [float(g.at[0]), float(g.at[1])]
+				var next = _next_by(g)
+				if next != null:
+					e.at = [float(next[0]), float(next[1])]
+					var on := 0.0		# from there to the goal, so that the number beside the mark is the whole way
+					var last := w.from_plain(e.at) as Vector2
+					for n in range(int(g.get("passed", 0)) + 1, g.by.size()):
+						var q := Vector2(g.by[n][0], g.by[n][1])
+						on += last.distance_to(q)
+						last = q
+					e.on = snappedf(on + last.distance_to(Vector2(g.at[0], g.at[1])), 1.0)
 		out.append(e)
+	for g in w.guests:
+		if g.has_method("own_goals"):
+			out.append_array(g.own_goals(h))		# what only this player needs just now: [{id, text, done, at}]
 	return out
+
+
+## A goal behind corners has a way there (`by`: places one after another), and the mark stands at the next of them.
+static func _next_by(g: Dictionary):
+	var by = g.get("by")
+	var n = g.get("passed", 0)
+	if not by is Array or not (n is int or n is float) or n < 0 or n >= by.size():
+		return null
+	var p = by[int(n)]
+	return p if p is Array and p.size() == 2 and p.all(func(x): return x is float or x is int) else null
+
+
+## Whoever comes by one of these places has passed it and all before it, for everybody. Not through a wall. Whoever strays
+## back to an earlier one is led on from there.
+static func _pass_by(w) -> void:
+	for g in w.s.goals:
+		if g.done or not g.get("by") is Array:
+			continue
+		for n in range(g.by.size() - 1, -1, -1):
+			var p = g.by[n]
+			if not (p is Array and p.size() == 2 and p.all(func(x): return x is float or x is int)):
+				continue
+			var at := Vector2(p[0], p[1])
+			if w.s.heroes.values().any(func(h): return h.state == "up" and _is_by(w, h, at)):
+				g.passed = n + 1
+				break
+			# whoever cuts the corner needn't go back for it: the next place is in the open before them, and nearer than from here
+			if n == int(g.get("passed", 0)):
+				var q = g.by[n + 1] if n + 1 < g.by.size() else g.get("at")
+				if q is Array and q.size() == 2 and q.all(func(x): return x is float or x is int):
+					var on := Vector2(q[0], q[1])
+					if w.s.heroes.values().any(func(h): return h.state == "up" and h.at.distance_to(on) < at.distance_to(on) - 2.0 and h.at.distance_to(at) < 30.0 and w.body.sees(h.at, on)):
+						g.passed = n + 1
+						break
+
+
+static func _is_by(w, h: Dictionary, at: Vector2) -> bool:
+	if h.get("car", "") != "":
+		return h.at.distance_to(at) < BY_CAR
+	return h.at.distance_to(at) < BY and w.body.sees(h.at, at)
 
 
 static func end(w, how: String) -> void:
@@ -197,11 +272,15 @@ static func choose(w, h: Dictionary, id: String, n: int) -> String:
 		_answer(w, q, n)
 		return ""
 	for o in w.s.offers:
-		if o.id == id:
+		if o.id == id and is_asked(w, h, o):
 			w.s.offers.erase(o)
 			do(w, o.do, h.id)
 			return ""
 	return "Nobody asked that"
+
+
+static func is_asked(w, h: Dictionary, o: Dictionary) -> bool:
+	return not o.has("near") or h.at.distance_to(w.from_plain([o.near[0], o.near[1]])) <= float(o.near[2])
 
 
 static func _answer(w, q: Dictionary, n: int) -> void:

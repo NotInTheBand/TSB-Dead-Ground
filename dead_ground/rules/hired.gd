@@ -154,7 +154,8 @@ func order(hero: String, who: Array, what: String, to: Variant = Vector2.INF, ta
 			now.watch = false
 		# Only the nearest one answers for all. The others nod.
 		if i == 0:
-			barks.answer(man, SAID.get(what, what), "say" if now.fire else "whisper")
+			# sent away, he doesn't say that he stays
+			barks.answer(man, "watch" if what == "hold" and w.at(man).distance_to(now.at) > 4.0 else SAID.get(what, what), "say" if now.fire else "whisper")
 		else:
 			w.tell("nod", {"who": man})
 		i += 1

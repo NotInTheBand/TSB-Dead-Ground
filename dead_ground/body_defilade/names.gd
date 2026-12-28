@@ -25,6 +25,8 @@ const PARTS := {
 	"chosen": [{"ui/command.gd": ["selected_men", "selected_vehicles"]}, ["command"]],
 	"houses": [{"world/arena.gd": ["buildings"], "world/building.gd:Building": ["rect", "fallen"]}, []],
 	"doors": [{"world/village_doors.gd": ["current", "doors", "open"], "world/village_doors.gd:Door": ["id", "centre", "along", "shut", "shown"]}, []],
+	"leaves": [{"world/village_doors.gd": ["current", "leaf_mmi", "_put", "_drawn"], "world/village_doors.gd:Door": ["row", "key"]}, []],
+	"around": [{}, ["vehicles"]],
 	"smoke": [{}, ["smoke_blocks"]],
 	"follows": [{}, ["stop_follow_camera"]],
 	"menu": [{"ui/pause_menu.gd": ["open", "is_open"]}, ["pause_menu"]],

@@ -235,6 +235,32 @@ func key(id: String, x: float, y: float, s: String, o := {}) -> int:
 	return w
 
 
+## On or off: a filled box with "on", an empty one with "off". `r` is its right edge. Gives back how wide it is.
+func onoff(id: String, r: float, y: float, h: float, on: bool, letters: int, c: Color) -> int:
+	var yes: String = look.say("hints.on")
+	var no: String = look.say("hints.off")
+	var w: int = maxi(look.wide(yes, letters, true), look.wide(no, letters, true)) + 10
+	var high: int = mini(int(h), look.lh(letters) + 2)
+	y += roundi((h - high) / 2.0)
+	plate(r - w, y, w, high, c if on else look.INK, c if on else look.OLD_BAR, {"line": 1, "cut": 3, "open": true})
+	text(id, r - w, y, w, high, yes if on else no, letters, {"bold": true, "a": "center", "c": look.INK if on else look.SOFT})
+	return w
+
+
+## Four corners round a face: the camera follows this one.
+func corners(x: float, y: float, w: float, h: float, times := 1.0) -> void:
+	var side := roundf(minf(w, h) * 0.24)
+	var d := 3.0 * times
+	var a := Vector2(x + d, y + d) - _at
+	var b := Vector2(x + w - d, y + h - d) - _at
+	for q in [[a, 1, 1], [Vector2(b.x, a.y), -1, 1], [b, -1, -1], [Vector2(a.x, b.y), 1, -1]]:
+		_do.append([5, PackedVector2Array([q[0] + Vector2(0, side * q[2]), q[0], q[0] + Vector2(side * q[1], 0)]), times])
+
+
+func shape(points: Array, c: Color) -> void:
+	_do.append([6, PackedVector2Array(points.map(func(q: Vector2) -> Vector2: return q - _at)), c])
+
+
 func spot(id: String, x: float, y: float, w: float, h: float) -> void:
 	spots[id] = Rect2(x, y, w, h)
 
@@ -252,6 +278,13 @@ func _draw() -> void:
 			2: draw_rect(d[1], d[2])
 			3: draw_rect((d[1] as Rect2).grow(-d[3] / 2.0), d[2], false, d[3])
 			4: draw_texture_rect_region(d[1], d[2], d[3], d[4])
+			5:
+				# square ends, also at the bend, like the art team's
+				for k in [[look.RING_DARK, 6.0 * d[2], 0.9], [look.RING, 2.6 * d[2], 1.0]]:
+					var half := Vector2(k[1], k[1]) / 2.0
+					draw_rect(Rect2(d[1][0], Vector2.ZERO).expand(d[1][1]).grow_individual(half.x, half.y, half.x, half.y), Color(k[0], k[2]))
+					draw_rect(Rect2(d[1][2], Vector2.ZERO).expand(d[1][1]).grow_individual(half.x, half.y, half.x, half.y), Color(k[0], k[2]))
+			6: draw_colored_polygon(d[1], d[2])
 
 
 # ---------- the mouse

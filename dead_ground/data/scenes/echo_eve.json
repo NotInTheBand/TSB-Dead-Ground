@@ -4,7 +4,8 @@
  "size": [-230, -60, 90, 60],
  "light": {
   "hour": 16.5,
-  "dark": 0.35
+  "dark": 0.35,
+  "night": true
  },
  "start": [[-10, 2, 3.142], [-10, 4, 3.142], [-10, 6, 3.142], [-10, 0, 3.142]],
  "ground": [
@@ -54,12 +55,6 @@
   {"id": "house_6", "name": "", "rect": [-196, -36, 16, 12], "enter": false, "height": 5.5, "rooms": []},
   {"id": "house_7", "name": "", "rect": [-196, 14, 16, 12], "enter": false, "height": 5.5, "rooms": []}
  ],
- "doors": [
-  {"id": "gate_town", "from": [-32, -8], "to": [-33, 1.3], "open": true, "kind": "gate", "label": "The wire at the gate", "hides": false, "strength": 120, "swings": [6, 12]},
-  {"id": "wire_corner", "from": [-32, -8], "to": [-27.5, -22.5], "kind": "wire", "label": "The wire", "hides": false, "strength": 80},
-  {"id": "wire_gap", "from": [-29.8, 9.5], "to": [-28.8, 14.5], "kind": "wire", "label": "The wire", "hides": false, "strength": 80},
-  {"id": "gate_south", "from": [31.8, 8.5], "to": [23.6, 20], "kind": "gate", "label": "The south gate", "hides": false, "strength": 160, "swings": [3, 3]}
- ],
  "props": [
   {"id": "tent_1", "kind": "tent", "at": [-17.5, -16.6], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
   {"id": "tent_2", "kind": "tent", "at": [-5.800000000000001, -16.6], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
@@ -81,14 +76,17 @@
   {"id": "wire_2_1", "kind": "wire", "at": [-4.15, 24.0], "size": [46.7, 0.6], "height": 1.1, "turn": 0.0, "blocks": "walk"},
   {"id": "wire_2_2", "kind": "wire", "at": [21.4, 22.0], "size": [5.95, 0.6], "height": 1.1, "turn": -0.738, "blocks": "walk"},
   {"id": "post_1", "kind": "lamp_post", "at": [-30.4, -8.6], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
-  {"id": "post_2", "kind": "lamp_post", "at": [-31, 3.4], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
-  {"id": "post_3", "kind": "lamp_post", "at": [-26.6, -20.6], "size": [0.3, 0.3], "height": 4.7, "turn": 1, "blocks": "walk"},
-  {"id": "post_4", "kind": "lamp_post", "at": [-27.6, 16.4], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
-  {"id": "post_5", "kind": "lamp_post", "at": [0.5, -9], "size": [0.3, 0.3], "height": 4.7, "turn": 0, "blocks": "walk"},
-  {"id": "post_6", "kind": "lamp_post", "at": [25, 7.6], "size": [0.3, 0.3], "height": 4.7, "turn": -1.6, "blocks": "walk"},
+  {"id": "post_2", "kind": "lamp_post", "at": [0.5, -9], "size": [0.3, 0.3], "height": 4.7, "turn": 0, "blocks": "walk"},
+  {"id": "post_3", "kind": "lamp_post", "at": [25, 7.6], "size": [0.3, 0.3], "height": 4.7, "turn": -1.6, "blocks": "walk"},
   {"id": "mast", "kind": "mast", "at": [-8.4, -0.6], "size": [0.4, 0.4], "height": 7, "turn": 0, "blocks": "walk"},
   {"id": "arms", "kind": "table", "at": [-9.6, 1.2], "size": [1.8, 0.8], "height": 0.8, "turn": 0, "blocks": "walk"},
-  {"id": "boxes", "kind": "crates", "at": [0, 9.8], "size": [2.2, 1.2], "height": 0.9, "turn": 0, "blocks": "walk"}
+  {"id": "boxes", "kind": "crates", "at": [0, 9.8], "size": [2.2, 1.2], "height": 0.9, "turn": 0, "blocks": "walk", "counted": true}
+ ],
+ "doors": [
+  {"id": "gate_town", "from": [-32, -8], "to": [-33, 1.3], "open": true, "kind": "gate", "label": "The wire at the gate", "hides": false, "strength": 120, "swings": [6, 12]},
+  {"id": "wire_corner", "from": [-32, -8], "to": [-27.5, -22.5], "kind": "wire", "label": "The wire", "hides": false, "strength": 80},
+  {"id": "wire_gap", "from": [-29.8, 9.5], "to": [-28.8, 14.5], "kind": "wire", "label": "The wire", "hides": false, "strength": 80},
+  {"id": "gate_south", "from": [31.8, 8.5], "to": [23.6, 20], "kind": "gate", "label": "The south gate", "hides": false, "strength": 160, "swings": [3, 3]}
  ],
  "spots": [
   {"id": "stove", "kind": "stove", "at": [0, 0], "label": "The stove", "seconds": 3},
@@ -105,37 +103,44 @@
  "tide": {
   "budget": 0
  },
+ "next": "echo_home",
  "crew": {
   "words": "echo_words",
   "hits": 0.25,
-  "levels": {"easy": {"send": 0.45, "awake": 6, "awake_more": 3, "hits": 1.5, "hurts": 0.4}, "normal": {"send": 0.75, "awake": 12, "awake_more": 4, "hits": 1.2, "hurts": 0.7}},
+  "levels": {"easy": {"send": 0.45, "awake": 6, "awake_more": 3, "hits": 1.5, "hurts": 0.4}, "normal": {"send": 0.65, "awake": 10, "awake_more": 4, "hits": 1.2, "hurts": 0.7}},
   "points": {"gate_town": [-32, -4], "watch_post": [-28, -13], "yard": [-8, 9]},
-  "folk": {"marsh": {"at": [-21, 2], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "doyle": {"at": [-35.5, -7], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier"}}, "gate_1": {"at": [-29.5, -9], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "gate_2": {"at": [-30.5, 2.5], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "corner_1": {"at": [-26.5, -12], "side": "west", "facing": 3.6, "look": {"clothes": "soldier"}}, "corner_2": {"at": [-25, -14.5], "side": "west", "facing": 3.8, "look": {"clothes": "soldier"}}, "wire_1": {"at": [-26.5, 11], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "wire_2": {"at": [-25.5, 14], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "south_1": {"at": [28, 9.5], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}, "south_2": {"at": [26.5, 14], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}}
+  "folk": {"marsh": {"at": [-21, 2], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "doyle": {"at": [-35.5, -7], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier", "weapon": "hands"}}, "gate_1": {"at": [-29.5, -9], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "gate_2": {"at": [-30.5, 2.5], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "corner_1": {"at": [-26.5, -12], "side": "west", "facing": 3.6, "look": {"clothes": "soldier"}}, "corner_2": {"at": [-25, -14.5], "side": "west", "facing": 3.8, "look": {"clothes": "soldier"}}, "wire_1": {"at": [-26.5, 11], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "wire_2": {"at": [-25.5, 14], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "south_1": {"at": [28, 9.5], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}, "south_2": {"at": [26.5, 14], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}}
  },
  "course": [
-  {"id": "begin", "when": {"after": 1}, "do": [{"talk": "marsh", "at": [-21, 2], "hear": 60}, {"talk": "prep", "at": [-21, 2], "hear": 60}, {"goal": "hold", "text": "Hold Echo", "at": [-21, 2]}, {"goal": "arms", "text": "Take a pistol and a torch", "at": [-9.6, 1.9]}, {"gives": [["spade", 1], ["dressing", 1]]}]},
+  {"id": "begin", "when": {"after": 1}, "do": [{"talk": "prep_arms", "at": [-21, 2], "hear": 60}, {"talk": "marsh", "at": [-21, 2], "hear": 60}, {"talk": "prep", "at": [-21, 2], "hear": 60}, {"goal": "hold", "text": "A box of rounds to each side: gate, corner, gap, south gate"}, {"goal": "arms", "text": "Take a pistol and a torch", "at": [-9.6, 1.9]}, {"gives": [["spade", 1], ["dressing", 1]]}]},
   {"id": "armed", "when": {"done": "arms_table"}, "do": [{"goal_done": "arms"}]},
-  {"id": "ready", "when": {"after": 119}, "do": [{"goal_done": "arms"}, {"gives": [["pistol", 1], ["pistol_rounds", 16]], "lacking": true}, {"gives": [["torch", 1]], "lacking": true}, {"keep": true}]},
-  {"id": "two", "when": {"after": 120}, "do": [{"hold_fire": true}, {"press": true}, {"talk": "marsh_calls", "at": [-21, 2], "hear": 60}, {"come": [{"id": "first_1", "at": [-75, -6], "to": [-26, -4], "look": {"clothes": "work_yellow"}}, {"id": "first_2", "at": [-78, -4], "to": [-26, -4], "look": {"clothes": "coat_white"}}]}]},
+  {"id": "ready", "when": {"after": 19, "from": "town_dark"}, "do": [{"goal_done": "arms"}, {"goal_gone": "arms"}, {"gives": [["pistol", 1], ["pistol_rounds", 16]], "lacking": true}, {"gives": [["torch", 1]], "lacking": true}, {"keep": true}]},
+  {"id": "all_brought", "when": {"boxes_out": true, "after": 75}, "do": [{"flag": "dusk"}]},
+  {"id": "dusk", "when": {"after": 100}, "do": [{"flag": "dusk"}]},
+  {"id": "town_dark", "when": {"flag": "dusk"}, "do": [{"lights_out": "town"}, {"talk": "town_dark", "at": [-21, 2], "hear": 60}]},
+  {"id": "two", "when": {"after": 20, "from": "town_dark"}, "do": [{"goal_says": "hold", "text": "Hold Echo: somebody comes from the town", "at": [-28, -3]}, {"hold_fire": true}, {"press": true}, {"talk": "marsh_calls", "at": [-21, 2], "hear": 60}, {"come": [{"id": "first_1", "at": [-75, -6], "to": [-26, -4], "look": {"clothes": "work_yellow"}}, {"id": "first_2", "at": [-78, -4], "to": [-26, -4], "look": {"clothes": "coat_white"}}]}]},
   {"id": "doyle_goes", "when": {"near": ["first_1", [-62, -5], 9]}, "do": [{"talk": "doyle_goes", "at": [-35.5, -7], "hear": 30}, {"medic": "goes", "to": "first_1"}]},
   {"id": "two_down", "when": {"fallen": ["first_1", "first_2"]}, "do": []},
   {"id": "soon", "when": {"after": 20, "from": "two_down"}, "do": [{"flag": "bus"}]},
   {"id": "latest", "when": {"after": 80, "from": "two"}, "do": [{"flag": "bus"}]},
   {"id": "bus", "when": {"flag": "bus"}, "do": [{"rides": "bus", "id": "the_bus", "from": [-118, -6], "to": [-58, -6], "speed": 8}]},
   {"id": "horn", "when": {"rode": "the_bus"}, "do": [{"come": [{"id": "bus_driver", "at": [-53.4, -6], "lying": true, "look": {"clothes": "work_blue"}}]}, {"horn": true}, {"send": 7, "each_more": 2, "from": [[-58, -3.6], [-60, -8.6]], "to": [-26, -4], "within": 40}, {"send": 3, "each_more": 1, "from": [[-60, -8.6]], "to": [-25, -13], "within": 20}]},
-  {"id": "horn_heard", "when": {"after": 4, "from": "horn"}, "do": [{"talk": "horn", "at": [-21, 2], "hear": 60}]},
+  {"id": "horn_heard", "when": {"after": 4, "from": "horn"}, "do": [{"goal_says": "hold", "text": "Hold Echo: the horn of the bus calls them", "at": [-28, -3]}, {"talk": "horn", "at": [-21, 2], "hear": 60}]},
   {"id": "horn_off", "when": {"after": 0, "from": "horn", "sounds": false}, "do": [{"talk": "horn_off", "at": [-21, 2], "hear": 60}]},
   {"id": "quiet", "when": {"after": 62, "from": "horn", "left": 1}, "do": [{"flag": "quiet"}]},
   {"id": "quiet_latest", "when": {"after": 130, "from": "horn"}, "do": [{"flag": "quiet"}]},
-  {"id": "pause", "when": {"flag": "quiet"}, "do": [{"talk": "base_once", "at": [-17.5, -8.6], "hear": 30}]},
-  {"id": "many", "when": {"after": 40, "from": "pause"}, "do": [{"lights_out": "town"}, {"talk": "town_dark", "at": [-21, 2], "hear": 60}, {"send": 10, "each_more": 3, "from": [[-74, -8], [-76, -2], [-72, -14]], "to": [-26, -4], "within": 14}]},
+  {"id": "pause", "when": {"flag": "quiet"}, "do": [{"goal_says": "hold", "text": "Hold Echo: quiet for now. More will come", "at": [-22, -3]}, {"talk": "base_once", "at": [-17.5, -8.6], "hear": 30}]},
+  {"id": "one_of_ours", "when": {"after": 30, "from": "horn"}, "do": [{"come": [{"id": "near_1", "at": [-16, 21.5], "to": "player", "look": {"clothes": "coat_green"}}]}, {"noise": ["scream", -16, 21], "loud": 30}]},
+  {"id": "another", "when": {"after": 64, "from": "many"}, "do": [{"come": [{"id": "near_2", "at": [-14, -21], "to": "player", "look": {"clothes": "soldier"}}]}, {"noise": ["scream", -14, -21], "loud": 30}]},
+  {"id": "alone", "when": {"after": 16, "from": "pause"}, "do": [{"come": [{"id": "lone", "at": [-33, 19], "to": "player", "look": {"clothes": "coat_brown"}}]}, {"noise": ["scream", -30, 16], "loud": 40}]},
+  {"id": "many", "when": {"after": 32, "from": "pause"}, "do": [{"goal_says": "hold", "text": "Hold Echo: many come to the gate", "at": [-28, -3]}, {"send": 10, "each_more": 3, "from": [[-74, -8], [-76, -2], [-72, -14]], "to": [-26, -4], "within": 14}]},
   {"id": "many_more", "when": {"after": 0, "from": "many", "sounds": true}, "do": [{"send": 12, "from": [[-74, -8], [-76, -2], [-72, -14], [-62, -28], [-58, -34]], "to": [-26, -4], "within": 70}]},
-  {"id": "behind", "when": {"after": 40, "from": "many"}, "do": [{"send": 9, "each_more": 3, "from": [[-62, -28], [-58, -34]], "to": [-25, -13], "within": 12}, {"medic": "turns"}]},
+  {"id": "behind", "when": {"after": 40, "from": "many"}, "do": [{"send": 9, "each_more": 3, "from": [[-62, -28], [-58, -34]], "to": [-25, -13], "within": 12}, {"medic": "turns"}, {"goal_says": "hold", "text": "Hold Echo: they are at the gate and at the corner", "at": [-25, -9]}]},
   {"id": "car", "when": {"after": 88, "from": "many"}, "do": [{"talk": "car", "at": [-21, 2], "hear": 60}, {"rides": "small_car", "id": "the_car", "from": [-90, 14], "to": [-20.0, 15.6], "speed": 15, "breaks": "wire_gap"}, {"send": 9, "each_more": 2, "from": [[-66, 24], [-62, 30]], "to": [-24, 12], "within": 10}]},
-  {"id": "dark", "when": {"rode": "the_car"}, "do": [{"lights_out": "echo"}, {"talk": "lights_out", "at": [-21, 2], "hear": 60}]},
+  {"id": "dark", "when": {"rode": "the_car"}, "do": [{"goal_says": "hold", "text": "Hold Echo: the wire is down at the gap", "at": [-24, 11]}, {"lights_out": "echo"}, {"talk": "lights_out", "at": [-21, 2], "hear": 60}]},
   {"id": "few", "when": {"after": 130, "from": "many", "left": 9}, "do": [{"flag": "east"}]},
   {"id": "long", "when": {"after": 240, "from": "many"}, "do": [{"flag": "east"}]},
-  {"id": "east", "when": {"flag": "east"}, "do": [{"noise": ["shot", 66, -18], "loud": 90}, {"run": {"belova": {"at": [70, -20.0], "side": "ru", "look": {"model": "woman_a", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": "", "to": [29, 15], "look_to": -0.5}, "zakhar": {"at": [72, -21.5], "side": "ru", "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}, "name": "", "to": [27, 11], "look_to": -0.5}, "timur": {"at": [74, -23.0], "side": "ru", "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}, "name": "", "to": [29, 10], "look_to": -0.5}, "lyosha": {"at": [76, -20.0], "side": "ru", "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}, "name": "", "to": [25, 14], "look_to": -0.5}, "kostya": {"at": [78, -21.5], "side": "ru", "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}, "name": "", "to": [24, 17], "look_to": -0.5}, "lapin": {"at": [80, -23.0], "side": "ru", "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}, "name": "", "to": [22, 12], "look_to": -0.5}}}, {"talk": "russians", "at": [28, 12], "hear": 90}, {"send": 12, "from": [[84, -24], [88, -20]], "to": [28, 13], "within": 12}]},
+  {"id": "east", "when": {"flag": "east"}, "do": [{"goal_says": "hold", "text": "Hold Echo: the last ones. Russians come in at the south gate, hold your fire there", "at": [24, 11]}, {"noise": ["shot", 66, -18], "loud": 90}, {"run": {"belova": {"at": [70, -20.0], "side": "ru", "look": {"model": "woman_a", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "name": "", "to": [29, 15], "look_to": -0.5}, "zakhar": {"at": [72, -21.5], "side": "ru", "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}, "name": "", "to": [27, 11], "look_to": -0.5}, "timur": {"at": [74, -23.0], "side": "ru", "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35", "weapon": "machinegun"}, "name": "", "to": [29, 10], "look_to": -0.5}, "lyosha": {"at": [76, -20.0], "side": "ru", "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}, "name": "", "to": [25, 14], "look_to": -0.5}, "kostya": {"at": [78, -21.5], "side": "ru", "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}, "name": "", "to": [24, 17], "look_to": -0.5}, "lapin": {"at": [80, -23.0], "side": "ru", "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}, "name": "", "to": [22, 12], "look_to": -0.5}}}, {"talk": "russians", "at": [28, 12], "hear": 90}, {"send": 12, "from": [[84, -24], [88, -20]], "to": [28, 13], "within": 12}]},
   {"id": "opens", "when": {"after": 9, "from": "east"}, "do": [{"swing": "gate_south", "open": true}]},
   {"id": "last", "when": {"after": 35, "from": "east", "left": 0}, "do": [{"flag": "held"}]},
   {"id": "last_latest", "when": {"after": 120, "from": "east", "left": 3}, "do": [{"flag": "held"}]},
@@ -144,11 +149,8 @@
  ],
  "lights": [
   {"id": "lamp_1", "kind": "lamp", "at": [-30.4, -8.6], "high": 4.5, "reach": 26, "from": "echo"},
-  {"id": "lamp_2", "kind": "lamp", "at": [-31, 3.4], "high": 4.5, "reach": 24, "from": "echo"},
-  {"id": "lamp_3", "kind": "lamp", "at": [-26.6, -20.6], "high": 4.5, "reach": 20, "from": "echo"},
-  {"id": "lamp_4", "kind": "lamp", "at": [-27.6, 16.4], "high": 4.5, "reach": 22, "from": "echo"},
-  {"id": "lamp_5", "kind": "lamp", "at": [0.5, -9], "high": 4.5, "reach": 13, "from": "echo"},
-  {"id": "lamp_6", "kind": "lamp", "at": [25, 7.6], "high": 4.5, "reach": 20, "from": "echo"},
+  {"id": "lamp_2", "kind": "lamp", "at": [0.5, -9], "high": 4.5, "reach": 13, "from": "echo"},
+  {"id": "lamp_3", "kind": "lamp", "at": [25, 7.6], "high": 4.5, "reach": 20, "from": "echo"},
   {"id": "street_1", "kind": "lamp", "at": [-76, 2.4], "high": 5, "reach": 13, "from": "town"},
   {"id": "street_2", "kind": "lamp", "at": [-106, 2.4], "high": 5, "reach": 13, "from": "town"},
   {"id": "street_3", "kind": "lamp", "at": [-136, 2.4], "high": 5, "reach": 13, "from": "town"},
@@ -186,6 +188,7 @@
   "door": "gate_town",
   "before": [-42, -2],
   "inside": [-8, 9],
+  "groups_stand": [[-9.5, 6.5], [-4, 11.5], [-11.5, 11.5], [-5, 6]],
   "leave": [],
   "round": [-22, 34],
   "round_far": [60, 26],
@@ -196,8 +199,8 @@
   "groups": [
    {"after": 20, "many": 4},
    {"after": 50, "many": 5, "car": "small_car"},
-   {"after": 80, "many": 7, "car": "small_car", "bitten": 1, "falls": 100},
-   {"after": 110, "many": 4}
+   {"after": 65, "many": 7, "car": "small_car", "bitten": 1, "falls": 100},
+   {"after": 85, "many": 4}
   ]
  },
  "defence": {
@@ -206,6 +209,7 @@
   "box_rounds": 10,
   "boxes": {"at": [0, 8], "many": 4, "for_players": 32},
   "sides": {"gate": {"at": [-32, -4], "door": "gate_town", "men": ["gate_1", "gate_2"], "box": [-27.5, -4]}, "corner": {"at": [-29.5, -15], "door": "wire_corner", "men": ["corner_1", "corner_2"], "box": [-24.5, -12.7]}, "wire": {"at": [-29.3, 12], "door": "wire_gap", "men": ["wire_1", "wire_2"], "box": [-24, 12]}, "south": {"at": [28, 14], "door": "gate_south", "men": ["south_1", "south_2"], "box": [24, 11]}},
+  "runs": ["belova", "zakhar", "timur", "lyosha", "kostya", "lapin"],
   "crank": {"at": [-17, 19.8], "from": "echo", "seconds": 10, "gives": 30},
   "horn": {"by": "bus_driver", "at": [-53.4, -6], "loud": 60, "every": 2.5},
   "medic": {"who": "doyle", "gate": "gate_town", "stands": [-20, -1], "sits": [-17, 20.2], "turns": [-17, -7.8], "tells": "marsh"}

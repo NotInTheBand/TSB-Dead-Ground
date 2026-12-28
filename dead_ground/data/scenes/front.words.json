@@ -7,6 +7,8 @@
   "lone_russians": [["lone", "shout", "You brought them here. You brought them here!"]],
   "lone_answer": [["lone", "shout", "Say something. Something they couldn't say."]],
   "lone_open": [["lone", "near", "There were nine of us. Somebody knocked, and it was Harris. So I opened."]],
+  "truth_west": [["me", "near", "It isn't them. The dead get up. On both sides."], ["pryce", "near", "Wills got up. We thought he'd made it."], ["pryce", "shout", "Hold your fire! All of you!"]],
+  "truth_east": [["me", "near", "It isn't them. The dead get up. On both sides."], ["sadov", "near", "Ваня тоже встал. Мы думали, живой.", "Vanya got up, too. We thought he was alive."], ["sadov", "shout", "Не стрелять! Никому!", "Hold your fire! Everybody!"]],
   "bridge_west": [["pryce", "near", "They fired first. Yesterday, about four."], ["pryce", "near", "We heard a shot and Wills went down. What would you have done?"]],
   "bridge_east": [["sadov", "near", "Они начали. Вчера, в четыре.", "They started it. Yesterday, at four."], ["sadov", "near", "Был выстрел, и Ваня упал.", "There was a shot, and Vanya fell."]],
   "bridge_people": [["polina", "shout", "Не стреляйте! Please! Don't shoot!"]],

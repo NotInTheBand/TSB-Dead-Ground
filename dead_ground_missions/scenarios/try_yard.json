@@ -7,7 +7,7 @@
 	"minutes": 3,
 	"tried_with": [],
 	"needs": [],
-	"note": "For trying Dead Ground in the game: one person and ten of the infected on an open field. The part \"dead_ground\" is read by the mod Dead Ground, which does everything here. Without that mod nothing happens and the scenario says so.",
+	"note": "For trying Dead Ground in the game: one person and ten of the infected on an open field. The mod Dead Ground gets its part under \"with_mods\" and does everything here. Without that mod the page says what is missing.",
 	"map": {
 		"code": "W3-0C7T-R0H0W2-F-3PWJI",
 		"game": "0.1.261"
@@ -114,12 +114,16 @@
 			]
 		}
 	},
-	"dead_ground": {
-		"scene": "try_yard",
-		"at": "yard",
-		"heroes": {
-			"first": "hero"
-		},
-		"infected": "infected"
-	}
+	"with_mods": {
+		"dead_ground": {
+			"scene": "try_yard",
+			"at": "yard",
+			"heroes": {
+				"first": "hero"
+			},
+			"infected": "infected",
+			"level": "easy"
+		}
+	},
+	"saved_as": "notes"
 }

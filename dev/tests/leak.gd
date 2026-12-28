@@ -23,6 +23,9 @@ func _init() -> void:
 					w.wish(p.id, {"do": "look", "at": [rng.randf_range(-40, 40), rng.randf_range(-10, 200)]})
 				if rng.randf() < 0.02:
 					w.wish(p.id, {"do": "call"})
+			var before := {}
+			for id in w.body.bodies:
+				before[id] = w.body.where(id)
 			kit.run(w, 0.1)
 			for h in w.s.heroes.values():
 				if h.health < 50.0 and h.state != "down":
@@ -52,10 +55,11 @@ func _init() -> void:
 					if o.id != p.id and not v.seen.has(o.id) and me.at.distance_to(o.at) > 1.0 and text.contains(JSON.stringify(w.plain(o.at))):
 						if not told.any(func(e): return e.kind in ["shot", "throw", "hit"]):
 							exact += 1
-				# everything seen has to be in the cone and without a wall between
+				# everything seen has to be in the cone and without a wall between. Eyes look every 0.1 s, so somebody who
+				# runs round a corner may be one step behind it by now: where both were 0.1 s ago counts as well
 				if k % 5 == 0:
 					for id in v.seen:
-						if not w.body.sees(me.at, w.body.where(id)) and not w.body.sees(me.at + Vector2(0.3, 0.3), w.body.where(id)) and not w.body.sees(me.at - Vector2(0.3, 0.3), w.body.where(id)):
+						if not [me.at, me.at + Vector2(0.3, 0.3), me.at - Vector2(0.3, 0.3), before.get(p.id, me.at)].any(func(from): return w.body.sees(from, w.body.where(id)) or w.body.sees(from, before.get(id, w.body.where(id)))):
 							kit.ok("%s sees %s through a wall" % [p.id, id], false)
 	print("%d looks, %d places of unseen ones" % [looks, places])
 	kit.ok("no names of unseen infected: %s" % [names.keys()], names.is_empty())

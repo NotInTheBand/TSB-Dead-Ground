@@ -54,7 +54,7 @@ func tick(w, _dt: float) -> void:
 	# Whoever leaves their car on the road wants in, too
 	for p in town.people.all:
 		if p.state == "up" and not m.who.has(p.id) and p.id not in d.get("not", []):
-			m.who[p.id] = {"is": "comes", "since": w.time, "says": 0.0, "to": ""}
+			m.who[p.id] = {"is": "comes", "since": w.time, "says": 0.0, "to": "", "group": m.group}
 	var open: bool = w.s.doors[d.door].open or w.s.doors[d.door].broken
 	for id in m.who.keys():
 		var now: Dictionary = m.who[id]
@@ -69,7 +69,7 @@ func tick(w, _dt: float) -> void:
 		match now.is:
 			"comes":
 				_send(p, now, d.inside if open or _is_past(p.at) else d.before)
-				if p.at.distance_to(_v(d.inside)) < 5.0:
+				if p.at.distance_to(_v(d.inside)) < (8.0 if d.has("groups_stand") else 5.0):
 					now.is = "in"
 					now.since = w.time
 					m.in += 1
@@ -106,7 +106,7 @@ func _come(group: Dictionary) -> void:
 	var fear := float(town.people._d.fear.up[1]) + 6.0
 	var bitten := int(group.get("bitten", 0))
 	for id in town.people.bring(int(group.many), d.from, "", fear):
-		m.who[id] = {"is": "comes", "since": _w.time, "says": _w.time + 6.0 * _w.rng.randf(), "to": ""}
+		m.who[id] = {"is": "comes", "since": _w.time, "says": _w.time + 6.0 * _w.rng.randf(), "to": "", "group": m.group}
 		if bitten > 0:
 			bitten -= 1
 			m.falls[id] = _w.time + float(group.get("falls", 90))
@@ -120,7 +120,12 @@ func _send(p, now: Dictionary, to: Array) -> void:
 	if now.to == str(to) and (p.goes or p.at.distance_to(_v(to)) < 4.0):
 		return
 	now.to = str(to)
-	town.people.tell(p.id, {"walk": [to[0] + 5.0 * _w.rng.randf() - 2.5, to[1] + 5.0 * _w.rng.randf() - 2.5]})
+	var off := Vector2(5.0 * _w.rng.randf() - 2.5, 5.0 * _w.rng.randf() - 2.5)
+	if to == d.inside and d.has("groups_stand"):
+		# those who came together stand together, and the next ones somewhere else
+		var spot: Array = d.groups_stand[int(now.get("group", 0)) % d.groups_stand.size()]
+		off = Vector2(spot[0] - to[0], spot[1] - to[1]) + off * 0.7
+	town.people.tell(p.id, {"walk": [to[0] + off.x, to[1] + off.y]})
 
 
 ## Already through the gate: a gate that is shut behind them doesn't matter any more.

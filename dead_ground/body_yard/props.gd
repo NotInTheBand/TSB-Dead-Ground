@@ -9,10 +9,61 @@ const CLOTH := Color("#8a8a66")
 const LINEN := Color("#8f8d83")
 const RUBBER := Color("#1b1c1d")
 
-const CARS := [Color("#6a2b27"), Color("#384b64"), Color("#8d836a"), Color("#435645"), Color("#767975"), Color("#5c4d3b")]
+## Dull and few, none red: only the post van stands out.
+const CARS := [Color("#4f4039"), Color("#3f4a57"), Color("#7f7965"), Color("#475146"), Color("#72746f"), Color("#5a5044")]
 
 var K	# kit.gd
 var camp	# camp.gd, for what soldiers bring along
+var vehicles	# vehicles.gd, our models. Null: everything is drawn from shapes
+var things	# things.gd, the same for everything else
+
+
+## A car or truck as a node of its own, if there is a model for it. `outside`: snow lies on it, as on all that has stood.
+## Takes as many throws of the dice as the drawn one, or everything else in the scene would come out differently.
+func vehicle(p: Dictionary, dice: RandomNumberGenerator, outside := true) -> MeshInstance3D:
+	var m: String = vehicles.model(p.kind) if vehicles != null else ""
+	if m == "":
+		return null
+	var before := dice.state
+	var state: String = p.get("state", "whole")
+	var coat: Color = CARS[dice.randi() % CARS.size()]
+	var open = null
+	if m == "army_truck":
+		dice.state = before
+		open = p.get("open", true) if state == "whole" else p.get("open")
+	elif m in ["trailer", "bus", "handcart"]:
+		dice.state = before
+		open = p.get("open")
+	elif state != "burnt":
+		open = p.get("open", dice.randf() < 0.5)
+		if state == "damaged" and not p.has("open"):
+			open = null		# as the wreck has them
+	if p.has("paint"):
+		coat = coat_of(p.paint)
+	var size: Array = p.get("size", [1.7, 4.0])
+	var out: MeshInstance3D = vehicles.standing(m, state, minf(size[0], size[1]), maxf(size[0], size[1]), size[0] > size[1], open, outside, coat)
+	if out == null:
+		dice.state = before
+	return out
+
+
+## Anything else as a node of its own, if there is a model for it, see things.gd. `how` gets what `make` says about it.
+## It is drawn all the same and thrown away, so that everything after it in the scene comes out as before.
+func thing(p: Dictionary, dice: RandomNumberGenerator, front: Vector2, lamp: Vector3, how: Dictionary) -> MeshInstance3D:
+	var out: MeshInstance3D = things.standing(p, front, lamp) if things != null else null
+	if out != null:
+		how.merge(make(K.new(), p, dice))
+	return out
+
+
+## A colour from the data as it looks on a dirty car.
+static func coat_of(paint: String) -> Color:
+	var c := Color(paint).lerp(Color("#5a5d5c"), 0.28).darkened(0.16)
+	# no loud cars: a red one looks like old oxblood
+	var red := clampf(1.0 - absf(wrapf(c.h, -0.5, 0.5)) / 0.07, 0.0, 1.0)
+	c = Color.from_hsv(lerpf(wrapf(c.h, -0.5, 0.5), 0.075, red) if red > 0.0 else c.h, minf(c.s, lerpf(0.15, 0.24, red)), c.v * (1.0 - 0.3 * red))
+	c.a = 1.0
+	return c
 
 
 func make(k, p: Dictionary, dice: RandomNumberGenerator) -> Dictionary:

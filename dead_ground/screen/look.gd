@@ -38,6 +38,10 @@ const DOWN_FILL := Color("3a221d")
 const WARN := Color("e7be7c")
 const PHOTO := Color("c6c0ae")
 const SEAM := Color("4a514c")
+const LAMP := Color("ffe3b0")               # a light is on
+const RING := Color("fff7e0")               # the camera follows this one
+const RING_DARK := Color("0a0e11")
+const GOAL := Color("f2c75c")               # the goal, and nothing else
 
 const PATCHES := ["a", "b", "c"]
 const PATCH_COLOURS := {"a": Color("e09a62"), "b": Color("86bdb4"), "c": Color("c5b2dc")}
@@ -45,35 +49,42 @@ const PATCH_COLOURS := {"a": Color("e09a62"), "b": Color("86bdb4"), "c": Color("
 ## Things are drawn as `thing-<id>` and painted as things/<id>.png. Whatever has neither gets a plain box.
 ## The part of each weapon's picture that has something in it: x, y, width, height. All have the same scale.
 const WEAPON_PART := {"pistol": Rect2(18, 7, 80, 46), "pistol_quiet": Rect2(18, 7, 96, 46), "pistol_long": Rect2(0, 6, 146, 46),
-	"spade": Rect2(0, 11, 120, 30), "crowbar": Rect2(0, 11, 120, 38)}
+	"spade": Rect2(0, 11, 120, 30), "crowbar": Rect2(0, 11, 120, 38),
+	"rifle_sniper": Rect2(0, 8, 120, 32), "rifle": Rect2(0, 13, 120, 32), "machine_gun": Rect2(0, 12, 120, 34)}
 const WEAPONS := ["pistol", "pistol_quiet", "pistol_long", "spade", "crowbar"]
 ## The painted portraits, 300 x 360: the middle of the head from the left, then where the part for the card begins above,
 ## then the same for a small square face, and how large that is. Whoever plays without one of these gets the first.
 const FACES := {"driver": [148, -10, 152, 2, 216], "signaller": [156, -6, 152, 6, 222], "medic": [150, 2, 150, 14, 216], "scout": [166, 4, 166, 14, 222],
 	"aska": [150, 4, 150, 12, 222], "ilka": [150, 4, 150, 12, 222], "man": [150, 4, 150, 8, 222], "zakhar": [150, 4, 150, 8, 222], "timur": [150, 4, 150, 8, 222],
-	"lyosha": [150, 4, 150, 8, 222], "kostya": [150, 4, 150, 8, 222]}
+	"lyosha": [150, 4, 150, 8, 222], "kostya": [150, 4, 150, 8, 222], "hollis": [150, 4, 150, 8, 222], "amory": [150, 4, 150, 8, 222], "marsh": [150, 4, 150, 8, 222],
+	"doyle": [150, 4, 150, 8, 222], "belova": [150, 4, 150, 8, 222], "lapin": [150, 4, 150, 8, 222], "mother": [150, 4, 150, 8, 222], "nance": [150, 4, 150, 8, 222]}
 const TRAITS := ["eyes", "hands", "legs", "nerve"]
 const CONDITIONS := {"wounded": "wound", "bandaged": "bandaged", "tired": "winded", "bleeding": "wound", "grabbed": "held", "slow": "stop"}
-## Not ills, only what one wears or carries: quieter, and with the picture of the thing.
-const WORN := {"torch": "torch", "overshoes": "overshoes"}
+## Not ills, only what one wears: quieter, and with the picture of the thing. The torch has a place of its own.
+const WORN := {"overshoes": "overshoes"}
 
-## Height 1080 or 720, letters 100 or 150 %.
+## Height 1080 or 720, letters 100 or 150 %. h: the card, faceh: the face on it, oh: all orders, hk and hw: key and word of a hint.
 const _AT := {
-	"1080": {"pad": 12, "gap": 12, "map": 228, "h": 184, "up": 32, "face": 156, "c1": 252, "c2": 260, "tape": 32, "big": 24, "name": 19, "body": 15,
-		"small": 14, "num": 30, "sign": 18, "cellw": 76, "cellh": 52, "g": 4, "pocket": 64, "cut": 12, "bar": 12, "frw": 192, "frh": 56, "fgap": 8, "fy": 96},
-	"720": {"pad": 10, "gap": 8, "map": 156, "h": 148, "up": 20, "face": 112, "c1": 188, "c2": 192, "tape": 26, "big": 19, "name": 15, "body": 13,
-		"small": 12, "num": 23, "sign": 14, "cellw": 58, "cellh": 40, "g": 4, "pocket": 48, "cut": 10, "bar": 10, "frw": 152, "frh": 44, "fgap": 6, "fy": 72},
-	"1080+": {"pad": 12, "gap": 12, "map": 232, "h": 236, "up": 20, "face": 176, "c1": 336, "c2": 340, "tape": 44, "big": 34, "name": 28, "body": 23,
-		"small": 21, "num": 40, "sign": 24, "cellw": 92, "cellh": 68, "g": 4, "pocket": 72, "cut": 14, "bar": 14, "frw": 244, "frh": 72, "fgap": 8, "fy": 96},
-	"720+": {"pad": 10, "gap": 8, "map": 148, "h": 176, "up": 12, "face": 104, "c1": 228, "c2": 212, "tape": 32, "big": 27, "name": 22, "body": 19,
-		"small": 18, "num": 26, "sign": 20, "cellw": 52, "cellh": 49, "g": 4, "pocket": 46, "cut": 10, "bar": 10, "frw": 202, "frh": 54, "fgap": 6, "fy": 72},
+	"1080": {"pad": 12, "gap": 12, "map": 212, "h": 160, "faceh": 196, "face": 156, "c1": 252, "c2": 204, "tape": 32, "big": 24, "name": 19, "body": 15,
+		"small": 14, "num": 30, "sign": 18, "cellw": 76, "cellh": 52, "oh": 184, "g": 4, "pocket": 64, "cut": 12, "bar": 12, "frw": 192, "frh": 56, "fgap": 8, "fy": 96,
+		"ownw": 140, "ownh": 52, "hintw": 166, "hinth": 52, "hk": 22, "hw": 19, "goal": 44},
+	"720": {"pad": 10, "gap": 8, "map": 156, "h": 132, "faceh": 150, "face": 112, "c1": 188, "c2": 160, "tape": 26, "big": 19, "name": 15, "body": 13,
+		"small": 12, "num": 23, "sign": 14, "cellw": 58, "cellh": 40, "oh": 148, "g": 4, "pocket": 48, "cut": 10, "bar": 10, "frw": 152, "frh": 44, "fgap": 6, "fy": 72,
+		"ownw": 106, "ownh": 42, "hintw": 136, "hinth": 42, "hk": 17, "hw": 15, "goal": 34},
+	"1080+": {"pad": 12, "gap": 12, "map": 216, "h": 216, "faceh": 236, "face": 176, "c1": 336, "c2": 284, "tape": 44, "big": 34, "name": 28, "body": 23,
+		"small": 21, "num": 40, "sign": 24, "cellw": 92, "cellh": 68, "oh": 236, "g": 4, "pocket": 72, "cut": 14, "bar": 14, "frw": 244, "frh": 72, "fgap": 8, "fy": 96,
+		"ownw": 176, "ownh": 72, "hintw": 228, "hinth": 72, "hk": 31, "hw": 28, "goal": 60},
+	"720+": {"pad": 10, "gap": 8, "map": 140, "h": 168, "faceh": 170, "face": 104, "c1": 228, "c2": 184, "tape": 32, "big": 27, "name": 22, "body": 19,
+		"small": 18, "num": 26, "sign": 20, "cellw": 52, "cellh": 49, "oh": 176, "g": 4, "pocket": 46, "cut": 10, "bar": 10, "frw": 202, "frh": 54, "fgap": 6, "fy": 72,
+		"ownw": 144, "ownh": 54, "hintw": 160, "hinth": 48, "hk": 21, "hw": 19, "goal": 38},
 }
 
 var m := {}                 # the sizes for this window
-var small_one := false      # little height: some gaps are narrower
+var small_one := false      # a low card: some gaps are narrower
 var tall_one := false       # large letters on a large window
 var worded := true          # the orders have their word under the sign
 var words := {}
+var things := {}            # data/things.json: what each is for
 var normal: Font
 var bold: Font
 var _folder := ""
@@ -85,6 +96,7 @@ var _widths := {}
 func setup(lib) -> void:
 	_folder = lib.folder.path_join("art")
 	words = lib.json("data/words")
+	things = lib.json("data/things")
 	normal = _letters("open-sans-latin-600-normal.woff2", false)
 	bold = _letters("open-sans-latin-700-normal.woff2", true)
 
@@ -347,6 +359,11 @@ func thing_art(id: String) -> String:
 ## Weapons can lie in a pocket, too.
 func thing_name(id: String) -> String:
 	return say("things.%s.name" % id) if has("things." + id) or not has("weapons." + id) else say("weapons.%s.name" % id)
+
+
+## One sentence that says what a thing is for.
+func thing_hint(id: String) -> String:
+	return text(dict(things, id), "hint")
 
 
 func weapon_art(id: String) -> String:

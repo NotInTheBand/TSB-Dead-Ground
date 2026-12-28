@@ -1,7 +1,8 @@
 extends RefCounted
 ## Somebody who plays for the first time. They get view() and news() and the outlines on the map, know no place and no thing,
 ## need 1.5 s to react, forget F for the first 3 s of a grab, click beside the target one time in three, shoot at once with
-## a pistol, and only go where one can see to from where they stand, or towards the mark of a goal.
+## a pistol, and only go where one can see to from where they stand, or towards the mark of a goal. A car that is theirs they
+## try when the goal is far away or they carry something that has to go into it.
 
 const REACTS := 1.5
 const FORGETS := 3.0
@@ -20,6 +21,9 @@ var _to = null              # where they walk
 var _to_since := 0.0
 var _busy := 0.0
 var _flees := 0.0
+var _last = null
+var _stands := 0
+var _stood := Vector2.INF
 
 
 func setup(seed_: int) -> void:
@@ -71,9 +75,54 @@ func think(w) -> void:
 				if w.wish(id, {"do": "pocket", "n": n}) == "":
 					_busy = t + 1.0
 					return
-	if _something(w, v, me, at, t):
+	if not v.offers.is_empty() and t > 12.0:
+		w.wish(id, {"do": "choose", "id": v.offers[0].id})
+		return
+	if me.get("car") != null:
+		var to = _mark(v)
+		if to != null:
+			var no: String = w.wish(id, {"do": "go", "at": _place(to), "run": true})
+			w.wish(id, {"do": "look", "at": _place(to)})
+			_next = t + 2.0
+			_stands = _stands + 1 if at.distance_to(_stood) < 1.0 and _last == to else 0
+			_last = to
+			_stood = at
+			if at.distance_to(to) > 4.0 and at.distance_to(to) < 25.0 and (no.begins_with("No way") or _stands > 7):
+				w.wish(id, {"do": "use", "target": str(me.car.get("id", "")), "how": "out"})
+				_tried["car"] = t + 30.0
+		return
+	var here = v.get("at_hand")
+	if here != null and here.target == "defence" and v.goals.any(func(g): return not g.done and g.id in ["rounds", "box"]):
+		w.wish(id, {"do": "use", "target": "defence", "how": here.verbs[0].how})		# the button beside it, where the mark leads
+		_busy = t + 1.5
+		return
+	if _own_car(w, v, me, at, t) or _something(w, v, me, at, t):
 		return
 	_go_on(w, v, at, t)
+
+
+func _mark(v: Dictionary):
+	var mark = null
+	for g in v.goals:
+		if not g.done and g.has("at"):
+			mark = Vector2(g.at[0], g.at[1])		# the newest one, as in the picture (way.gd)
+	return mark
+
+
+func _own_car(w, v: Dictionary, me: Dictionary, at: Vector2, t: float) -> bool:
+	var mark = _mark(v)
+	var part: bool = me.bag.any(func(b): return b != null and b.thing == "battery")
+	for i in v.seen:
+		var e: Dictionary = v.seen[i]
+		if e.kind != "car" or not e.get("players", false) or e.state == "wreck" or t < _tried.get("car", 0.0):
+			continue
+		var on := Vector2(e.at[0], e.at[1])
+		if at.distance_to(on) < 16.0 and (part or mark != null and (mark.distance_to(at) > 60.0 or mark.distance_to(on) < 5.0)):
+			var no: String = w.wish(id, {"do": "use", "target": i})
+			_tried["car"] = t + (12.0 if no != "" else 5.0)
+			_busy = t + at.distance_to(on) / 1.8 + (1.5 if no == "" else 0.0)
+			return no == ""
+	return false
 
 
 func _note_danger(v: Dictionary, at: Vector2, t: float) -> void:
@@ -169,10 +218,10 @@ func _go_on(w, v: Dictionary, at: Vector2, t: float) -> void:
 		return
 	var cell := Vector2i((at / 3.0).round())
 	_been[cell] = _been.get(cell, 0) + 1
-	var mark = null
-	for g in v.goals:
-		if not g.done and g.has("at"):
-			mark = Vector2(g.at[0], g.at[1])
+	var mark = _mark(v)
+	if _last != mark:
+		_last = mark
+		_been = {}		# somewhere else to go: the way back is as good as any
 	var crowd := []
 	for i in v.seen:
 		if v.seen[i].kind == "infected" and v.seen[i].state in ["stand", "awake"]:

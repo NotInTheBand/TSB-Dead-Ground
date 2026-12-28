@@ -1,23 +1,18 @@
 extends Control
-## What the card doesn't have a place for yet: what somebody carries in both hands, and the plates of one's own hired men.
-## And signs at a post that is held: where the boxes are, and where they can be brought to. And the counter where men are hired.
+## What the card has no place for: what somebody carries in both hands. And signs at a post that is held: where the boxes
+## are, and where they can be brought to. And the counter where men are hired.
 ##   setup(lib, scene, words)    show_view(view, me, host)    place(card_top, big)    mark(camera, view, card_top)
-##   covers(at)    picked()    wished(wish)
+##   covers(at)    wished(wish)
 
 signal wished(wish: Dictionary)
-signal chosen(ids: Array)		# by their plates
-signal followed(id: String)		# a double click on one
 
 const CARRIES := {"rounds": "Ammunition for the wire", "pot": "A pot of soup", "wire_roll": "A roll of wire", "belt": "The belt for the generator", "rucksack": "A rucksack"}
-## What stands below the plates of the men: [button, order]
-const ORDERS := [["Come", "follow"], ["Stay", "hold"], ["Shoot", "fire"], ["No shots", "hold_fire"]]
 
 var hands: Label
-var men						# screen/men.gd
 var counter					# screen/counter.gd
-var left: VBoxContainer		# the plates and, once somebody is chosen, the orders
-var orders: HBoxContainer
 
+var _words := {}				# text of a sign: where it stands
+var keep_off := Rect2()		# the goals
 var _post := {}				# "defence" of the scene
 var _sides := {}				# side -> what it is called
 var _signs := []				# [where in the window, text, whether it lies outside of it]
@@ -41,41 +36,14 @@ func _init() -> void:
 	hands.add_theme_color_override("font_color", Color("#e8e4d8"))
 	hands.visible = false
 	add_child(hands)
-	left = VBoxContainer.new()
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(left)
 
 
 func setup(lib, scene: Dictionary, words: Dictionary) -> void:
-	for old in left.get_children() + ([counter] if counter != null else []):
-		old.queue_free()
-	men = null
+	if counter != null:
+		counter.queue_free()
 	counter = null
 	if scene.has("crew"):
 		var crew_words: Dictionary = lib.json("data/" + scene.crew.get("words", "echo_words"))
-		men = lib.of("screen/men").new()
-		for id in crew_words.names:
-			men.names[id] = crew_words.names[id][1] if crew_words.names[id] is Array else crew_words.names[id]
-		left.add_child(men)
-		men.chosen.connect(func(ids: Array): chosen.emit(ids))
-		men.followed.connect(func(id: String): followed.emit(id))
-		orders = HBoxContainer.new()
-		orders.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for o in ORDERS:
-			var b := Button.new()
-			b.text = o[0]
-			b.focus_mode = Control.FOCUS_NONE
-			for state in ["normal", "hover", "pressed"]:
-				var box := StyleBoxFlat.new()
-				box.bg_color = Color("#28312f") if state == "hover" else Color("#171c1b", 0.94)
-				box.border_color = Color("#6fb0ff") if state != "normal" else Color("#59605a")
-				box.set_border_width_all(1)
-				box.set_corner_radius_all(3)
-				box.set_content_margin_all(5)
-				b.add_theme_stylebox_override(state, box)
-			b.pressed.connect(func(): wished.emit({"do": o[1], "who": ",".join(men.picked)}))
-			orders.add_child(b)
-		left.add_child(orders)
 		counter = lib.of("screen/counter").new()
 		counter.words = crew_words
 		counter.men = lib.json("data/hired").men
@@ -87,25 +55,9 @@ func setup(lib, scene: Dictionary, words: Dictionary) -> void:
 	_signs = []
 
 
-## Whoever was chosen anywhere, such as by a box on the ground.
-func show_chosen(ids: Array) -> void:
-	if men != null:
-		men.show_picked(ids)
-		orders.visible = not men.picked.is_empty()
-
-
-## Hired men who are chosen on their plates.
-func picked() -> Array:
-	return men.picked.duplicate() if men != null else []
-
-
 ## Whether something of ours that takes clicks lies there.
 func covers(at: Vector2) -> bool:
-	if counter != null and counter.visible and counter.get_global_rect().has_point(at):
-		return true
-	if men == null:
-		return false
-	return (men.get_children() + (orders.get_children() if orders.visible else [])).any(func(b): return b.visible and b.get_global_rect().has_point(at))
+	return counter != null and counter.visible and counter.get_global_rect().has_point(at)
 
 
 ## The counter says what it wants in the words of rules/hiring.gd.
@@ -117,9 +69,7 @@ func _at_counter(w: Dictionary) -> void:
 
 
 func show_view(view: Dictionary, me: String, host: String) -> void:
-	if men != null:
-		men.show_men(view.me.get("men", []))
-		orders.visible = not men.picked.is_empty()
+	if counter != null:
 		var now = view.me.get("counter")
 		counter.visible = now != null
 		if now == null:
@@ -139,7 +89,7 @@ func show_view(view: Dictionary, me: String, host: String) -> void:
 	var what: String = view.me.get("hands", "")
 	hands.visible = what != ""
 	if what != "":
-		hands.text = "In your hands: %s. You can't run with it." % CARRIES.get(what, what)
+		hands.text = ("In your hands: %s." if what == "belt" else "In your hands: %s. You can't run with it.") % CARRIES.get(what, what)
 
 
 ## In the middle, right above the card and below the lines of the first minute.
@@ -147,16 +97,9 @@ func place(card_top: float, big: float) -> void:
 	_big = big
 	hands.add_theme_font_size_override("font_size", int(16 * big))
 	hands.reset_size()
-	hands.position = Vector2((size.x - hands.size.x) / 2.0, card_top - hands.size.y - 14.0 * big)
-	if men != null:
-		if men.larger != big:
-			men.larger = big
-			for plate in men.get_children():
-				plate.custom_minimum_size = Vector2(192, 44) * big
-		for b in orders.get_children():
-			b.add_theme_font_size_override("font_size", int(14 * big))
-		left.reset_size()
-		left.position = Vector2(0, card_top - left.size.y - 24.0 * big)
+	# beside the face, which stands out above the card
+	hands.position = Vector2(maxf((size.x - hands.size.x) / 2.0, size.x * 0.36), card_top - hands.size.y - 14.0 * big)
+	if counter != null:
 		counter.reset_size()
 		counter.position = ((Vector2(size.x, card_top) - counter.size) / 2.0).round()
 
@@ -164,9 +107,7 @@ func place(card_top: float, big: float) -> void:
 func wipe() -> void:
 	hands.visible = false
 	_signs = []
-	if men != null:
-		men.show_men([])
-		orders.visible = false
+	if counter != null:
 		counter.visible = false
 	queue_redraw()
 
@@ -186,12 +127,16 @@ func mark(camera: Camera3D, view: Dictionary, card_top: float) -> void:
 					_sign(camera, _post.sides[side].box, "%s: %s" % [_sides.get(side, side), "no box yet" if left < 0 else "has a box"], card_top, left < 0)
 		elif now.boxes > 0 and not view.me.get("signs", []).any(func(s): return s[2]):		# one thing at a time
 			_sign(camera, _post.boxes.at, "Ammunition: %d" % now.boxes, card_top, true)
+	if now.get("horn", false) and view.me.state == "up":
+		_sign(camera, _post.horn.at, "The horn", card_top, true)
+	for at in now.get("run", []):
+		_sign(camera, at, "Russian soldiers", card_top, false, true)
+	for at in now.get("flee", []):
+		_sign(camera, at, "People from the town", card_top, false, true)
 	# the camera moves only when the player wants it. So whoever is out of the picture is pointed to
-	if view.has("me") and view.me.state != "dead":
-		_astray(camera, view.me.at, {"grabbed": "You are held fast", "down": "You are down"}.get(view.me.state, "You"), card_top, view.me.state != "up")
-		for m in view.me.get("men", []):
-			if m.is == "down":
-				_astray(camera, m.at, "%s is down" % m.name, card_top, true)
+	# (who is down or held has a mark of their own, screen/edge.gd)
+	if view.has("me") and view.me.state == "up":
+		_astray(camera, view.me.at, "You", card_top, false)
 	# work that somebody has taken on is always pointed to, everything else only where it is in the picture
 	if view.get("me", {}).get("state", "") == "up" and view.me.get("counter") == null:
 		for s in view.me.get("signs", []):
@@ -209,7 +154,7 @@ func _astray(camera: Camera3D, place, text: String, card_top: float, strong: boo
 
 func _sign(camera: Camera3D, place: Array, text: String, card_top: float, strong: bool, only_inside := false) -> void:
 	var p := Vector3(place[0], 2.2 if only_inside else 1.4, place[1])
-	var room := Rect2(Vector2(26, 70), Vector2(size.x - 52, card_top - 130))
+	var room := Rect2(Vector2(26, 70), Vector2(size.x - 52 - (keep_off.size.x if keep_off.has_area() else 0.0), card_top - 130))
 	var on := camera.unproject_position(p)
 	if camera.is_position_behind(p):
 		on = Vector2(on.x, size.y * 2.0)
@@ -222,12 +167,22 @@ func _sign(camera: Camera3D, place: Array, text: String, card_top: float, strong
 		var way := on - middle
 		var share := minf(room.size.x * 0.5 / maxf(absf(way.x), 0.01), room.size.y * 0.5 / maxf(absf(way.y), 0.01))
 		on = middle + way * share
-	_signs.append([on.round(), text, out, strong, (on - middle).angle()])
+	_signs.append([on.round(), text, out, strong, (on - middle).angle(), Vector2(place[0], place[1])])
+
+
+## Where the sign at the edge leads that lies under the pointer. null: none is there.
+func place_at(on: Vector2):
+	for s in _signs:
+		if s[2] and (on.distance_to(s[0]) < 20.0 * _big or _words.has(s[1]) and _words[s[1]].grow(3.0).has_point(on)):
+			return s[5]
+	return null
 
 
 func _draw() -> void:
+	_words = {}
 	var font := ThemeDB.fallback_font
 	var letters := int(13 * _big)
+	var taken: Array[Rect2] = []
 	for s in _signs:
 		var c := Color("#f0c860") if s[3] else Color("#a9aba2")
 		var r := 7.0 * _big
@@ -241,5 +196,14 @@ func _draw() -> void:
 		draw_colored_polygon(shape, c)
 		var wide := font.get_string_size(s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
 		var at := Vector2(clampf(s[0].x - wide * 0.5, 8.0, size.x - wide - 8.0), s[0].y - r * 1.8)
+		var place := Rect2(at.x, at.y - letters, wide, letters * 1.25)
+		for k in 4:		# none lies on another
+			var other := taken.find_custom(func(t): return t.intersects(place))
+			if other < 0:
+				break
+			at.y = taken[other].position.y - letters * 0.35
+			place.position.y = at.y - letters
+		taken.append(place)
+		_words[s[1]] = place
 		draw_string_outline(font, at, s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, letters, int(6 * _big), Color(0.03, 0.04, 0.045, 0.92))
 		draw_string(font, at, s[1], HORIZONTAL_ALIGNMENT_LEFT, -1, letters, c)

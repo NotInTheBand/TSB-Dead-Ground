@@ -13,10 +13,13 @@ const KIT := "triage_kit"  ## what triage uses up
 const HEARD := ["may_pass", "peace", "truce", "post_fell", "warning_shot", "called_out"]  ## what the course can wait for
 const GUARDS := {"reach": 16.0, "every": 1.6, "hits": 0.6, "harm": 35.0, "loud": 60.0}  ## soldiers of a base who have no order
 
+const CARRIED := 30.0  ## metres
+
 const KIND := "crew"
 
 var world  ## crew_world.gd
 var jobs
+var errand
 var hiring
 var barks
 var hired
@@ -30,6 +33,7 @@ var folk := {"west": [], "ru": []}  ## who stands around and talks
 
 var _w
 var _at_post := {}
+var _to_keep := false  ## a job is paid or a man hired since the last safe moment was kept
 var _state  ## the world's state itself, to notice when it was put back
 
 
@@ -37,13 +41,17 @@ func setup(w, kept := {}) -> void:
 	_w = w
 	var scene: Dictionary = w.scene.crew
 	var part := func(name: String): return w.lib.of("rules/" + name).new()
-	w.s.crew = {"men": {}, "trails": {}, "ways": {}, "holds": {}, "treats": {}, "at_counter": [], "guards": {}, "heard": {}, "sending": [], "sent": 0}
+	w.s.crew = {"men": {}, "trails": {}, "ways": {}, "holds": {}, "treats": {}, "at_counter": [], "guards": {}, "heard": {}, "sending": [], "sent": 0, "errands": {}}
+	errand = w.lib.of("rules/errand")
 	world = part.call("crew_world")
 	world.setup(w, self)
 	words = w.lib.json("data/" + scene.get("words", "echo_words"))
 	var men: Dictionary = w.lib.json("data/hired")
 	jobs = part.call("jobs")
-	jobs.setup(world, w.lib.json("data/" + scene.jobs) if scene.has("jobs") else {}, words.talks)
+	var work: Dictionary = w.lib.json("data/" + scene.jobs).duplicate(true) if scene.has("jobs") else {}
+	for id in scene.get("no_jobs", []):
+		work.erase(id)		# can't be done in this scene
+	jobs.setup(world, work, words.talks)
 	hiring = part.call("hiring")
 	hiring.setup(world, jobs, men.men)
 	barks = part.call("barks")
@@ -92,8 +100,10 @@ func setup(w, kept := {}) -> void:
 func keep() -> Dictionary:
 	var out := {"rubles": int(jobs.m.rubles), "men": {}}
 	for id in hiring.m.hired:
-		if hired.m.has(id) and hired.m[id].is == "up":
-			out.men[id] = {"player": hiring.m.hired[id], "health": hired.m[id].health}
+		var is_: String = hired.m[id].is if hired.m.has(id) else "dead"
+		# whoever lies near somebody is carried along
+		if is_ == "up" or is_ == "down" and _w.s.heroes.values().any(func(h): return h.at.distance_to(world.at(id)) < CARRIED):
+			out.men[id] = {"player": hiring.m.hired[id], "health": hired.m[id].health if is_ == "up" else 20.0}
 	return out
 
 
@@ -115,6 +125,7 @@ func close() -> void:
 ## Somebody's player is gone (rules/coming.gd): what they carried for a job lies there, their men follow whoever is nearest.
 func left(w, h: Dictionary) -> void:
 	if not is_same(w.s, _state):
+		_to_keep = false
 		take_up()
 	jobs.gone(h.id)
 	hiring.left(h.id)
@@ -207,6 +218,24 @@ func tick(w, dt: float) -> void:
 	for hero in w.s.crew.at_counter.duplicate():
 		if not _at_counter(hero):
 			w.s.crew.at_counter.erase(hero)
+	for h in w.s.heroes.values():
+		if errand.due(w.s.crew.errands, h):
+			var hand = at_hand(w, h)
+			if hand != null and hand.target == "crew" and not hand.verbs[0].has("only_click"):
+				w.wish(h.id, {"do": "use", "target": "crew", "how": hand.verbs[0].how})
+	if _to_keep and w.turn % 20 == 0 and _is_calm():
+		_to_keep = false
+		w.safe.keep(w, "")
+
+
+## Whoever has worked for something doesn't lose it when all fall later on. Kept only while nobody is in trouble.
+func _is_calm() -> bool:
+	if hired.m.values().any(func(x): return x.is != "up"):
+		return false  # or a man who lies there would be lost for good
+	for h in _w.s.heroes.values():
+		if h.state != "up" or not world.foes_near(h.at, 20.0).is_empty():
+			return false
+	return true
 
 
 func ids() -> Array:
@@ -345,10 +374,15 @@ func told(what: String, more: Dictionary) -> void:
 		"send_foe":
 			_send_foe(more.to)
 		"hands":
+			for id in jobs.m.jobs:
+				if more.by in jobs.m.jobs[id].get("who", []) or jobs.m.hands.get(more.by, {}).get("job", "") == id:
+					_job({"job": id, "is": "part"})
 			_w.tell_all({"kind": "hands", "who": more.by, "what": more.what})
 		"job":
 			_job(more)
 		"rubles":
+			_to_keep = true
+			_w.count.earned = int(_w.count.get("earned", 0)) + maxi(0, int(more.more))
 			_w.tell_all({"kind": "rubles", "more": more.more, "now": more.now})
 		"nod":
 			_w.tell_who_sees(world.at(more.who), {"kind": "nod", "who": more.who})
@@ -358,24 +392,70 @@ func told(what: String, more: Dictionary) -> void:
 			_w.tell(more.by, {"kind": "no", "text": "Too far to hear you"})
 		"ice_cracks":
 			_w.tell_all({"kind": "noise", "what": "ice", "at": _w.plain(more.at), "off": 0.0, "loud": 1.0})
-		"counter", "stance", "cloth", "peace", "truce", "may_pass", "post_fell", "called_out", "warning_shot", "post_shoots":
+		"called_out":
+			if more.stance != "open":
+				for h in _seen_by(more.post) if posts.posts[more.post].get("asks", false) else []:
+					if h.get("car", "") == "" and h.want.get("kind", "") == "go":		# anybody stops when a rifle points at them
+						_w.wish(h.id, {"do": "hold"})
+				_to_seen(more.post, "He has seen you. Stand still or go back")
+		"warning_shot":
+			_to_seen(more.post, "That shot was a warning. Stand still or go back")
+		"stance":
+			if more["is"] == "hostile":
+				_to_seen(more.post, "They take you for enemies. Get out of their sight")
+		"may_pass":
+			if posts.posts[more.post].get("asks", false) or posts.posts[more.post].has("fights"):
+				_to_seen(more.post, "They let you pass")
+		"listens":
+			_w.wish(more.to, {"do": "hold"})
+			_w.tell(more.to, {"kind": "no", "text": "He listens. Stand still"})
+		"listens_no_more":
+			_w.tell(more.to, {"kind": "no", "text": "You came closer. He has stopped listening"})
+		"heard_truth":
+			_w.tell(more.to, {"kind": "no", "text": "They hold their fire. Now tell the other side"})
+		"post_shoots":
+			var h = _w.s.heroes.get(more.at)
+			if h != null and h.state == "up" and _w.time > float(_w.s.crew.heard.get("shot_at", 0.0)):
+				_w.s.crew.heard["shot_at"] = _w.time + 6.0
+				_w.tell(h.id, {"kind": "no", "text": "They shoot at you. Hold up the white cloth, or get away" if world.carries(h.id, "white_cloth") else "They shoot at you. Get away"})
+		"counter", "cloth", "peace", "truce", "post_fell":
 			pass  # stands in the view, or the course asks for it
+
+
+func _seen_by(post: String) -> Array:
+	return posts.m[post].get("sees", []).filter(func(id): return _w.s.heroes.has(id)).map(func(id): return _w.s.heroes[id])
+
+
+func _to_seen(post: String, text: String) -> void:
+	for h in _seen_by(post):
+		_w.tell(h.id, {"kind": "no", "text": text})
 
 
 ## Somebody has told of a job: it stands among the goals from then on, and goes when it is done or lost.
 func _job(more: Dictionary) -> void:
+	if more["is"] == "not_here" and words.get("job_spots", {}).has(more.spot):
+		_w.tell(more.by, {"kind": "no", "text": "%s: nothing wrong there" % words.job_spots[more.spot]})
 	var id: String = "job_" + more.job
 	var goals: Array = _w.s.goals
 	var mine: Array = goals.filter(func(g): return g.id == id and not g.done)
 	match more["is"]:
-		"taken":
-			if mine.is_empty():
-				goals.append({"id": id, "text": words.jobs.get(more.job, more.job), "done": false, "side": true})
+		"taken", "step", "part":
+			var text: String = words.jobs.get(more.job, more.job)
+			var now: Dictionary = jobs.m.jobs[more.job]
+			var steps: Array = words.get("job_steps", {}).get(more.job, [])
+			if int(now.step) >= 0 and int(now.step) < steps.size():
+				text += ": " + steps[now.step].format({"n": int(now.get("brought", 0)) + 1, "of": int(jobs._step(more.job).get("times", 1))})
+			if now.get("who", []).any(func(h): return jobs.m.hands.get(h, {}).get("job", "") == more.job) and words.get("job_holds", {}).has(more.job):
+				text = "%s: %s" % [words.jobs.get(more.job, more.job), words.job_holds[more.job]]
+			if not mine.is_empty():
+				mine[0].text = text
+			elif more["is"] == "taken":
+				goals.append({"id": id, "text": text, "done": false, "side": true})
 		"done":
 			for g in mine:
 				g.done = true
-		"lost":
-			for g in mine:
+		"lost", "left":
+			for g in mine if more["is"] == "lost" or jobs.m.jobs[more.job].who.is_empty() else []:
 				goals.erase(g)
 	_w.tell_all({"kind": "job", "id": more.job, "is": more["is"]})
 
@@ -395,7 +475,21 @@ func _send_foe(to: String) -> void:
 ## ---- What a player may do here
 
 func _at_counter(hero: String) -> bool:
-	return world.has_place("counter") and world.is_up(hero) and world.at(hero).distance_to(world.place("counter")) < 3.0
+	if not world.has_place("counter") or not world.is_up(hero):
+		return false
+	var at: Vector2 = world.at(hero)
+	return at.distance_to(world.place("counter")) < 3.5 or hiring.waiting().any(func(id): return world.is_there(id) and world.at(id).distance_to(at) < jobs.NEAR)
+
+
+## What a right click can mean: whoever has work, where it goes on, and whoever can be hired.
+func _things(h: Dictionary) -> Array:
+	if jobs.m.hands.has(h.id):
+		return []		# what is carried is put down by itself where it belongs
+	var out: Array = jobs.signs(h.id).map(func(s): return s[0])
+	if world.has_place("counter") and not hiring.waiting().is_empty():
+		out.append([world.place("counter"), 3.4])
+		out.append_array(hiring.waiting().filter(func(id): return world.is_there(id)).map(func(id): return world.at(id)))
+	return out
 
 
 ## In the form of `at_hand`. null: nothing of ours here.
@@ -405,8 +499,25 @@ func at_hand(w, h: Dictionary):
 			return {"target": id, "label": world.name_of(id), "verbs": [_verb("triage", "Get him up", float(hired.kind(id).triage), w.things.has(h, KIT) > 0, "You have no triage kit")]}
 	var verbs := []
 	var label := ""
+	var asked := {}
 	for o in jobs.offers(h.id):
-		verbs.append(_verb(_key(o), _says(o), 0.0))
+		var giver: String = jobs.jobs[o.job].giver
+		if o.do == "stop":
+			continue		# whoever walks away stops
+		if o.do == "ask":
+			if asked.has(giver):
+				continue	# one thing after the other
+			asked[giver] = true
+		if o.do == "leave" and (h.at.distance_to(world.at(giver)) > jobs.NEAR or jobs.m.hands.has(h.id) or world.time - float(jobs.m.jobs[o.job].get("since", -9.0)) < 5.0):
+			continue		# whoever gives a job up tells the one it is for
+		if o.do == "put_down" and h.moved > 0.1:
+			continue
+		var seconds := 0.0
+		if o.do in ["work", "look"]:
+			seconds = float(jobs._step(o.job).get("seconds", 0.0))
+		verbs.append(_verb(_key(o), _says(o), seconds))
+		if o.do in ["leave", "put_down"]:
+			verbs[-1].only_click = true		# no key: nobody gives up a job or puts a thing down because they press the usual one
 		if label == "":
 			label = words.jobs.get(o.job, "") if o.do != "ask" else world.name_of(jobs.jobs[o.job].giver)
 	for o in posts.offers(h.id):
@@ -414,7 +525,8 @@ func at_hand(w, h: Dictionary):
 		if label == "":
 			label = "The white cloth" if o.do in ["raise", "lower"] else "The soldiers there"
 	if _at_counter(h.id) and h.id not in w.s.crew.at_counter and not hiring.waiting().is_empty():
-		verbs.push_front(_verb("counter", words.do.counter, 0.0))
+		verbs.append(_verb("counter", words.do.counter, 0.0))
+	verbs = verbs.filter(func(v): return not v.has("only_click")) + verbs.filter(func(v): return v.has("only_click"))
 	return null if verbs.is_empty() else {"target": "crew", "label": label, "verbs": verbs}
 
 
@@ -430,7 +542,7 @@ func _key(o: Dictionary) -> String:
 func _says(o: Dictionary) -> String:
 	if o.do == "choose":
 		return o.text
-	return str(words.do.get(o.do + "_" + o.get("what", o.job), words.do.get(o.do, o.do))).format({"job": words.jobs.get(o.job, o.job), "pay": o.get("pay", 0),
+	return str(words.do.get(o.do + "_" + o.get("what", o.job), words.do.get(o.do, o.do))).format({"job": words.jobs.get(o.job, o.job), "pay": int(o.get("pay", 0)),
 		"giver": world.name_of(jobs.jobs[o.job].giver)})
 
 
@@ -480,6 +592,7 @@ func order(_w2, h: Dictionary, what: Dictionary) -> Dictionary:
 
 ## null: isn't about the crew, the world goes on with it.
 func wish(w, h: Dictionary, what: Dictionary):
+	errand.note(w.s.crew.errands, h, what, _things(h) if what.get("do", "") == "go" else [])
 	var how: String = what.get("how", "")
 	match str(what.get("do", "")):
 		"counter":
@@ -497,6 +610,7 @@ func wish(w, h: Dictionary, what: Dictionary):
 			if how == "counter":
 				if _at_counter(h.id) and h.id not in w.s.crew.at_counter:
 					w.s.crew.at_counter.append(h.id)
+					w.s.crew.heard["counter"] = true
 				return ""
 			for o in jobs.offers(h.id):
 				if _key(o) == how or how == "":
@@ -527,6 +641,7 @@ func _counter(h: Dictionary, how: String, man: String, hero: String) -> String:
 			yes = not got.is_empty()
 			for id in got:
 				hired.join(id)
+			_w.count.hired = int(_w.count.get("hired", 0)) + got.size()
 			if yes:
 				_w.s.crew.at_counter = []
 		"close":
@@ -553,9 +668,16 @@ func me(w, h: Dictionary) -> Dictionary:
 		out.rubles = int(jobs.m.rubles)
 	if jobs.m.hands.has(h.id):
 		out.hands = jobs.m.hands[h.id].what
+	if jobs.m.busy.has(h.id):
+		out.doing = _work(h.id)
+	else:
+		for id in jobs.m.jobs:
+			var step: Dictionary = jobs._step(id) if h.id in jobs.m.jobs[id].get("who", []) and jobs.m.jobs[id].is == "open" else {}
+			if step.get("do", "") == "guard" and world.at(h.id).distance_to(world.place(step.at)) <= float(step.get("near", 12.0)):
+				out.doing = {"what": "guard", "label": words.jobs.get(id, ""), "share": snappedf(clampf(float(jobs.m.jobs[id].get("worked", 0.0)) / float(step.seconds), 0.0, 1.0), 0.01), "target": ""}
 	var signs := []
 	for s in jobs.signs(h.id):
-		signs.append([w.plain(s[0]), "%s has work" % world.name_of(jobs.jobs[s[1]].giver) if s[2] == "giver" else str(words.jobs.get(s[1], s[1])), s[2] == "next"])
+		signs.append([w.plain(s[0]), "%s has work" % world.name_of(jobs.jobs[s[1]].giver) if s[2] == "giver" else str(words.get("job_spots", {}).get(s[3] if s.size() > 3 else "", words.jobs.get(s[1], s[1]))), s[2] == "next"])
 	if world.has_place("counter") and not hiring.waiting().is_empty():
 		signs.append([w.plain(world.place("counter")), "Men for hire", false])
 	# a thing that everybody needs says so, until this player has it: "sign" at a spot of the scene
@@ -571,6 +693,21 @@ func me(w, h: Dictionary) -> Dictionary:
 	return out
 
 
+## What somebody has in both arms.
+func carried(hero: String) -> String:
+	return jobs.m.hands[hero].what if jobs.m.hands.has(hero) else ""
+
+
+## The work somebody is at, for the bar.
+func _work(hero: String) -> Dictionary:
+	var busy: Dictionary = jobs.m.busy[hero]
+	var step: Dictionary = jobs._step(busy.job)
+	var share := float(jobs.m.jobs[busy.job].get("worked", 0.0)) / maxf(float(step.get("seconds", 3.0)), 0.1)
+	if busy.has("left"):
+		share = 1.0 - float(busy.left) / maxf(float(step.get("seconds", 3.0)), 0.1)
+	return {"what": "work", "label": words.jobs.get(busy.job, ""), "share": snappedf(clampf(share, 0.0, 1.0), 0.01), "target": ""}
+
+
 ## The eyes of one's men: [{who, x, z, look, width, far, ear, owner, sight, can_see}].
 func eyes(player: String) -> Array:
 	var out: Array = hired.eyes(player)
@@ -581,13 +718,15 @@ func eyes(player: String) -> Array:
 
 ## ---- The scene's course
 
-## `when`: "post": [post, "may_pass" and the like], "peace": true, "job": [id, "open" | "done" | "lost"], "hired": so many
+## `when`: "post": [post, "may_pass" and the like], "peace": true, "job": [id, "open" | "done" | "lost"], "hired": so many, "counter": true once somebody saw who can be hired
 func when(_w2, k: String, v):
 	match k:
 		"job":
 			return jobs.m.jobs.get(v[0], {}).get("is", "") == v[1]
 		"post":
 			return _w.s.crew.heard.has("%s %s" % [v[1], v[0]])
+		"counter":
+			return _w.s.crew.heard.has("counter")
 		"peace":
 			return _w.s.crew.heard.has("peace")
 		"hired":
@@ -605,6 +744,8 @@ func do(w, d: Dictionary, who: String) -> bool:
 			if h.id == who or h.at.distance_to(Vector2(d.near[0], d.near[1])) <= d.near[2]:
 				w.things.give(w, h, d.give, 1)
 				break
+	elif d.has("shut"):
+		w.doors.swing(w, d.shut, false, "")
 	elif d.has("send"):
 		var many := maxi(1, roundi((int(d.send) + int(d.get("each_more", 0)) * (w.players.size() - 1)) * float(level().get("send", 1.0))))
 		for i in many:
@@ -639,6 +780,6 @@ func _send() -> void:
 			var id := "sent_%d" % _w.s.crew.sent
 			var at := Vector2(one.from[0], one.from[1]) + Vector2(_w.rng.randf_range(-1.5, 1.5), _w.rng.randf_range(-1.5, 1.5))
 			_w.infected.add(_w, {"id": id, "kind": one.kind, "at": world.nearest_free(at), "facing": 0.0,
-				"look": {"clothes": ["coat_grey", "work_blue", "soldier", "coat_brown"][_w.rng.randi() % 4]}})
+				"look": {"clothes": ["coat_grey", "work_blue", "soldier", "soldier_east"][_w.rng.randi() % 4]}})
 			_w.infected.wake(_w, _w.s.infected[id])
 			_w.s.infected[id].place = Vector2(one.to[0], one.to[1])

@@ -76,7 +76,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int, level_ 
 	liar = lib.of("rules/liar")
 	coming = lib.of("rules/coming")
 	light = lib.of("rules/light")
-	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
+	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "ours": 0, "earned": 0, "hired": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
 	s = {"heroes": {}, "infected": {}, "next": 1, "level": level_, "ups": 0, "reached": Vector2(scene.start[0][0], scene.start[0][1]), "reached_name": ""}
 	for p in players:
 		_news[p.id] = []
@@ -177,8 +177,8 @@ func _clean(what: Dictionary) -> Dictionary:
 				out.n = clampi(int(v), -1, 99)
 		elif k == "run":
 			out.run = v is bool and v
-		elif k is String and (v is String or v is StringName):
-			out[k] = str(v).left(200)
+		elif (k is String or k is StringName) and (v is String or v is StringName):		# `w.who = x` makes a StringName
+			out[str(k)] = str(v).left(200)
 	return out
 
 

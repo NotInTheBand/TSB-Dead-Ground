@@ -1,22 +1,25 @@
 extends SceneTree
 ## Somebody who plays for the first time goes through a scene alone (newcomer_player.gd). No zip goes out without it.
-##   godot --headless --path . --script dev/tests/newcomer.gd [-- level=easy seeds=24 scene=cooper_street from=1 tell]
+##   godot --headless --path . --script dev/tests/newcomer.gd [-- level=easy seeds=24 scene=cooper_street from=1 programs=2 day tell]
 ## Without anything: a short version for dev/check.py. Several levels: level=easy,normal,hard. Shares the work with two more
-## programs. It fails if fewer get through than SHARE says. A play counts as given up after three new beginnings or 15 minutes.
+## programs, or as many as `programs` says. It fails if fewer get through than SHARE says. A play counts as given up after three new beginnings or 15 minutes.
 
 const MINUTES := 15.0
 const BACKS := 3
-const PROGRAMS := 3
+const PROGRAMS := 3          # programs=2 to leave more of the computer to others
 const SHARE := {"easy": 0.95, "normal": 0.5, "hard": 0.0}
 
-var args := {"level": "easy,normal", "seeds": "6", "scene": "cooper_street", "from": "1"}
+var args := {"level": "easy,normal", "seeds": "6", "scene": "cooper_street", "from": "1", "programs": str(PROGRAMS)}
 var tell := false
+var day := false            # the same without the night, to see what it changes
 
 
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "tell":
 			tell = true
+		elif a == "day":
+			day = true
 		elif a.contains("="):
 			args[a.get_slice("=", 0)] = a.get_slice("=", 1)
 	var jobs := []
@@ -25,7 +28,7 @@ func _init() -> void:
 			jobs.append([level, s + int(args.from)])
 	if args.has("part"):
 		var out := []
-		for k in range(int(args.part), jobs.size(), PROGRAMS):
+		for k in range(int(args.part), jobs.size(), int(args.programs)):
 			out.append(_play(jobs[k][0], jobs[k][1]))
 		var f := FileAccess.open(args.file, FileAccess.WRITE)
 		f.store_string(var_to_str(out))
@@ -35,11 +38,13 @@ func _init() -> void:
 	var began := Time.get_ticks_msec()
 	var running := []
 	var files := []
-	for k in PROGRAMS:
+	for k in int(args.programs):
 		files.append(OS.get_temp_dir().path_join("dead_ground_newcomer_%d_%d.txt" % [OS.get_process_id(), k]))
 		var with := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "dev/tests/newcomer.gd", "--", "part=%d" % k, "file=" + files[k]]
-		for n in ["level", "seeds", "scene", "from"]:
+		for n in ["level", "seeds", "scene", "from", "programs"]:
 			with.append("%s=%s" % [n, args[n]])
+		if day:
+			with.append("day")
 		running.append(OS.create_process(OS.get_executable_path(), with))
 	while running.any(func(p): return OS.is_process_running(p)):
 		OS.delay_msec(100)
@@ -69,7 +74,7 @@ func _init() -> void:
 
 func _play(level: String, seed_: int) -> Dictionary:
 	var kit = load("res://dev/tests/kit.gd").new()
-	var w = kit.scene_with_all(args.scene, 1, seed_)[0]
+	var w = kit.scene_with_all(args.scene, 1, seed_, {}, {"light": {"hour": 17.5, "dark": 0.45}} if day else {})[0]
 	w.wish("p1", {"do": "level", "to": level})
 	var one = load("res://dev/tests/newcomer_player.gd").new()
 	one.setup(seed_ * 7)

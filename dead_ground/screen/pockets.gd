@@ -19,10 +19,14 @@ func setup(screen) -> void:
 
 func show(fresh: bool) -> void:
 	var look = s.look
-	var now := [look.list(s.me, "bag"), look.text(s.me, "state"), p.hovered, s.asking, s.asking_pocket, s.ways_open, look.text(look.dict(s.me, "weapon"), "missing")]
+	var now := [look.list(s.me, "bag"), look.text(s.me, "state"), p.hovered, s.asking, s.asking_pocket, s.ways_open, look.text(look.dict(s.me, "weapon"), "missing"), s.who_shows() == s.my_id()]
 	if not fresh and now == _last:
 		return
 	_last = now.duplicate(true)
+	if s.who_shows() != s.my_id():          # hired men have none, and the place stays empty
+		p.close()
+		held = -1
+		return
 	var m: Dictionary = look.m
 	var px: int = s.px
 	var top: int = s.top

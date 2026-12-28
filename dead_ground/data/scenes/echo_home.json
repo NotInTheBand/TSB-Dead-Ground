@@ -4,7 +4,8 @@
  "size": [-80, -45, 90, 45],
  "light": {
   "hour": 15.5,
-  "dark": 0.2
+  "dark": 0.2,
+  "night": true
  },
  "start": [[-3, 6, -1.571], [-1, 6, -1.571], [1, 6, -1.571], [3, 6, -1.571]],
  "ground": [
@@ -16,7 +17,6 @@
  "walls": [],
  "windows": [],
  "buildings": [],
- "doors": [],
  "props": [
   {"id": "tent_1", "kind": "tent", "at": [-17.5, -16.6], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
   {"id": "tent_2", "kind": "tent", "at": [-5.800000000000001, -16.6], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
@@ -40,11 +40,11 @@
   {"id": "wire_2_1", "kind": "wire", "at": [-4.15, 24.0], "size": [46.7, 0.6], "height": 1.1, "turn": 0.0, "blocks": "walk"},
   {"id": "wire_2_2", "kind": "wire", "at": [21.4, 22.0], "size": [5.95, 0.6], "height": 1.1, "turn": -0.738, "blocks": "walk"},
   {"id": "post_1", "kind": "lamp_post", "at": [-30.4, -8.6], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
-  {"id": "post_2", "kind": "lamp_post", "at": [-31, 3.4], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
-  {"id": "post_3", "kind": "lamp_post", "at": [-26.6, -20.6], "size": [0.3, 0.3], "height": 4.7, "turn": 1, "blocks": "walk"},
-  {"id": "post_4", "kind": "lamp_post", "at": [-27.6, 16.4], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
-  {"id": "post_5", "kind": "lamp_post", "at": [0.5, -9], "size": [0.3, 0.3], "height": 4.7, "turn": 0, "blocks": "walk"},
-  {"id": "post_6", "kind": "lamp_post", "at": [25, 7.6], "size": [0.3, 0.3], "height": 4.7, "turn": -1.6, "blocks": "walk"}
+  {"id": "post_2", "kind": "lamp_post", "at": [0.5, -9], "size": [0.3, 0.3], "height": 4.7, "turn": 0, "blocks": "walk"},
+  {"id": "post_3", "kind": "lamp_post", "at": [25, 7.6], "size": [0.3, 0.3], "height": 4.7, "turn": -1.6, "blocks": "walk"}
+ ],
+ "doors": [
+  {"id": "wire_gap", "from": [-29.8, 9.5], "to": [-28.8, 14.5], "open": true, "kind": "wire", "label": "The wire", "hides": false, "strength": 80}
  ],
  "spots": [
   {"id": "stove", "kind": "stove", "at": [0, 0], "label": "The stove", "seconds": 3}
@@ -54,32 +54,35 @@
  "cars": [],
  "places": {
   "yard": {"rect": [-32, -22.5, 64, 46.5], "name": "OP Echo"},
-  "south_gate": {"at": [36, 12], "radius": 5, "name": "The south gate"}
+  "south_gate": {"at": [36, 12], "radius": 5, "name": "The south gate"},
+  "belova": {"at": [14, -7], "radius": 5}
  },
  "tide": {
   "budget": 0
  },
+ "next": "cooper_street",
  "crew": {
   "sight": "owner",
   "words": "echo_words",
   "jobs": "jobs_echo",
+  "no_jobs": ["names"],
   "points": {"gate_town": [-32, -4], "gate_south": [31, 12], "pay_table": [10, 13], "counter": [10, 12], "west_kitchen": [-14, -3], "ru_tents": [16, -9], "medic_tent": [21, -5.5], "mother_tent": [-18, 5], "generator": [-17, 17.2], "generator_tank": [-19, 17.2], "generator_belt": [-17, 19.7], "generator_plug": [-14.8, 18], "wire_gap": [-29, 12], "wire_store": [-10, 21], "watch_post": [-28, -13], "bus": [-55.5, -6], "last_position": [70, -20]},
-  "folk": {"marsh": {"at": [-21, 16], "side": "west", "facing": 0.4, "look": {"clothes": "soldier"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier"}}, "belova": {"at": [14, -7], "side": "ru", "facing": 2.4, "look": {"model": "woman_a", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}}, "lapin": {"at": [10, 15.5], "side": "ru", "facing": -1.571, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}}, "mother": {"at": [-18, 5], "side": "town", "facing": 0.2, "look": {"model": "woman_b", "coat": "#6f5550", "legs": "#26282c", "hat": "#5a5f66"}}, "ru_medic": {"at": [22, -4.5], "side": "ru", "facing": 2.6, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}}, "ru_guard": {"at": [-27, -14], "side": "ru", "facing": 3.4, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}}, "zakhar": {"at": [18, 1.5], "side": "ru", "facing": 3.1, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}}, "timur": {"at": [21.5, 1.5], "side": "ru", "facing": 3.1, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}}, "lyosha": {"at": [25, 1.5], "side": "ru", "facing": 3.1, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}}, "kostya": {"at": [-28, 11], "side": "ru", "facing": 2.6, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}}, "west_a": {"at": [-6.5, -2.5], "side": "west", "facing": 0.4, "talks": true, "look": {"clothes": "soldier"}}, "west_b": {"at": [-7.3, 1.2], "side": "west", "facing": -0.2, "talks": true, "look": {"clothes": "soldier"}}, "west_c": {"at": [-4.8, 4], "side": "west", "facing": -0.7, "talks": true, "look": {"clothes": "soldier"}}, "ru_a": {"at": [6.5, -2.5], "side": "ru", "facing": 2.8, "talks": true, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#646049", "hat": "#4a3f35"}}, "ru_b": {"at": [7.1, 1.2], "side": "ru", "facing": 3.3, "talks": true, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#646049", "hat": "#4a3f35"}}, "ru_c": {"at": [5.7, 4.5], "side": "ru", "facing": 3.8, "talks": true, "look": {"model": "man_b", "legs": "#4b4a3a", "coat": "#646049", "hat": "#4a3f35"}}},
+  "folk": {"marsh": {"at": [-21, 16], "side": "west", "facing": 0.4, "look": {"clothes": "soldier", "weapon": "hands"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier", "weapon": "hands"}}, "belova": {"at": [14, -7], "side": "ru", "facing": 2.4, "look": {"model": "woman_a", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}}, "lapin": {"at": [10, 15.5], "side": "ru", "facing": -1.571, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}}, "mother": {"at": [-18, 5], "side": "town", "facing": 0.2, "look": {"model": "woman_b", "coat": "#6f5550", "legs": "#26282c", "hat": "#5a5f66"}}, "ru_medic": {"at": [22, -4.5], "side": "ru", "facing": 2.6, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35", "weapon": "hands"}}, "ru_guard": {"at": [-27, -14], "side": "ru", "facing": 3.4, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35"}}, "zakhar": {"at": [18, 1.5], "side": "ru", "facing": 3.1, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}}, "timur": {"at": [21.5, 1.5], "side": "ru", "facing": 3.1, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#56543f", "hat": "#4a3f35", "weapon": "machinegun"}}, "lyosha": {"at": [25, 1.5], "side": "ru", "facing": 3.1, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}}, "kostya": {"at": [-28, 11], "side": "ru", "facing": 2.6, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#5c5a46", "hat": "#4a3f35"}}, "west_a": {"at": [-6.5, -2.5], "side": "west", "facing": 0.4, "talks": true, "look": {"clothes": "soldier"}}, "west_b": {"at": [-7.3, 1.2], "side": "west", "facing": -0.2, "talks": true, "look": {"clothes": "soldier"}}, "west_c": {"at": [-4.8, 4], "side": "west", "facing": -0.7, "talks": true, "look": {"clothes": "soldier"}}, "ru_a": {"at": [6.5, -2.5], "side": "ru", "facing": 2.8, "talks": true, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#646049", "hat": "#4a3f35"}}, "ru_b": {"at": [7.1, 1.2], "side": "ru", "facing": 3.3, "talks": true, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#646049", "hat": "#4a3f35"}}, "ru_c": {"at": [5.7, 4.5], "side": "ru", "facing": 3.8, "talks": true, "look": {"clothes": "soldier_east", "model": "man_b", "legs": "#4b4a3a", "coat": "#646049", "hat": "#4a3f35"}}},
   "comes_from": [[-70, -30], [-74, -6], [-66, 24]]
  },
  "course": [
   {"id": "still_dark", "when": {"start": true}, "do": [{"lights_out": "echo"}]},
   {"id": "light_again", "when": {"job": ["generator", "done"]}, "do": [{"lights_on": "echo"}]},
-  {"id": "begin", "when": {"start": true}, "do": [{"goal": "south", "text": "Go on south when you are ready"}]},
-  {"id": "out", "when": {"enters": ["all_up", "south_gate"]}, "do": [{"goal_done": "south"}, {"end": "through"}]}
+  {"id": "begin", "when": {"start": true}, "do": [{"goal": "south", "text": "Go on south when you are ready", "at": [36, 12]}, {"goal": "belova", "text": "If you like: hire men at the table, or work for their pay"}]},
+  {"id": "met_belova", "when": {"hired": 1}, "do": [{"goal_done": "belova"}]},
+  {"id": "wire_shut", "when": {"job": ["wire", "done"]}, "do": [{"shut": "wire_gap"}]},
+  {"id": "at_gate", "when": {"enters": ["any", "south_gate"]}, "do": [{"offer": "leave", "near": [36, 12, 7], "label": "Leave Echo for good and go on south", "do": [{"flag": "leaves"}]}]},
+  {"id": "out", "when": {"flag": "leaves", "enters": ["all_up", "south_gate"]}, "do": [{"goal_done": "south"}, {"end": "through"}]}
  ],
  "lights": [
   {"id": "lamp_1", "kind": "lamp", "at": [-30.4, -8.6], "high": 4.5, "reach": 26, "from": "echo"},
-  {"id": "lamp_2", "kind": "lamp", "at": [-31, 3.4], "high": 4.5, "reach": 24, "from": "echo"},
-  {"id": "lamp_3", "kind": "lamp", "at": [-26.6, -20.6], "high": 4.5, "reach": 20, "from": "echo"},
-  {"id": "lamp_4", "kind": "lamp", "at": [-27.6, 16.4], "high": 4.5, "reach": 22, "from": "echo"},
-  {"id": "lamp_5", "kind": "lamp", "at": [0.5, -9], "high": 4.5, "reach": 13, "from": "echo"},
-  {"id": "lamp_6", "kind": "lamp", "at": [25, 7.6], "high": 4.5, "reach": 20, "from": "echo"},
+  {"id": "lamp_2", "kind": "lamp", "at": [0.5, -9], "high": 4.5, "reach": 13, "from": "echo"},
+  {"id": "lamp_3", "kind": "lamp", "at": [25, 7.6], "high": 4.5, "reach": 20, "from": "echo"},
   {"id": "stove_light", "kind": "fire", "at": [0, 0], "high": 0.8, "reach": 6},
   {"id": "kitchen_light", "kind": "lantern", "at": [-15.6, -2.4], "high": 1.6, "reach": 6}
  ]

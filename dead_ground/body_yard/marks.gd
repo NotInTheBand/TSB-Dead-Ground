@@ -27,6 +27,8 @@ const KINDS := {
 
 var on := true
 var text_size := 1.0
+var low := 0.0				# height of the ground, where it isn't 0
+var folder := "res://dead_ground"		# where our files lie
 var _marks := []			# {kind, at, loud, age, way, wide}
 var _own := []				# {at, far, steady, age}
 var _me := Vector2.ZERO
@@ -87,7 +89,7 @@ func frame(dt: float, camera: Camera3D, me: Vector2, high := 1.0) -> void:
 	_camera = camera
 	_me = me
 	_high = high
-	_mid = camera.unproject_position(Vector3(me.x, high, me.y))
+	_mid = camera.unproject_position(Vector3(me.x, low + high, me.y))
 	var tall := clampf(size.y, 720.0, 1080.0)
 	_times = remap(tall, 720.0, 1080.0, 0.8, 1.0) * size.y / tall * clampf(remap(text_size, 1.0, 1.5, 1.0, 1.25), 1.0, 1.25)
 	_walked += dt
@@ -116,7 +118,7 @@ func _left(m: Dictionary) -> float:
 ## Where a direction on the ground points to in the window: up the window everything is foreshortened.
 func _on_screen(way: float) -> float:
 	var d := Vector2.from_angle(way)
-	return (_camera.unproject_position(Vector3(_me.x + d.x, _high, _me.y + d.y)) - _mid).angle()
+	return (_camera.unproject_position(Vector3(_me.x + d.x, low + _high, _me.y + d.y)) - _mid).angle()
 
 
 func _arc(way: float, wide: float, thick: float, c: Color) -> void:
@@ -186,7 +188,7 @@ func _sign(kind: String) -> Array:
 		var both := []
 		for end in ["", "-back"]:
 			var image := Image.new()
-			if image.load_svg_from_string(FileAccess.get_file_as_string("res://dead_ground/art/svg/sound-%s%s.svg" % [kind, end]), 3.0) == OK:
+			if image.load_svg_from_string(FileAccess.get_file_as_string(folder.path_join("art/svg/sound-%s%s.svg" % [kind, end])), 3.0) == OK:
 				image.generate_mipmaps()
 				both.append(ImageTexture.create_from_image(image))
 		_signs[kind] = both if both.size() == 2 else []
@@ -201,7 +203,7 @@ func _draw_own(n: Dictionary) -> void:
 	var line := PackedVector2Array()
 	for i in 97:
 		var p: Vector2 = n.at + Vector2.from_angle(TAU * i / 96.0) * r
-		var at := Vector3(p.x, 0.13, p.y)
+		var at := Vector3(p.x, low + 0.13, p.y)
 		if _camera.is_position_behind(at):
 			return
 		line.append(_camera.unproject_position(at))

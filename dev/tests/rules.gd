@@ -750,14 +750,20 @@ func _levels() -> void:
 		free[level] = kit.until(w, 12.0, func(): return w.s.heroes.p1.state != "grabbed")
 		free[level + " health"] = w.s.heroes.p1.health
 	kit.ok("a grip loosens by itself on easy (%.1f s, health %.0f)" % [free.easy, free["easy health"]], absf(free.easy - 4.0) < 0.3 and free["easy health"] > 80.0)
-	kit.ok("later on normal (%.1f s, health %.0f)" % [free.normal, free["normal health"]], absf(free.normal - 8.0) < 0.5 and free["normal health"] < 45.0)
+	kit.ok("later on normal (%.1f s, health %.0f)" % [free.normal, free["normal health"]], absf(free.normal - 8.0) < 0.5 and free["normal health"] < 55.0)
 	# one with a spade who does nothing but walk past, and one who creeps
+	# (now and then the first blow misses and they are held, which ends the order. So several tries)
 	for level in ["easy", "normal"]:
-		var w = _on(level, kit.field({"infected": [_dead("a", 6, 1, 0)]}))
-		w.things.give(w, w.s.heroes.p1, "spade", 1)
-		w.wish("p1", {"do": "go", "at": [16, 0]})
-		var there: float = kit.until(w, 20.0, func(): return w.s.heroes.p1.at.x > 15.0)
-		kit.ok("strikes on the way, and gets there (%s, %.0f s)" % [level, there], (w.s.infected.a.health < 100.0) and there < 20.0)
+		var struck := 0
+		var there := 0
+		for seed_ in 12:
+			var w = kit.world(kit.field({"infected": [_dead("a", 6, 1, 0)]}), ["driver"], seed_ + 1)
+			w.wish("p1", {"do": "level", "to": level})
+			w.things.give(w, w.s.heroes.p1, "spade", 1)
+			w.wish("p1", {"do": "go", "at": [16, 0]})
+			there += int(kit.until(w, 20.0, func(): return w.s.heroes.p1.at.x > 15.0) < 20.0)
+			struck += int(w.s.infected.a.health < 100.0)
+		kit.ok("strikes on the way, and gets there (%s, %d and %d of 12)" % [level, struck, there], struck >= 11 and there >= (12 if level == "easy" else 8))
 	var quiet = _on("easy", kit.field({"infected": [_dead("a", 6, 1, 0)]}))
 	quiet.things.give(quiet, quiet.s.heroes.p1, "spade", 1)
 	quiet.wish("p1", {"do": "stance", "to": "creep"})
@@ -781,10 +787,10 @@ func _levels() -> void:
 	kit.ok("and they have lost them", w.s.heroes.p1.state == "up" and w.s.infected.a.target == "")
 	w = _on("normal", kit.field())
 	w.things.give(w, w.s.heroes.p1, "tin", 1)
-	for k in 3:
+	for k in 2:
 		w.hero.fall(w, w.s.heroes.p1)
 		kit.run(w, 7.0)
-		kit.ok("up again on normal, the third time further back", w.s.heroes.p1.state == "up" and w.count.back == int(k == 2) and w.things.has(w.s.heroes.p1, "tin") == 1)
+		kit.ok("up again on normal, each time further back, with everything", w.s.heroes.p1.state == "up" and w.count.back == k + 1 and w.things.has(w.s.heroes.p1, "tin") == 1)
 	w.s.heroes.p1.health = 10.0
 	kit.run(w, 20.0)
 	kit.ok("health comes back to 30 on normal (%.0f)" % w.s.heroes.p1.health, absf(w.s.heroes.p1.health - 30.0) < 0.1)

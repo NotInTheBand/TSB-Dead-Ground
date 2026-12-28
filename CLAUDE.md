@@ -2,7 +2,7 @@
 
 A zombie survival mod for the Steam game Defilade, made with The Scenario Box. The user named it and asked for this repository on 28 December 2026.
 
-**State (28 December 2026): being built, not published. Nothing of it has run in the real game.** The team builds it elsewhere and brings it here in rounds. Here are the rules, six scenes, the Yard, a town of our own in plain Godot to try them in, and the part that joins them to Defilade (`dead_ground/body_defilade/`), which was tried only outside the game.
+**State (28 December 2026): being built, not published.** One short try ran in a copy of the real game (0.1.277): *Try yard*, started twice, played by a script and not by a person, no crash, 70 of 73 checks fine. That was a slightly older version than the one here. The six scenes exist only in the Yard, and a match with others hasn't been tried in the real game. `README.md` and `docs/BODY.md` say the same: change them together. The team builds it elsewhere and brings it here in rounds. Here are the rules, six scenes, the Yard, a town of our own in plain Godot to try them in, and the part that joins them to Defilade (`dead_ground/body_defilade/`).
 
 `README.md` says what is where, `docs/BODY.md` how the parts talk to each other.
 

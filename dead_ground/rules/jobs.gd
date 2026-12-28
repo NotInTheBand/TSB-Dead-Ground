@@ -132,9 +132,11 @@ func signs(hero: String) -> Array:
 			"find":
 				for spot in step.spots:
 					if spot not in now.get("looked", []):
-						out.append([w.place(spot), id, "next"])
+						out.append([w.place(spot), id, "next", spot])
 			"with":
-				out.append([w.place(step.to), id, "next"])
+				# whoever ran ahead is shown who waits for them
+				var by: bool = w.at(hero).distance_to(w.at(step.who)) < NEAR * 2.0
+				out.append([w.place(step.to) if by else w.at(step.who), id, "next"])
 			"choose":
 				out.append([w.at(step.get("who", jobs[id].giver)), id, "next"])
 	return out
@@ -201,6 +203,7 @@ func _do_ask(_hero: String, id: String, _offer: Dictionary) -> void:
 func _do_take(hero: String, id: String, _offer: Dictionary) -> void:
 	var now: Dictionary = m.jobs[id]
 	now.who.append(hero)
+	now.since = w.time
 	w.tell("job", {"job": id, "is": "taken", "by": hero})
 	if now.is == "told":
 		now.is = "open"
@@ -334,6 +337,8 @@ func _tick_carry(id: String, now: Dictionary, step: Dictionary, _dt: float) -> v
 			m.hands.erase(hero)
 			w.tell("hands", {"by": hero, "what": ""})
 			now.brought += 1
+			if now.brought < int(step.get("times", 1)):
+				w.tell("job", {"job": id, "is": "part"})
 			var lines: Array = step.get("on_the_way", [])
 			if now.brought <= lines.size() and now.brought < int(step.get("times", 1)):
 				_say([lines[now.brought - 1]])
@@ -354,15 +359,16 @@ func _tick_with(id: String, now: Dictionary, step: Dictionary, dt: float) -> voi
 		_next(id)
 		return
 	var lead := _nearest(now.who, at)
+	var far: float = INF if lead == "" else at.distance_to(w.at(lead))
 	var how := "walks"
-	if lead == "" or at.distance_to(w.at(lead)) > float(step.get("loses", 9.0)):
+	if far > float(step.get("loses", 14.0)):
 		how = "waits"
 	elif w.danger(at, float(step.get("fears", 10.0))):
 		how = "afraid"
 	if how == "walks":
 		var to: Vector2 = w.place(step.to) if w.at(lead).distance_to(w.place(step.to)) < 5.0 else w.at(lead)
 		if at.distance_to(w.at(lead)) > 2.0 or to != w.at(lead):
-			w.walk(who, to, float(step.get("pace", 1.1)))
+			w.walk(who, to, float(step.get("pace", 1.1)) * (1.8 if far > 4.0 else 1.0))		# hurries after whoever is quicker
 		else:
 			w.stop(who)
 	else:

@@ -23,6 +23,7 @@ func _init() -> void:
 			var not_ := _play("leaves", 1, 2, false)
 			kit.ok("whoever lets him call has far more to do", not_.back > 0 and not_.most > one.most)
 		if a.is_empty() or a[0] == "parts":
+			_led()
 			_battery()
 			_tied()
 			_liar()
@@ -103,6 +104,23 @@ func _close(made: Array) -> void:
 			made[k].close()
 
 
+func _led() -> void:
+	var made := _alone()
+	var w = made[0]
+	var mark := func() -> Array: return w.view("p1").goals[0].at
+	kit.run(w, 0.3)
+	_put(w, Vector2(-26, 172), Vector2(-20, 172))
+	kit.ok("the mark goes on to the cellar's door", mark.call() == [-21.5, 173.0])
+	_put(w, Vector2(-20.6, 178), Vector2(-20, 170))
+	var inside: bool = w.body.sees(w.s.heroes.p1.at, Vector2(-16.5, 178))
+	kit.ok("no place on the way is passed through a wall", inside or mark.call() != [-12.4, 157.9])
+	_put(w, Vector2(-16.5, 178), Vector2(-16, 170))
+	kit.ok("inside, it stands at the battery", mark.call() == [-12.4, 157.9])
+	_put(w, Vector2(-26, 172), Vector2(-20, 172))
+	kit.ok("and whoever comes out again is led in once more", mark.call() == [-21.5, 173.0])
+	_close(made)
+
+
 func _battery() -> void:
 	var made := _alone()
 	var w = made[0]
@@ -125,12 +143,17 @@ func _battery() -> void:
 	for n in h.bag.size():
 		h.bag[n] = {}
 	w.things.give(w, h, "battery", 1)
-	w.wish("p1", {"do": "use", "target": "post_van", "how": "fit"})
+	w.wish("p1", {"do": "use", "target": "post_van"})		# a plain click
 	kit.run(w, 5.0)
 	kit.ok("four seconds and it is in", car.needs == "" and w.things.has(h, "battery") == 0 and h.bag.all(func(b): return b.is_empty()))
 	w.doors.swing(w, "yard_gate", false, "")
-	w.wish("p1", {"do": "use", "target": "post_van", "how": "drive"})
-	kit.run(w, 6.0)
+	w.wish("p1", {"do": "use", "target": "post_van", "how": "in"})
+	kit.run(w, 3.0)
+	kit.ok("somebody else's seat isn't the wheel", h.get("car", "") == "post_van" and car.driver == "")
+	w.wish("p1", {"do": "go", "at": [0, 300]})
+	kit.run(w, 1.0)
+	kit.ok("whoever wants to go somewhere takes it", car.driver == "p1")
+	kit.run(w, 2.0)
 	kit.ok("the cold engine turns over", h.get("car", "") == "post_van" and car.mode == "starting")
 	var took: float = kit.until(w, 40.0, func(): return car.engine)
 	kit.ok("for twenty seconds", took > 12.0 and took < 21.0)

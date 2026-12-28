@@ -2,14 +2,14 @@ extends RefCounted
 ## Which scene the Yard plays, and everybody that the scene asks for beside the players: town, crew, defence.
 ##   scenes.setup(menu)       puts the choice on the first page
 ##   scenes.data(lib)         the scene
-##   scenes.fill(lib, world, seed)   after world.setup       scenes.empty(lib)   when the match is over
+##   scenes.fill(lib, world, seed, kept)   after world.setup       scenes.empty(lib)   when the match is over
 
 const FIRST := "cooper_street"
 ## [scene, what the button says, a line below it, the third line of the first minute or "", what ends that line (first_minute.gd)].
 ## Nothing here may tell the story.
 const ALL := [
 	["day_before", "OP North", "About 8 minutes. A drive, a town, and nobody to fight.",
-		"The car is beside you: walk up to it and press the key for Drive. Then right click along the road.", "car"],
+		"The car is beside you: right click it to drive, then right click along the road.", "car"],
 	["cooper_street", "The street", "About 7 minutes. Quiet, if you are.", "", 0.0],
 	["the_van", "The van", "About 5 minutes. Something heavy to carry.", "", 0.0],
 	["echo_eve", "The post", "About 10 minutes. A place to hold. You can run boxes, or shoot, or both.",
@@ -39,6 +39,14 @@ func data(lib) -> Dictionary:
 	return lib.json("data/scenes/" + playing)
 
 
+## What the button on the last page says for the scene that follows, or "".
+func after(id: String) -> String:
+	for x in ALL:
+		if x[0] == id:
+			return x[1]
+	return ""
+
+
 ## False if this Yard has no such scene, such as one that a host with other files plays.
 func choose(id: String) -> bool:
 	if not id in names():
@@ -52,8 +60,10 @@ func third() -> Array:
 	return ALL.filter(func(x): return x[0] == playing)[0].slice(3)
 
 
-func fill(lib, world, seed_: int) -> void:
-	guests = lib.of("rules/guests").add(world, seed_)
+func fill(lib, world, seed_: int, kept := {}) -> void:
+	guests = lib.of("rules/guests").add(world, seed_, kept.get("crew", {}))
+	if not kept.is_empty():
+		lib.of("rules/onward").bring(world, kept)
 
 
 func empty(lib) -> void:

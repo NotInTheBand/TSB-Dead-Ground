@@ -279,6 +279,7 @@ func _hears_only() -> void:
 	var wire = kit.lib.of("together/wire").new()
 	wire.know([g.scene, kit.lib.json("data/scenes/cooper_street.words")])
 	var rng := RandomNumberGenerator.new()
+	rng.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else randi()
 	var looks := 0
 	var exact := 0
 	var heard := 0
@@ -297,9 +298,12 @@ func _hears_only() -> void:
 			h.health = 100.0
 		var got := []
 		g.back[0].listen = func(b): got.append(b)
-		var before: Dictionary = g.w.s.heroes.p2.seen.duplicate()		# a noise tells the place of whoever was in sight as it was made
-		g.step()
 		var me: Dictionary = g.w.s.heroes.p2
+		# whoever turns away in the same step may still be told of what was in sight when it happened
+		var before := {}
+		for o in g.w.s.heroes.values() + g.w.s.infected.values():
+			before[o.id] = o.id != "p2" and (me.seen.has(o.id) or g.w.sight.is_in_sight(g.w, me, o.at))
+		g.step()
 		for b: PackedByteArray in got:
 			var kind := char(b[0])
 			if not kind in ["v", "e"]:
@@ -314,9 +318,10 @@ func _hears_only() -> void:
 			if told.any(func(e): return e.kind in ["shot", "throw", "hit"]):
 				continue
 			for o in g.w.s.heroes.values() + g.w.s.infected.values():
-				if o.id != "p2" and not me.seen.has(o.id) and not before.has(o.id) and me.at.distance_to(o.at) > 1.0 and text.contains(JSON.stringify(g.w.plain(o.at))):
+				# `seen` follows a tenth of a second later than the look itself, which counts for what is heard
+				if o.id != "p2" and not before.get(o.id, false) and not me.seen.has(o.id) and not g.w.sight.is_in_sight(g.w, me, o.at) and me.at.distance_to(o.at) > 1.0 and text.contains(JSON.stringify(g.w.plain(o.at))):
 					exact += 1
-					print("      told: ", o.id, " ", o.at, " ", kind, " ", text.left(600))
+					print("      SEED=", rng.seed, " told: ", o.id, " ", o.at, " ", kind, " ", text.left(600))
 	kit.ok("%d packets: no exact place of anybody out of sight (%d)" % [looks, exact], looks > 500 and exact == 0)
 	kit.ok("but words from there are heard (%d)" % heard, heard > 0)
 

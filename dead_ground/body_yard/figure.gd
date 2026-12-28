@@ -4,10 +4,11 @@ extends Node3D
 ## open, with a leg that drags.
 ## A finished model can take the place of the parts: see `wear`.
 
-const SCALE := 1.1			# a little larger than life, or nobody finds them from 40 m
+const SCALE := 1.2			# a little larger than life, or nobody finds them from 40 m
 const SKIN := Color("#b08f78")
 const DEAD_SKIN := Color("#77735f")
 const OLIVE := Color("#5b6244")
+const LONG := ["rifle", "machinegun"]		# held with both hands
 const OLIVE_DARK := Color("#474d37")
 const BOOT := Color("#26231f")
 const CLOTHES := {		# coat or jacket, trousers, how long the coat is
@@ -52,6 +53,8 @@ var _back := 1.0
 var _lay := 0.0				# 1 on the face, -1 on the back
 var _odd := 0.0				# makes each one differ
 var _ghost := 0.0
+var _carried := ""
+var _loads := {}				# what was carried so far -> its picture
 var _gone := false
 var _shade := 0.0
 var _under: MeshInstance3D
@@ -65,8 +68,17 @@ var _flash := 0.0
 var _hulls := []			# the edge: the same parts once more, a little larger
 static var _flare: ShaderMaterial
 static var _edges := {}		# colour: paint
-var _model: Node3D
+static var _people			# people.gd, shared by all
+var _model: Node3D			# one of our people in place of the parts
 var _player: AnimationPlayer
+var _bones: Skeleton3D
+var _skin: MeshInstance3D
+var _torch: MeshInstance3D
+var _as := ""				# whose body
+var _clip := ""
+var _aim := 0.0				# how far the pistol is up
+var _aiming := {}
+var _lighting := {}
 
 
 func setup(lib, id: String, new_kind: String, new_look: Dictionary) -> void:
@@ -80,25 +92,285 @@ func setup(lib, id: String, new_kind: String, new_look: Dictionary) -> void:
 	_time = _odd * 20.0
 	_air = _odd * 3.0
 	scale = Vector3.ONE * SCALE * (0.96 + 0.08 * _odd)
-	_make()
+	_make(lib)
 	if look.get("sheet", false):
 		_cover(lib)
 	_set_all("reach", -1.0)
 	_set_all("ghost", 0.0)
 
 
-## Puts a finished model in the place of the parts. Its movements have to be called like ours; what is missing stands.
-func wear(scene: PackedScene) -> void:
-	_model = scene.instantiate()
+## Puts one of our people (art/people) in the place of the parts. Where there is none, the parts stay.
+func _wear(lib) -> bool:
+	_find_people(lib)
+	var body := body_of(kind, look, who)
+	_model = _people.person(body[0])
+	if _model == null:
+		return false
+	_as = body[0]
 	add_child(_model)
-	_body.visible = false
-	for p in _model.find_children("*", "AnimationPlayer", true, false):
-		_player = p
+	_player = _model.get_node("Player")
+	_bones = _model.get_node("Skeleton3D")
+	_body.queue_free()
+	_body = null
+	_skin = _bones.get_node("Body")
+	_parts = [_skin]
+	_upper = [_skin]
+	_put_coat(body[1])
+	for n in ["RightHand", "LeftHand", "Head", "Spine"]:
+		var on := BoneAttachment3D.new()
+		_bones.add_child(on)
+		on.bone_name = n
+		_joints[n] = on
+	_hand = Node3D.new()
+	_joints.RightHand.add_child(_hand)
+	_hand.transform = _people.grip("held")
+	if look.get("tin", false):
+		_part(_joints.LeftHand, "tin", func(k): k.pole(K.PLAIN, Vector3(0, 0.05, 0.05), Vector3(0, 0.17, 0.05), 0.05, 0.05, Color("#a3a59f"), 8))
+	_play(_clip_now(), 0.0)
+	_player.advance(0.0)
+	return true
+
+
+static func _find_people(lib) -> void:
+	if _people == null:
+		_people = lib.of("body_yard/people").new()
+		if not _people.setup(lib):
+			_people.about = {"people": {}}
+
+
+## Reads one more kind of person from the disk, so that nobody has to be waited for when they come round a corner.
+## False once all are there.
+static func warm(lib) -> bool:
+	_find_people(lib)
+	return _people.one_more()
+
+
+## Which of our people somebody is, and the colour of the coat (transparent: as painted).
+static func body_of(kind_: String, look_: Dictionary, id: String) -> Array:
+	var clear := Color.TRANSPARENT
+	var n := absi(hash(id))
+	if kind_ == "infected" or kind_.begins_with("stander") or kind_ == "liar":
+		if kind_ == "stander_helmet" or look_.get("kind", "") == "stander_helmet":
+			return ["helmet_infected", clear]
+		if look_.has("coat"):
+			return [["towns_a_infected", "nina_infected"][n % 2], clear] if str(look_.get("model", "")).begins_with("woman") else ["man_infected", Color(look_.coat)]
+		var c: String = look_.get("clothes", "soldier")
+		match c:
+			"soldier":
+				return [["stander", "soldier_west_infected"][n % 2], clear]
+			"soldier_east":
+				return ["soldier_east_infected", clear]
+			"sheepskin":
+				return ["semyon_infected", clear]
+			"coat_white":
+				return ["nina_infected", clear]
+			"work_blue":
+				return ["towns_b_infected", clear]
+			"work_yellow":
+				return ["man_infected", clear]
+			"coat_green":
+				return ["towns_c_infected", clear]
+			"coat_grey":
+				return [["towns_a_infected", clear], ["man_infected", CLOTHES[c][0]]][n % 2]
+		return [["towns_c_infected", clear], ["man_infected", CLOTHES[c][0] if CLOTHES.has(c) else CLOTHES.coat_brown[0]]][n % 2]
+	if str(look_.get("role", "")) in ["driver", "signaller", "medic", "scout"]:
+		return [look_.role, clear]
+	if id in ["zakhar", "timur", "lyosha", "kostya", "polina", "nina", "semyon"]:
+		return [id, clear]
+	if kind_ == "hero":
+		return ["driver", clear]
+	if look_.get("clothes", "") == "soldier_east":
+		return [["soldier_east", "soldier_east_2"][n % 2], clear]
+	if look_.has("coat"):
+		if str(look_.get("model", "")).begins_with("woman"):
+			return [["towns_a", "nina"][n % 2], clear]
+		return ["man", Color(look_.coat)]
+	match str(look_.get("clothes", "soldier")):
+		"soldier":
+			return [["soldier_west", "soldier_west_2"][n % 2], clear]
+		"work_blue":
+			return ["towns_b", clear]
+		"coat_grey":
+			return ["towns_a", clear]
+		"coat_green":
+			return ["towns_c", clear]
+		"coat_white":
+			return ["nina", clear]
+		"sheepskin":
+			return ["semyon", clear]
+		"work_yellow":
+			return ["man", clear]
+	return ["man", CLOTHES.get(look_.get("clothes", ""), CLOTHES.coat_brown)[0]]
+
+
+func _put_coat(c: Color) -> void:
+	K.put(_skin, "coat", Color(c, 1.0) if c.a > 0.5 else c)
+
+
+# ------------------------------------------------------------------ how our people move
+
+const LEGS := ["LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes", "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes", "Hips"]
+const ARM_LEFT := ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"]
+
+## The clip for what somebody does at the moment.
+func _clip_now() -> String:
+	var goes := _speed > 0.12
+	var own: Dictionary = _people.about.people[_as].get("clips", {})
+	if dead:
+		match movement:
+			"sit":
+				return "sit_dead"
+			"wander":
+				return "wander" if goes else own.get("stand", "stand")
+			"come":
+				return own.get("come", "come")
+			"hurry", "run":
+				return "hurry"
+			"grab":
+				return "grab"
+			"blow":
+				return "grab"
+			"hit":
+				return "hit" if _since < 0.7 else (own.get("come", "come") if goes else own.get("stand", "stand"))
+			"lie", "fall", "down":
+				return "fall"
+			"rise":
+				return "sit_rise" if look.get("sits", false) else "rise"
+			"crawl":
+				return "down_crawl"
+		return "sit_dead" if look.get("sits", false) and not goes else ("wander" if goes else own.get("stand", "stand"))
+	match movement:
+		"grab", "grabbed", "struggle":
+			return "grabbed"
+		"blow":
+			if _since < 0.55:
+				return "strike"
+		"search":
+			return "search"
+		"kneel":
+			return "help_up"
+		"sit":
+			return "sit_drive"
+		"cower":
+			return "cower"
+		"lie", "fall", "down":
+			return "down_lie"
+		"crawl":
+			return "down_crawl"
+		"rise":
+			return "get_up"
+		"talk", "knock":
+			if not goes:
+				return "call_out" if fmod(_time, 5.0) < 1.8 or movement == "knock" else "idle"
+	var soldier: bool = kind == "hero" or weapon != "" or str(look.get("clothes", "soldier")).begins_with("soldier")
+	if not goes:
+		return "idle_rifle" if weapon in LONG else "hero_idle" if soldier else "idle"
+	if _back < 0.0:
+		return "hero_back"
+	if movement == "creep":
+		return "hero_creep"
+	if movement == "run" or _speed > 2.6:
+		return "hero_run" if soldier else "run_scared"
+	return "walk_rifle" if weapon in LONG else "hero_walk" if soldier else "walk"
+
+
+func _play(clip: String, fade: float) -> void:
+	if not _player.has_animation(clip):
+		clip = "idle"
+	var how := 1.0
+	if clip == _clip:
+		if _people.pace.get(clip, 0.0) > 0.0 and movement != "grab":
+			_player.speed_scale = clampf(_speed / (_people.pace[clip] * scale.x), 0.4, 2.2)
+		return
+	_clip = clip
+	match clip:
+		"strike":
+			how = 1.7
+		"fall":
+			how = 1.6 if movement == "fall" else 1.0
+		"rise", "sit_rise":
+			how = _player.get_animation(clip).length / (12.0 if look.get("sheet", false) else 2.2)
+	_player.speed_scale = 1.0
+	_player.play(clip, fade, how)
+	if movement == "lie" and clip == "fall":		# has been lying there for long
+		_player.seek(_player.current_animation_length, true)
+	elif _player.get_animation(clip).loop_mode != Animation.LOOP_NONE and fade == 0.0:
+		_player.seek(_odd * _player.current_animation_length)
+
+
+func _move_body(dt: float) -> void:
+	var clip := _clip_now()
+	if movement in ["shoot", "blow", "hit"] and _since == dt and _clip == clip and not _player.get_animation(clip).loop_mode:
+		_clip = ""		# once more
+		_player.stop(true)
+	_play(clip, 0.12 if movement in ["hit", "blow", "grabbed"] else 0.22)
+	_player.advance(dt)
+	var lying := movement in FLOOR_ACTS and not (_clip in ["get_up", "rise", "sit_rise"] and _since > 0.75)
+	_lay = lerpf(_lay, 1.0 if lying else 0.0, 1.0 - exp(-dt * (6.0 if lying else 2.5)))
+	var pack: Dictionary = _people.about.people[_as]
+	var on_back := _lay if _clip in ["down_lie", "get_up"] else 0.0
+	_model.rotation.x = deg_to_rad(float(pack.get("lie_tilt", 0.0))) * on_back
+	# whoever lies has the middle of the body where the rules have the person, not the feet
+	var middle := _bones.get_bone_pose_position(_bones.find_bone("Hips")) * _model.scale.x
+	_model.position = Vector3(middle.x, 0.0, middle.z) * _lay
+	_model.position.y = float(pack.get("lie_tilt_lift", 0.0)) * on_back
+	if dead or _lay > 0.1 or not _clip in ["hero_idle", "hero_walk", "hero_back", "hero_run", "hero_creep", "idle", "walk", "idle_rifle", "walk_rifle"]:
+		_aim = move_toward(_aim, 0.0, dt * 6.0)
+		return
+	# the legs go where they walk, the chest looks where they look
+	if absf(_side) > 0.02:
+		var hips := _bones.find_bone("Hips")
+		var back := _bones.find_bone("Spine")
+		var h := _bones.get_bone_pose_rotation(hips)
+		var turned := Quaternion(Vector3.UP, -_side) * h
+		_bones.set_bone_pose_rotation(hips, turned)
+		_bones.set_bone_pose_rotation(back, turned.inverse() * h * _bones.get_bone_pose_rotation(back))
+	var aims := movement == "shoot" and _since < 1.2
+	_aim = move_toward(_aim, 1.0 if aims else 0.0, dt * (12.0 if aims else 3.0))
+	if _aim > 0.0:
+		if _aiming.is_empty():
+			var most := []
+			for i in _bones.get_bone_count():
+				if not _bones.get_bone_name(i) in LEGS:
+					most.append(_bones.get_bone_name(i))
+			_aiming = _people.pose("aim_rifle" if weapon in LONG else "aim_pistol", most)
+		_blend(_aiming, _aim)
+		var kick := exp(-_since * 14.0) * 0.35 * _aim
+		var arm := _bones.find_bone("Head")
+		_bones.set_bone_pose_rotation(arm, _bones.get_bone_pose_rotation(arm) * Quaternion(Vector3.RIGHT, -kick * 0.4))
+	if _torch != null and _torch.visible and _aim < 0.5 and not weapon in LONG:
+		if _lighting.is_empty():
+			_lighting = _people.pose("hold_torch", ARM_LEFT)
+		_blend(_lighting, 1.0 - _aim * 2.0)
+
+
+func _blend(to: Dictionary, share: float) -> void:
+	for b in to:
+		var i := _bones.find_bone(b)
+		_bones.set_bone_pose_rotation(i, _bones.get_bone_pose_rotation(i).slerp(to[b], share))
+
+
+## The torch in the left hand. The light itself is the night's part (night.gd).
+func carry_torch(yes: bool) -> void:
+	if _model == null or yes == (_torch != null and _torch.visible):
+		return
+	if _torch == null:
+		var mesh: Mesh = _people.tool("torch")
+		if mesh == null:
+			return
+		_torch = MeshInstance3D.new()
+		_torch.mesh = mesh
+		_joints.LeftHand.add_child(_torch)
+		_torch.transform = _people.grip("torch")
+		_torch.scale *= 1.3
+		_parts.append(_torch)
+		K.put(_torch, "ghost", _ghost)
+	_torch.visible = yes
 
 
 # ------------------------------------------------------------------ what they are made of
 
-func _make() -> void:
+func _make(lib) -> void:
 	_body = Node3D.new()
 	add_child(_body)
 	var c: Array = CLOTHES.get(look.get("clothes", "soldier"), CLOTHES.soldier)
@@ -124,6 +396,8 @@ func _make() -> void:
 	_under.position.y = 0.035
 	_under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_under)
+	if _wear(lib):
+		return
 	var hips := _joint("hips", _body, Vector3(0, 0.92, 0))
 	_part(hips, key + "/hips", func(k):
 		k.box(K.CLOTH, Vector3(0, 0.02, 0), Vector3(0.34, 0.2, 0.23), legs)
@@ -295,6 +569,8 @@ func breathes(dt: float) -> bool:
 
 
 func mouth() -> Vector3:
+	if _model != null:
+		return _joints.Head.global_position + Vector3(0, 0.08, 0)
 	return _joints.head.global_position + Vector3(0, 0.1, 0)
 
 
@@ -307,7 +583,11 @@ func _joint(n: String, under: Node3D, at: Vector3) -> Node3D:
 	return j
 
 
-func _part(under: Node3D, key: String, make: Callable) -> void:
+func _part(under: Node3D, key: String, make: Callable, ready: Mesh = null) -> void:
+	if _model != null:
+		key = "real/" + key		# held another way
+	if ready != null:
+		_made[key] = ready
 	if not _made.has(key):
 		var k = K.new()
 		make.call(k)
@@ -325,20 +605,58 @@ func _set_all(n: String, v: float) -> void:
 
 
 ## What is in the right hand.
+## What lies in both arms: "rounds", "pot" and the like, "" for nothing.
+func carry(what: String) -> void:
+	if what == _carried:
+		return
+	_carried = what
+	for c in _loads.values():
+		c.visible = false
+	if what == "":
+		return
+	if not _loads.has(what):
+		var before := _parts.size()
+		_part(self, "load/" + what, _load.bind(what))
+		_loads[what] = _parts[before]
+	_loads[what].visible = true
+
+
+func _load(k, what: String) -> void:
+	match what:
+		"pot":
+			k.box(K.PLAIN, Vector3(0, 0.98, -0.42), Vector3(0.44, 0.34, 0.44), Color("#6f7274"))
+			k.box(K.PLAIN, Vector3(0, 1.16, -0.42), Vector3(0.48, 0.04, 0.48), Color("#8a8d8e"))
+		"wire_roll":
+			k.box(K.PLAIN, Vector3(0, 1.0, -0.42), Vector3(0.75, 0.4, 0.4), Color("#5d5f5e"))
+		"belt":
+			k.box(K.PLAIN, Vector3(0, 1.0, -0.36), Vector3(0.5, 0.08, 0.3), Color("#26282a"))
+		"rucksack":
+			k.box(K.CLOTH, Vector3(0, 1.0, -0.4), Vector3(0.45, 0.5, 0.32), Color("#5a5a42"))
+		_:
+			k.box(K.BOARDS, Vector3(0, 0.98, -0.42), Vector3(0.62, 0.32, 0.4), Color("#8a6a3e"))
+			k.box(K.PLAIN, Vector3(0, 0.98, -0.42), Vector3(0.64, 0.06, 0.42), Color("#4d4a38"))
+
+
 func hold(id: String) -> void:
 	if id == weapon or _hand == null:
 		return
 	weapon = id
+	_aiming = {}
 	for h in _held.values():
 		h.visible = false
 	if id == "":
 		return
 	if not _held.has(id):
 		var before := _parts.size()
+		var real: Mesh = _people.tool(id) if _model != null else null
+		if real != null:
+			_part(_hand, "weapon/" + id, func(_k): pass, real)
+			_held[id] = _parts[before]
+			return
 		_part(_hand, "weapon/" + id, func(k):
 			# the arm hangs along -Y. A barrel goes on from it, a blade stands up from the fist. A third larger than it
 			# is, or it could hardly be seen from above
-			var turn := Basis(Vector3.RIGHT, -PI / 2) if id.begins_with("pistol") else Basis()
+			var turn := Basis(Vector3.RIGHT, -PI / 2) if id.begins_with("pistol") and _model == null else Basis()
 			if not k.tool(id, Transform3D(turn.scaled(Vector3.ONE * 1.3), Vector3(0, -0.03, 0))):
 				k.box(K.PLAIN, Vector3(0, -0.02, -0.06), Vector3(0.05, 0.05, 0.2), Color("#46484a")))
 		_held[id] = _parts[before]
@@ -395,6 +713,10 @@ func edge(c: Color) -> void:
 	for h in _hulls:
 		h.queue_free()
 	_hulls.clear()
+	if _model != null:
+		for p in _parts:
+			p.material_overlay = paint
+		return
 	if paint == null:
 		return
 	for p in _parts:
@@ -432,8 +754,11 @@ func frame(dt: float) -> void:
 	if _flash > 0.0:
 		_flash -= dt
 		if _flash <= 0.0:
+			var c := _edge
+			_edge = Color(0, 0, 0, 0.001)
 			for p in _parts:
 				p.material_overlay = null
+			edge(c)
 	var g := move_toward(_ghost, 0.0 if _gone else 1.0, dt * (3.0 if _gone else 7.0))
 	if g != _ghost:
 		_ghost = g
@@ -463,14 +788,12 @@ func frame(dt: float) -> void:
 		_side = lerp_angle(_side, clampf(off, -1.1, 1.1), 1.0 - exp(-dt * 8.0))
 	else:
 		_side = lerpf(_side, 0.0, 1.0 - exp(-dt * 6.0))
-	if _player != null:
-		var n := movement if _player.has_animation(movement) else "stand"
-		if _player.has_animation(n) and _player.current_animation != n:
-			_player.play(n, 0.2)
-		return
 	if _sheet != null:
 		_sheet.visible = movement in ["lie", "rise"] and _since < 90.0
-		_body.visible = movement != "lie"
+		(_model if _model != null else _body).visible = movement != "lie"
+	if _model != null:
+		_move_body(dt)
+		return
 	for j in _want:
 		_want[j] = Vector3.ZERO
 	var hips := 0.92
@@ -740,7 +1063,7 @@ func _dead_pose(dt: float) -> float:
 
 ## Where a word stands above them.
 func top() -> Vector3:
-	return position + Vector3(0, 0.7 if movement in FLOOR_ACTS else 2.05, 0)
+	return position + Vector3(0, 0.7 if movement in FLOOR_ACTS else 2.25, 0)
 
 
 func hand_at() -> Vector3:

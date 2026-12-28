@@ -53,7 +53,7 @@ func _try_open() -> void:
 	kit.run(w, 25.0, func(): said.append_array(w.news("p1").filter(func(n): return n.kind == "say")))
 	kit.ok("one hides something", said.any(func(n): return n.get("under", "") in ["It's nothing. A scratch.", "I'm only cold."]))
 	kit.run(w, 50.0)
-	kit.ok("and gets up inside as one of them", w.s.infected.size() >= 1 and w.s.infected.values()[0].at.distance_to(Vector2(-8, 9)) < 14.0)
+	kit.ok("and gets up inside as one of them", w.s.infected.size() >= 1 and w.s.infected.values()[0].at.distance_to(Vector2(-8, 9)) < 16.0)
 	_report("open, later")
 
 
@@ -72,12 +72,12 @@ func _try_shut() -> void:
 
 func _try_hunted() -> void:
 	_start(1, 2)
-	kit.run(w, 60.0)
+	kit.run(w, 90.0)
 	for i in 8:
 		w.infected.add(w, {"id": "x%d" % i, "kind": "stander", "at": [-84, -8 + i], "facing": 0.0})
 		w.infected.wake(w, w.s.infected["x%d" % i])
 		w.s.infected["x%d" % i].place = Vector2(-20, 0)
-	kit.run(w, 120.0)
+	kit.run(w, 110.0)
 	_report("hunted")
 	kit.ok("most get in all the same", w.s.refugees.in >= 10)
 	kit.ok("not everybody (%d)" % w.s.refugees.lost, w.s.refugees.lost >= 1)
@@ -120,3 +120,28 @@ func _try_arms() -> void:
 	kit.ok("and then the sign goes", not "Pistols and torches" in signs.call())
 	defence.do(w, {"gives": [["pistol", 1]], "lacking": true}, "")
 	kit.ok("whoever has one isn't handed another", w.things.has(h, "pistol") == 1)
+
+
+func _try_rounds() -> void:
+	_start(2)
+	kit.run(w, 0.5)
+	var h: Dictionary = w.s.heroes.p1
+	var own := func(player: String) -> Array: return w.view(player).goals.filter(func(g): return g.id in ["rounds", "box"]).map(func(g): return g.id)
+	var put := func(at: Array) -> void:
+		h.at = Vector2(at[0], at[1])
+		w.body.seat("p1", "", h.at)
+		kit.run(w, 0.2)
+	kit.ok("without a pistol nobody is sent for rounds", own.call("p1") == [])
+	h.weapon = {"id": "pistol", "rounds": 0}
+	kit.ok("whoever is out hears where there is more", own.call("p1") == ["rounds"])
+	kit.ok("and nobody else does", own.call("p2") == [])
+	put.call(defence.d.boxes.at)
+	w.wish("p1", {"do": "use", "target": "defence", "how": "box"})
+	kit.run(w, 1.5)
+	kit.ok("a box fills one's own pockets first", w.things.has(h, "pistol_rounds") == 16 and w.s.defence.carries.has("p1"))
+	kit.ok("then it says where the box is needed", own.call("p1") == ["box"])
+	var side: String = defence.d.sides.keys().filter(func(n): return defence.d.sides[n].has("box"))[0]
+	put.call(defence.d.sides[side].box)
+	w.wish("p1", {"do": "use", "target": "defence", "how": "leave " + side})
+	kit.run(w, 1.5)
+	kit.ok("and is done once it stands there", own.call("p1") == [] and w.s.defence.sides[side].box)

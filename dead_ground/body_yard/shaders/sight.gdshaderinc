@@ -3,13 +3,17 @@
 // It is done in the surfaces and not over the finished picture, because only a surface knows which way it faces.
 
 global uniform sampler2D sight_rays : filter_linear, repeat_enable;	// 1 / distance to the first thing in the way, all around. One row for each pair of eyes
-global uniform sampler2D sight_eyes : filter_nearest, repeat_disable;	// a column for each pair: place x and z, facing, how wide; below: far, near
+global uniform sampler2D sight_eyes : filter_nearest, repeat_disable;	// a column for each pair: place x and z, facing, how wide; below: far, near, how far what lies in light is seen
 #ifndef DRAWS_KNOWN
 global uniform sampler2D sight_known : filter_linear, repeat_disable;	// what was ever seen, from above
 #endif
 global uniform vec4 sight_me;		// one's own person: place x and z, facing, how wide
 global uniform vec4 sight_how;		// far, near, how many pairs of eyes (0: everything is seen), haze
 global uniform vec4 sight_area;		// the part of the world that sight_known covers: x, z, width, depth
+
+global uniform float night_on;		// 1 at night. By day nothing of what follows changes a point
+global uniform sampler2D night_map : filter_linear, repeat_disable;	// the light that falls on the ground around the camera, halved (night.gd)
+global uniform vec4 night_area;		// the part of the world that it covers
 
 // Under OpenGL a shader gets and gives colours as the screen has them. We work in linear ones everywhere.
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -29,8 +33,20 @@ vec3 to_give(vec3 c) {
 }
 #endif
 
+// The light of torches, lamps and fires at a place. Nothing by day.
+vec3 night_light(vec2 p) {
+	vec2 q = (p - night_area.xy) / night_area.zw;
+	if (night_on < 0.5 || q != clamp(q, vec2(0.0), vec2(1.0))) {
+		return vec3(0.0);
+	}
+	return textureLod(night_map, q, 0.0).rgb * 2.0;
+}
+
 const float ROUND = 6.28318530718;
 const int EYES_MOST = 5;		// as in sight.gd
+#ifndef EYES_ROWS
+#define EYES_ROWS EYES_MOST		// how many rows sight_rays has. The body for Defilade keeps an older round of each, too
+#endif
 
 // How open the way from the person to a place is. `reach` is how far behind the first hit it still counts:
 // little for a wall, a whole car for a car, or one would only see its front lit.
@@ -48,10 +64,10 @@ float sight_open(float row, float a, float d, float reach) {
 // What one pair of eyes sees of a place. `d` is how far it is from them.
 float sight_one(int n, vec2 p, float reach, out float d, out vec2 v) {
 	vec4 eye = texelFetch(sight_eyes, ivec2(n, 0), 0);
-	vec2 how = texelFetch(sight_eyes, ivec2(n, 1), 0).xy;
+	vec3 how = texelFetch(sight_eyes, ivec2(n, 1), 0).xyz;
 	v = p - eye.xy;
 	d = max(length(v), 0.01);
-	if (d > max(how.x, how.y * 1.05)) {
+	if (d > max(max(how.x, how.z), how.y * 1.05)) {
 		return 0.0;
 	}
 	float a = atan(v.y, v.x);
@@ -60,11 +76,17 @@ float sight_one(int n, vec2 p, float reach, out float d, out vec2 v) {
 	// the edge of the look is about a metre wide wherever it is, and never quite sharp
 	float soft = clamp(0.55 / d, 0.022, 0.32);
 	float cone = 1.0 - smoothstep(half_wide - soft, half_wide + soft, off);
-	cone *= 1.0 - smoothstep(how.x * 0.78, how.x, d);
+	float far = 1.0 - smoothstep(how.x * (night_on > 0.5 ? 0.6 : 0.78), how.x, d);
+	if (night_on > 0.5 && d < how.z) {
+		// what lies in light is seen from farther away than what lies in the dark
+		vec3 light = night_light(p);
+		far = max(far, (1.0 - smoothstep(how.z * 0.85, how.z, d)) * smoothstep(0.06, 0.3, max(light.r, light.b)));
+	}
+	cone *= far;
 	// what is close all around is heard and felt more than seen: paler, with a wide edge
 	float close = (1.0 - smoothstep(how.y * 0.6, how.y * 1.05, d)) * 0.74;
 	float both = max(cone, close);
-	return both < 0.004 ? 0.0 : both * sight_open((float(n) + 0.5) / float(EYES_MOST), a, d, reach);
+	return both < 0.004 ? 0.0 : both * sight_open((float(n) + 0.5) / float(EYES_ROWS), a, d, reach);
 }
 
 #ifndef DRAWS_KNOWN
@@ -110,9 +132,21 @@ float sight_seen_before(vec2 p) {
 
 // The colour in shade: cold, flat and drained, but light enough to find the way in it. Where nobody has looked yet it is
 // darker still, and only outlines are left.
-vec3 sight_shade(vec3 c, float live, float known) {
+// `now` is what it looks like to whoever looks at it, `c` what it is like without light and shade of any kind.
+vec3 sight_shade(vec3 c, vec3 now, float live, float known) {
 	float grey = dot(c, vec3(0.3, 0.59, 0.11));
 	vec3 old = mix(vec3(mix(0.24, grey, 0.5)), c, 0.1) * vec3(0.21, 0.29, 0.4);
 	vec3 never = vec3(mix(0.16, grey, 0.45)) * vec3(0.085, 0.115, 0.16);
-	return mix(mix(never, old, known), c, live);
+	return mix(mix(never, old, known), now, live);
+}
+
+// What is looked at, at night. Without light it keeps its own colours, dim and cool under snow and moon, and stays lighter
+// than what is only remembered. In light it is warm and clear.
+vec3 night_shade(vec3 c, vec3 light) {
+	if (night_on < 0.5) {
+		return c;
+	}
+	float grey = dot(c, vec3(0.3, 0.59, 0.11));
+	vec3 dim = (mix(vec3(grey), c, 0.7) + 0.03) * vec3(0.398, 0.428, 0.468);
+	return dim * (1.0 - 0.7 * min(light.g, 1.0)) + c * light;
 }

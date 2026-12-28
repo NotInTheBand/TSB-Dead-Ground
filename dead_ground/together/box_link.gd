@@ -1,18 +1,24 @@
 extends RefCounted
 ## Dead Ground as a mod that plays along in The Scenario Box: finds the Box, builds the match when a battle of ours begins, and hands
 ## over our part of a save. The Box stores, lists and loads it, so "Continue" on the scenario's page and "Your saves" work for us, too.
-##   setup(lib, make, shades, names)
-##     make(scene, players, seed) -> world     sets up the world with its body and every guest
+##   setup(lib, make, shades, names, land)
+##     land(scene, data) -> scene              optional: the scene with what is there already (houses of a map), or {"no": why}.
+##                                             Saves are compared with that one, so it has to be the same every time
+##     make(scene, players, seed, level) -> world     sets up the world with its body and every guest, or says why not (a String)
 ##     shades() -> {seat: memory.save()}       what each player has seen
 ##     names() -> {seat: name}                 the names that are shown right now. They are never saved
 ##   find(api) and lose()                      when the mod is loaded and when it is switched off
-## A scenario of ours says `"with_mods": {"dead_ground": {"scene": "cooper_street"}}, "saved_as": "notes"`.
+## A scenario of ours says `"with_mods": {"dead_ground": {"scene": "cooper_street", "level": "normal"}}, "saved_as": "notes"`.
+## `level`: easy, normal or hard, easy if it says nothing. `seed`: a number, if every match shall begin with the same luck.
 
 signal began(world, shades: Dictionary)      # the match stands. `shades` from the save, for memory.gd of each screen
+signal went_on                               # after each step of the battle, for the screen
+signal ended(message: Dictionary)            # the Box has decided how it ended: its closing screen comes
 signal over(world)                           # take down whatever was built, and close the guests
 
 const ID := "dead_ground"
 const VERSION := 1
+const LEVELS := ["easy", "normal", "hard"]
 const STEP := 0.05
 const MOST_STEPS := 5                        # in one step of the battle, so that a hitch doesn't make a longer one
 
@@ -21,20 +27,26 @@ var world = null
 var seats = null
 var match_id := ""
 var box = null
+var data := {}                               # our part of the scenario that runs
 var _make: Callable
 var _shades: Callable
 var _names: Callable
+var _land: Callable
+var loads := false                           # `make` is asked for a match that a save fills right afterwards
 var _left := 0.0
+var _away := false                           # switched off: a Box that comes later mustn't get the old one
 
 
-func setup(lib_, make: Callable, shades := Callable(), names := Callable()) -> void:
+func setup(lib_, make: Callable, shades := Callable(), names := Callable(), land := Callable()) -> void:
 	lib = lib_
 	_make = make
 	_shades = shades
 	_names = names
+	_land = land
 
 
 func find(api) -> void:
+	_away = false
 	api.on("scenario_box_here", func(x = null) -> void:
 		if x is Dictionary:
 			_join(x.get("box")))
@@ -44,7 +56,7 @@ func find(api) -> void:
 
 
 func _join(door) -> void:
-	if door is Object and is_instance_valid(door) and door.has_method("join"):
+	if not _away and door is Object and is_instance_valid(door) and door.has_method("join"):
 		var why: String = str(door.join(ID, self))
 		if why != "":
 			push_warning("Dead Ground: " + why)
@@ -53,6 +65,7 @@ func _join(door) -> void:
 
 
 func lose() -> void:
+	_away = true
 	if box != null:
 		box.leave(ID)
 	box = null
@@ -63,13 +76,18 @@ func lose() -> void:
 
 func battle_ready(about: Dictionary) -> String:
 	battle_left()
-	var id: Variant = about.data.get("scene")
+	data = about.data
+	var id: Variant = data.get("scene")
 	if not id is String or RegEx.create_from_string("^[a-z][a-z0-9_]*\\z").search(id) == null:
 		return "This scenario doesn't say which scene of Dead Ground it plays."
 	var scene: Dictionary = lib.json("data/scenes/" + id)
 	if scene.is_empty():
 		return "This version of Dead Ground has no scene \"%s\"." % id.left(40)
-	var why := _go_on(scene, about.state) if about.get("saved") == true else _begin(scene, about)
+	if _land.is_valid():
+		scene = _land.call(scene, about.data)
+		if scene.has("no"):
+			return scene.no
+	var why := _go_on(scene, about) if about.get("saved") == true else _begin(scene, about)
 	if why != "":
 		battle_left()
 	return why
@@ -82,12 +100,29 @@ func _begin(scene: Dictionary, about: Dictionary) -> String:
 	var got: Dictionary = seats.enter(mark.of(match_id), str(about.data.get("role", "")), true)
 	if got.has("no"):
 		return got.no
-	world = _make.call(scene, seats.players(_shown()), randi())
+	var seed_: int = int(about.data.seed) if about.data.get("seed") is int or about.data.get("seed") is float else randi()
+	var why := _build(scene, seats.players(_shown()), seed_, level_of(about.data))
+	if why != "":
+		return why
 	began.emit(world, {})
 	return ""
 
 
-func _go_on(scene: Dictionary, state: Dictionary) -> String:
+func _build(scene: Dictionary, players: Array, seed_: int, level: String) -> String:
+	var made = _make.call(scene, players, seed_, level)
+	if made is String:
+		return made
+	world = made
+	return ""
+
+
+## Whoever comes from the list of scenarios is new here, so easy counts where nothing is said that we know.
+static func level_of(data: Dictionary) -> String:
+	return data.level if data.get("level") is String and data.level in LEVELS else "easy"
+
+
+func _go_on(scene: Dictionary, about: Dictionary) -> String:
+	var state: Dictionary = about.state
 	if not state.get("version") is int or not state.get("match") is String or not state.get("world") is String:
 		return "Dead Ground's part of this save can't be read."
 	if state.version != VERSION:
@@ -105,7 +140,11 @@ func _go_on(scene: Dictionary, state: Dictionary) -> String:
 	var got: Dictionary = seats.enter(mark.of(match_id), "", true)
 	if got.has("no"):
 		return got.no
-	world = _make.call(scene, keeping.seats(d), 1)
+	loads = true
+	why = _build(scene, keeping.seats(d), 1, level_of(about.data))
+	loads = false
+	if why != "":
+		return why
 	why = keeping.load_state(world, d)
 	if why != "":
 		return why
@@ -125,6 +164,12 @@ func battle_step(_time: float, passed: float) -> void:
 		_left -= STEP
 		world.body.tick(STEP)
 		world.tick(STEP)
+	if world != null:
+		went_on.emit()
+
+
+func battle_ended(message: Dictionary) -> void:
+	ended.emit(message)
 
 
 func battle_left() -> void:

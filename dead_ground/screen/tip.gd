@@ -16,11 +16,15 @@ func setup(screen) -> void:
 func show(fresh: bool) -> void:
 	var look = s.look
 	var id := ""
-	for part in [s.card, s.pockets, s.orders]:
+	for part in [s.card, s.pockets, s.orders, s.hints]:
 		if part.p.hovered != "":
 			id = part.p.hovered
 	if id == "" and s.traits_open:
-		id = "face"
+		id = "traits"
+	if id in ["ability", "name"] and s.who_shows() == s.my_id():
+		id = "traits"
+	elif id in ["now.torch", "now.swap", "men.follow", "men.fire", "fold", "face", "follow"] or id.begins_with("help."):
+		id = ""
 	if s.pockets.is_dragged() or s.window.kind in ["chat", "ways", "choice"] and not id.begins_with("order."):
 		id = ""
 	var of = null
@@ -31,12 +35,13 @@ func show(fresh: bool) -> void:
 	elif id.begins_with("order."):
 		of = [s.orders.states.get(id.trim_prefix("order.")), s.orders.word_of(id.trim_prefix("order."))]
 	elif id != "":
-		of = [s.me.get("weapon"), s.me.get("other"), s.me.get("role"), s.me.get("traits"), s.me.get("tag"), s.me.get("name"), s.me.get("ability")]
-	var now := [id, of]
+		of = [s.me.get("weapon"), s.me.get("role"), s.me.get("traits"), s.me.get("name"), s.me.get("ability")]
+	var now := [id, of, s.roof, s.who_shows(), s.is_folded]
 	if not fresh and now == _last:
 		return
 	_last = now.duplicate(true)
 	above_card = not id.begins_with("order.")
+	var up: int = s.roof - 10 if above_card else s.orders.top() - 8 if not s.is_folded else s.top - 8
 	var m: Dictionary = look.m
 	var x: int = s.x1 - 8
 	var title := ""
@@ -58,38 +63,39 @@ func show(fresh: bool) -> void:
 						rows.append([look.say("weapons.%s.%s" % [thing, k]), look.TEXT])
 				if look.has("things.%s.but" % thing):
 					rows.append([look.say("things.%s.but" % thing), look.WARN])
+				if rows.is_empty():
+					rows.append([look.thing_hint(thing), look.TEXT])
 				keys = [[id.get_slice(".", 1), look.say("thing_window.use")], [s.key_name("drop"), look.say("thing_window.drop")]]
 		"order":
-			x = s.ox
+			x = s.ox if not s.is_folded else s.hx
 			title = look.say("orders.%s.name" % of[1])
 			note = s.key_name(id.trim_prefix("order."))
 			rows.append([look.say("orders.%s.more" % of[1]), look.TEXT])
 			var why: String = look.tame(of[0].get("why") if of[0] is Dictionary else "", 160)
 			if why != "" and look.text(of[0], "state") == "off":
 				rows.append([why, look.WARN])
-		"weapon", "other":
-			var weapon: String = look.text(look.dict(s.me, id), "id")
-			if weapon != "" and weapon != "hands":
-				title = look.say("weapons.%s.name" % weapon)
+		"weapon":
+			x = s.x1 + m.c1 + 20 - 8
+			var weapon: Dictionary = look.dict(s.me, "weapon")
+			var called: String = look.text(weapon, "id")
+			if called != "" and called != "hands":
+				title = look.say("weapons.%s.name" % called)
+				if look.thing_hint(called) != "":
+					rows.append([look.thing_hint(called), look.TEXT])
 				for k in ["gain", "same"]:
-					if look.has("weapons.%s.%s" % [weapon, k]) and look.say("weapons.%s.%s" % [weapon, k]) != "":
-						rows.append([look.say("weapons.%s.%s" % [weapon, k]), look.TEXT])
-				if id == "other":
-					keys = [[look.say("keys.tab"), look.say("thing_window.use")]]
-				if rows.is_empty() and keys.is_empty():
+					if rows.is_empty() and look.has("weapons.%s.%s" % [called, k]) and look.say("weapons.%s.%s" % [called, k]) != "":
+						rows.append([look.say("weapons.%s.%s" % [called, k]), look.TEXT])
+				var ways: Array = look.list(weapon, "ways").filter(func(w) -> bool: return w is String).slice(0, 2)
+				if not ways.is_empty():
+					var into: Array = ways.map(func(w) -> String: return look.say("weapons.%s.%s" % [w, "short" if ways.size() > 1 and w != ways[-1] else "name"]))
+					rows.append([look.say("card.can_become", {"what": look.say("card.or").join(into)}), look.TEXT])
+					var missing: String = look.text(weapon, "missing")
+					rows.append([look.say("card.needs_bench", {"what": look.thing_name(missing).to_lower()}), look.WARN] if missing != "" else [look.say("card.ready"), look.CAN])
+				if rows.is_empty():
 					title = ""
-		"tag":
-			title = look.say("card.tag" if s.me.get("tag") is bool and s.me.tag else "card.no_tag", {"me": look.tame(s.me.get("name"))})
-		"ability":
-			var role: String = look.text(s.me, "role")
-			title = look.say("roles.%s.line" % role)
-			note = s.key_name("ability")
-			rows.append([look.say("roles.%s.can" % role), look.TEXT])
-			var why: String = look.tame(look.dict(s.me, "ability").get("why"), 160)
-			if why != "":
-				rows.append([why, look.WARN])
-		"name": title = look.tame(s.me.get("name"), 60)
-		"face", "traits": return _traits()
+		"name":
+			title = look.tame(s.man(s.who_shows()).get("name"), 60)
+		"traits": return _traits()
 	if title == "":
 		p.close()
 		return
@@ -104,7 +110,7 @@ func show(fresh: bool) -> void:
 	if not keys.is_empty():
 		high += 8 + m.LS + 4
 	x = mini(x, m.w - w - 8)
-	var y: int = s.top - high - 10
+	var y: int = up - high
 	p.begin(Rect2(x, y, w, high))
 	p.plate(x, y, w, high, look.CARD, look.LAM_EDGE, {"line": 1, "tile": "metal"})
 	var nw: int = look.wide(note, m.small) if note != "" else 0
@@ -129,16 +135,16 @@ func show(fresh: bool) -> void:
 	p.done()
 
 
-## One sentence: the dog tag, a name that was cut.
+## One sentence, such as a name that was cut.
 func _line(said: String, x: float) -> void:
 	var look = s.look
 	var m: Dictionary = look.m
 	var w: int = mini(look.wide(said, m.body) + 2 * m.pad, m.w - 16)
 	var h: int = m.L + 16
 	x = minf(x, m.w - w - 8)
-	p.begin(Rect2(x, s.top - 10 - h, w, h))
-	p.plate(x, s.top - 10 - h, w, h, look.CARD, look.LAM_EDGE, {"line": 1, "tile": "metal"})
-	p.text("tip.name", x + m.pad, s.top - 2 - h, w - 2 * m.pad, m.L, said, m.body)
+	p.begin(Rect2(x, s.roof - 10 - h, w, h))
+	p.plate(x, s.roof - 10 - h, w, h, look.CARD, look.LAM_EDGE, {"line": 1, "tile": "metal"})
+	p.text("tip.name", x + m.pad, s.roof - 2 - h, w - 2 * m.pad, m.L, said, m.body)
 	p.done()
 
 
@@ -161,9 +167,13 @@ func _traits() -> void:
 	var w: int = inner + 2 * m.pad + 4
 	var nh: int = look.lh(m.name)
 	var ch: int = maxi(m.L, look.high(can, m.body, inner))
-	var high: int = 2 * m.pad + nh + ch + 10 + (4 * row if not traits.is_empty() else 0)
+	var whole: String = look.tame(s.me.get("name"), 60)
+	if look.wide(whole, m.name, true) <= s.card.name_wide():
+		whole = ""                      # it stands on the card
+	var why: String = look.tame(look.dict(s.me, "ability").get("why"), 120)
+	var high: int = 2 * m.pad + nh + (m.L if whole != "" else 0) + (m.L if why != "" else 0) + ch + 10 + (4 * row if not traits.is_empty() else 0)
 	var x: int = s.cx + m.pad
-	var y: int = s.top - m.up - 10 - high
+	var y: int = mini(s.fy, s.roof) - 10 - high
 	p.begin(Rect2(x, y, w, high))
 	p.plate(x, y, w, high, look.CARD, look.LAM_EDGE, {"line": 1, "tile": "metal"})
 	x += m.pad + 2
@@ -174,8 +184,14 @@ func _traits() -> void:
 		p.key("tip.key", x + inner - k_w, y + roundi((nh - look.lh(m.key)) / 2.0), s.key_name("ability"), {"edge": look.CAN, "c": look.CAN})
 	p.text("tip.role", x, y, inner - k_w - 8, nh, look.say("roles.%s.name" % role) if role != "" else "", m.name, {"bold": true})
 	y += nh
+	if whole != "":
+		p.text("tip.whole", x, y, inner, m.L, whole, m.body)
+		y += m.L
 	p.lines("tip.can", x, y, inner, can, m.body, {"c": look.SOFT})
 	y += ch + 6
+	if why != "":
+		p.text("tip.why", x, y - 4, inner, m.L, why, m.body, {"c": look.WARN})
+		y += m.L
 	if not traits.is_empty():
 		p.block(x, y, inner, 1, look.SEAM)
 		y += 6
