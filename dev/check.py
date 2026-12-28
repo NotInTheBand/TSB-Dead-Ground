@@ -4,9 +4,9 @@ import argparse, concurrent.futures, os, re, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-TOOLS = {"small_world", "saving", "plays", "bot", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
+TOOLS = {"small_world", "saving", "plays", "bot", "holder", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
 # Long ones, in parts of their own that run side by side.
-PARTS = {"whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "front", "forgetful"], "damaged": ["_harm_street", "_harm_town"]}
+PARTS = {"waves": ["play", "medic"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "front", "forgetful"], "damaged": ["_harm_street", "_harm_town"]}
 PARTS["whole"] += [n + "_damaged" for n in PARTS["whole"][:5]]
 SLOW = {"bots", "leak", "speed"}
 

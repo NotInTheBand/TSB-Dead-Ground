@@ -99,13 +99,13 @@
   "words": "echo_words",
   "hits": 0.25,
   "points": {"gate_town": [-32, -4], "watch_post": [-28, -13], "yard": [-8, 9]},
-  "folk": {"marsh": {"at": [-21, 2], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "doyle": {"at": [-24, -1], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier"}}, "gate_1": {"at": [-29.5, -9], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "gate_2": {"at": [-30.5, 2.5], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "corner_1": {"at": [-26.5, -12], "side": "west", "facing": 3.6, "look": {"clothes": "soldier"}}, "corner_2": {"at": [-25, -14.5], "side": "west", "facing": 3.8, "look": {"clothes": "soldier"}}, "wire_1": {"at": [-26.5, 11], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "wire_2": {"at": [-25.5, 14], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "south_1": {"at": [28, 9.5], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}, "south_2": {"at": [26.5, 14], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}}
+  "folk": {"marsh": {"at": [-21, 2], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "doyle": {"at": [-35.5, -7], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier"}}, "gate_1": {"at": [-29.5, -9], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "gate_2": {"at": [-30.5, 2.5], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "corner_1": {"at": [-26.5, -12], "side": "west", "facing": 3.6, "look": {"clothes": "soldier"}}, "corner_2": {"at": [-25, -14.5], "side": "west", "facing": 3.8, "look": {"clothes": "soldier"}}, "wire_1": {"at": [-26.5, 11], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "wire_2": {"at": [-25.5, 14], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "south_1": {"at": [28, 9.5], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}, "south_2": {"at": [26.5, 14], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}}
  },
  "course": [
   {"id": "begin", "when": {"after": 1}, "do": [{"talk": "marsh", "at": [-21, 2], "hear": 60}, {"talk": "prep", "at": [-21, 2], "hear": 60}, {"goal": "hold", "text": "Hold Echo"}, {"gives": [["pistol", 1], ["pistol_rounds", 16], ["spade", 1], ["dressing", 1]]}]},
   {"id": "ready", "when": {"after": 119}, "do": [{"keep": true}]},
   {"id": "two", "when": {"after": 120}, "do": [{"hold_fire": true}, {"press": true}, {"talk": "marsh_calls", "at": [-21, 2], "hear": 60}, {"come": [{"id": "first_1", "at": [-75, -6], "to": [-26, -4], "look": {"clothes": "work_yellow"}}, {"id": "first_2", "at": [-78, -4], "to": [-26, -4], "look": {"clothes": "coat_white"}}]}]},
-  {"id": "doyle_goes", "when": {"near": ["first_1", [-46, -4], 8]}, "do": [{"talk": "doyle_goes", "at": [-24, -1], "hear": 30}, {"medic": "goes", "to": "first_1"}]},
+  {"id": "doyle_goes", "when": {"near": ["first_1", [-62, -5], 9]}, "do": [{"talk": "doyle_goes", "at": [-35.5, -7], "hear": 30}, {"medic": "goes", "to": "first_1"}]},
   {"id": "two_down", "when": {"fallen": ["first_1", "first_2"]}, "do": []},
   {"id": "soon", "when": {"after": 20, "from": "two_down"}, "do": [{"flag": "bus"}]},
   {"id": "latest", "when": {"after": 80, "from": "two"}, "do": [{"flag": "bus"}]},
@@ -178,6 +178,6 @@
   "boxes": {"at": [0, 8], "many": 4, "for_players": 32},
   "sides": {"gate": {"at": [-32, -4], "door": "gate_town", "men": ["gate_1", "gate_2"], "box": [-27.5, -4]}, "corner": {"at": [-29.5, -15], "door": "wire_corner", "men": ["corner_1", "corner_2"], "box": [-24.5, -12.7]}, "wire": {"at": [-29.3, 12], "door": "wire_gap", "men": ["wire_1", "wire_2"], "box": [-24, 12]}, "south": {"at": [28, 14], "door": "gate_south", "men": ["south_1", "south_2"], "box": [24, 11]}},
   "horn": {"by": "bus_driver", "at": [-53.4, -6], "loud": 60, "every": 2.5},
-  "medic": {"who": "doyle", "stands": [-20, -1], "sits": [-17, 20.2], "turns": [-17, -7.8], "tells": "marsh"}
+  "medic": {"who": "doyle", "gate": "gate_town", "stands": [-20, -1], "sits": [-17, 20.2], "turns": [-17, -7.8], "tells": "marsh"}
  }
 }

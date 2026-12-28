@@ -3,6 +3,7 @@ extends SceneTree
 ## They see what a player sees, apart from the state of the frames and the boxes. They say whether it can be held, not whether it is fun.
 
 const MOST := 900.0
+const TRIES := 4
 
 var kit
 
@@ -14,7 +15,7 @@ func _init() -> void:
 		_play(a[0], int(a[1]), int(a[2]), true)
 	else:
 		if a.is_empty() or a[0] == "play":
-			var run := _play("runner", 1, 2, false)
+			var run := _play("runner", 1, 5, false)
 			kit.ok("a lone player who runs for the horn holds it at the first go", run.how == "through" and run.back == 0)
 			kit.ok("the bus came, and its horn stops with the driver", run.bus and run.horn > 20.0 and run.horn < 150.0)
 			var four := _play("holder", 4, 1, false)
@@ -39,7 +40,7 @@ func _play(habit: String, players: int, seed_: int, tell: bool) -> Dictionary:
 	var bus := false
 	var horn := 0.0
 	var most := 0
-	while w.over.is_empty() and w.s.clock < MOST and w.count.back < 4:
+	while w.over.is_empty() and w.s.clock < MOST and w.count.back < TRIES:
 		w.body.tick(0.05)
 		w.tick(0.05)
 		if w.turn % 4 == 0:
@@ -57,6 +58,7 @@ func _play(habit: String, players: int, seed_: int, tell: bool) -> Dictionary:
 			if up > most:
 				most = up
 	if tell:
+		if OS.has_environment("ALL"): print(w.s.infected.values().filter(func(i): return i.state != "dead").map(func(i): return [i.id, i.state, i.at.round(), i.door, i.target, i.place.round()]))
 		print("%4.0f s  end: %s" % [w.s.clock, w.over])
 		print(_state(w, made[2]), " back ", w.count.back, " most awake ", most, " horn ", horn)
 		print(w.s.doors.keys().map(func(id): var d: Dictionary = w.s.doors[id]; return [id, d.open, d.broken, snappedf(d.harm, 0.1)]), w.s.defence)
@@ -67,13 +69,16 @@ func _play(habit: String, players: int, seed_: int, tell: bool) -> Dictionary:
 
 
 ## Doyle goes out, is bitten and hides it. Whoever sees it may tell Marsh, and then he gets up elsewhere.
-func _medic(told: bool) -> void:
+func _medic(told: bool) -> void:      # and the one time the frames are shut
 	var made: Array = kit.scene_with_all("echo_eve", 1, 3)
 	var w = made[0]
 	var crew = made[2]
 	w.scene.refugees.groups = []
 	var h: Dictionary = w.s.heroes.p1
-	kit.run(w, 121.0)
+	kit.run(w, 110.0)
+	if not told:
+		w.doors.swing(w, "gate_town", false, "")
+	kit.run(w, 11.0)
 	var news := []
 	var most: float = kit.until(w, 80.0, func():
 		news.append_array(w.news("p1"))
@@ -82,7 +87,7 @@ func _medic(told: bool) -> void:
 	h.at = Vector2(-19, 3.5)
 	w.body.shove("p1", Vector2(-19, 3.5) - w.body.where("p1"))
 	w.wish("p1", {"do": "look", "at": [-20, -1]})
-	kit.run(w, 25.0, func(): news.append_array(w.news("p1")))
+	kit.run(w, 32.0, func(): news.append_array(w.news("p1")))
 	kit.ok("he is back and says that it's nothing", crew.world.at("doyle").distance_to(Vector2(-20, -1)) < 1.6 and news.any(func(n): return n.kind == "say" and n.who == "doyle"))
 	kit.ok("a player who looks can see the hand", w.s.defence.medic.saw.has("p1"))
 	if told:

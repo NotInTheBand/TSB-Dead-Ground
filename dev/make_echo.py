@@ -74,7 +74,7 @@ scene = dict(
 # ---------------------------------------------------------------- the eve: West alone, the gate has its frames, people on the road
 
 eve_folk = dict(
-    marsh=one(-21, 2, "west", P), doyle=one(-24, -1, "west", P), cook=one(-15, -4, "west", 0.8),
+    marsh=one(-21, 2, "west", P), doyle=one(-35.5, -7, "west", P), cook=one(-15, -4, "west", 0.8),
     gate_1=one(-29.5, -9, "west", P), gate_2=one(-30.5, 2.5, "west", P), corner_1=one(-26.5, -12, "west", 3.6), corner_2=one(-25, -14.5, "west", 3.8),
     wire_1=one(-26.5, 11, "west", P), wire_2=one(-25.5, 14, "west", P), south_1=one(28, 9.5, "west", 0), south_2=one(26.5, 14, "west", 0))
 for who in eve_folk.values():
@@ -103,7 +103,7 @@ def course():
         # 1. two who look as if they need help
         dict(id="two", when=dict(after=120), do=[dict(hold_fire=True), dict(press=True), dict(talk="marsh_calls", **AT_MARSH), dict(come=[
             dict(id="first_1", at=[-75, -6], to=GATE, look=dict(clothes="work_yellow")), dict(id="first_2", at=[-78, -4], to=GATE, look=dict(clothes="coat_white"))])]),
-        dict(id="doyle_goes", when=dict(near=["first_1", [-46, -4], 8]), do=[dict(talk="doyle_goes", at=[-24, -1], hear=30), dict(medic="goes", to="first_1")]),
+        dict(id="doyle_goes", when=dict(near=["first_1", [-62, -5], 9]), do=[dict(talk="doyle_goes", at=[-35.5, -7], hear=30), dict(medic="goes", to="first_1")]),
         dict(id="two_down", when=dict(fallen=["first_1", "first_2"]), do=[]),
         # 2. the bus and its horn
         dict(id="soon", when=after(20, "two_down"), do=[dict(flag="bus")]),
@@ -160,7 +160,7 @@ eve.update(
         sides=dict(gate=dict(at=[-32, -4], door="gate_town", men=["gate_1", "gate_2"], box=[-27.5, -4]), corner=dict(at=[-29.5, -15], door="wire_corner", men=["corner_1", "corner_2"], box=[-24.5, -12.7]),
                    wire=dict(at=[-29.3, 12], door="wire_gap", men=["wire_1", "wire_2"], box=[-24, 12]), south=dict(at=[28, 14], door="gate_south", men=["south_1", "south_2"], box=[24, 11])),
         horn=dict(by="bus_driver", at=[-53.4, -6], loud=60, every=2.5),
-        medic=dict(who="doyle", stands=[-20, -1], sits=[-17, 20.2], turns=[-17, -7.8], tells="marsh")),
+        medic=dict(who="doyle", gate="gate_town", stands=[-20, -1], sits=[-17, 20.2], turns=[-17, -7.8], tells="marsh")),
     course=course())
 
 

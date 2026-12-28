@@ -7,7 +7,7 @@ extends RefCounted
 ##   "defence": {"sides": {name: {"at": [x, z], "door": id, "men": [ids], "box": [x, z]}},
 ##               "boxes": {"at": [x, z], "many": 4, "for_players": 48}, "rounds": 14, "box_rounds": 60,
 ##               "horn": {"by": infected id, "at": [x, z], "loud": 60, "every": 2.5, "label": "The bus"},
-##               "medic": {"who": id, "sits": [x, z], "turns": [x, z], "tells": id of whom one tells, "look": {...}}}
+##               "medic": {"who": id, "sits": [x, z], "turns": [x, z], "tells": id of whom one tells, "stands": [x, z], "gate": door}}
 ## Soldiers, refugees and cars belong to the crew, refugees.gd and the town. All of ours lies in w.s.defence, as plain data.
 
 const KIND := "defence"
@@ -36,7 +36,7 @@ func setup(w, town_, crew_) -> void:
 		for id in d.sides[name].get("men", []):
 			rounds[id] = int(d.get("rounds", 14))
 	w.s.defence = {"sides": sides, "boxes": int(d.get("boxes", {}).get("many", 0)), "carries": {}, "doing": {}, "rounds": rounds, "hold": false, "shots": 0, "horn": false, "beep": 0.0,
-		"medic": {"is": "", "to": "", "told": false, "saw": {}}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}}
+		"medic": {"is": "", "to": "", "told": false, "saw": {}, "gap": 0}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}}
 	w.saved.defence = w.s.defence.duplicate(true)      # the world made its first copy before we were there
 	crew.may_fire = _may_fire
 	w.guests.append(self)
@@ -222,13 +222,17 @@ func _run(m: Dictionary, id: String) -> void:
 		crew.world.walk(id, to, float(run.get("speed", 3.6)))
 
 
-## Whoever has lost the way goes on to one of the sides, so that nobody waits for the last one behind a house.
+## Whoever has lost the way goes on to one of the sides, and once nobody else is to come, to where players are. So nobody has to look for the last one.
 func _press() -> void:
+	var up: Array = _w.on_their_feet()
 	for i in _w.s.infected.values():
-		if i.state == "idle":
+		if i.state == "idle" or i.state == "linger" and i.left < 3.0:
 			var side: Dictionary = d.sides.values()[_w.rng.randi() % d.sides.size()]
-			_w.infected.wake(_w, i)
-			i.place = _w.from_plain(side.at)
+			if i.state == "idle":
+				_w.infected.wake(_w, i)
+			i.state = "come"
+			i.tried = 0.0
+			i.place = _w.from_plain(side.at) if up.is_empty() or not _w.s.crew.sending.is_empty() else up[_w.rng.randi() % up.size()].at
 
 
 # ---------------------------------------------------------------- the horn
@@ -259,6 +263,13 @@ func _medic(m: Dictionary) -> void:
 	if not world.is_up(id):
 		return
 	var at: Vector2 = world.at(id)
+	if m.is in ["goes", "back"]:
+		_slip_through(m, id, at)
+		if _w.s.crew.holds.has(id):
+			# he gets away once more, whoever it is. The crew lets go of whoever was hit
+			var by = _w.s.infected.get(_w.s.crew.holds[id].by)
+			if by != null:
+				_w.infected.hurt(_w, by, 8.0, at, id, 0.0, 1.0)
 	match m.is:
 		"goes":
 			var i = _w.s.infected.get(m.to)
@@ -288,6 +299,22 @@ func _medic(m: Dictionary) -> void:
 			for h in _w.s.heroes.values():
 				if h.seen.has(id) and h.at.distance_to(at) < 14.0:
 					m.saw[h.id] = true
+
+
+## He knows the gap beside the frames, so a shut gate doesn't keep him out or in. Two seconds, and only at the wire itself.
+func _slip_through(m: Dictionary, id: String, at: Vector2) -> void:
+	var gate: Dictionary = _w.s.doors[d.medic.gate]
+	var wire := Geometry2D.get_closest_point_to_segment(at, gate.from, gate.to)
+	var to: Vector2 = _w.from_plain(d.medic.stands)
+	if m.is == "goes" and _w.s.infected.has(m.to):
+		to = _w.s.infected[m.to].at
+	if gate.open or at.distance_to(wire) > 1.6 or Geometry2D.segment_intersects_segment(at, to, gate.from, gate.to) == null:
+		m.gap = 0
+		return
+	m.gap += 1
+	if m.gap >= 40:
+		m.gap = 0
+		_w.body.seat(id, "", wire + (wire - at).normalized() * 0.9)
 
 
 ## He gets up as one of them. Where, depends on whether anybody has told.
