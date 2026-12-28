@@ -492,7 +492,7 @@ func frame(dt: float, time: float, sight) -> void:
 	if sight != null:
 		for b in big:
 			var to := 0.3
-			if b.at.distance_to(sight.at) < sight.far + 6.0:
+			if sight.may_reach(Rect2(b.at, Vector2.ZERO).grow(6.0)):
 				for p in b.points:
 					if sight.has(p, 0.12):
 						to = b.most
@@ -510,7 +510,7 @@ func frame(dt: float, time: float, sight) -> void:
 
 
 func _was_seen(r: Rect2, sight) -> bool:
-	if r.grow(sight.far).has_point(sight.at):
+	if sight.may_reach(r):
 		for t in [0.08, 0.5, 0.92]:
 			for p in [Vector2(r.position.x, lerpf(r.position.y, r.end.y, t)), Vector2(r.end.x, lerpf(r.position.y, r.end.y, t)),
 					Vector2(lerpf(r.position.x, r.end.x, t), r.position.y), Vector2(lerpf(r.position.x, r.end.x, t), r.end.y)]:

@@ -33,6 +33,7 @@ var _things := {}		# id -> node
 var _spots := {}		# id -> node
 var _me := {"a": Vector2.ZERO, "b": Vector2.ZERO, "fa": 0.0, "fb": 0.0}
 var _sight := {"wide": 1.75, "far": 32.0, "near": 3.0}
+var _eyes := {}			# who else sees for this player: id -> {a, b, fa, fb, wide, far, near}
 var _time := 0.0
 var _shake := 0.0
 var _first := true
@@ -145,6 +146,7 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 	if jump:
 		focus = at
 		_sight = {"wide": me.sight.wide, "far": me.sight.far, "near": me.sight.near}
+	_take_eyes(v.get("eyes", []))
 	for id in v.get("doors", {}):
 		var d: Dictionary = v.doors[id]
 		town.door(id, d.get("open", false) or d.get("broken", false), _first)
@@ -172,6 +174,18 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 	_mark_spots(v.get("spots", {}))
 	_open_houses(now)
 	_first = false
+
+
+## Everybody else who sees for this player. The first entry is one's own person, who is drawn from `me`.
+func _take_eyes(list: Array) -> void:
+	var now := {}
+	for e in list.slice(1):
+		var at := Vector2(e.x, e.z)
+		var was: Dictionary = _eyes.get(e.who, {})
+		var jump: bool = was.is_empty() or at.distance_to(was.b) > 3.0
+		now[e.who] = {"a": at if jump else was.b, "b": at, "fa": float(e.look) if jump else was.fb, "fb": float(e.look),
+			"wide": e.width if jump else was.wide, "far": e.far if jump else was.far, "near": e.ear, "to": [e.width, e.far]}
+	_eyes = now
 
 
 func _show(id: String, e: Dictionary) -> void:
@@ -372,7 +386,12 @@ func frame(dt: float, share: float) -> void:
 		_sight[k] = lerpf(_sight[k], s[k], 1.0 - exp(-dt * 7.0))
 	if view.me.state == "dead":
 		_sight.far = 1.5
-	sight.look(at, facing, _sight, _haze)
+	var others := []
+	for e in _eyes.values():
+		e.wide = lerpf(e.wide, e.to[0], 1.0 - exp(-dt * 7.0))
+		e.far = lerpf(e.far, e.to[1], 1.0 - exp(-dt * 7.0))
+		others.append({"at": e.a.lerp(e.b, share), "facing": lerp_angle(e.fa, e.fb, share), "wide": e.wide, "far": e.far, "near": e.near})
+	sight.look(at, facing, _sight, _haze, others)
 	var places := {}
 	var names := {}
 	for id in _figures:

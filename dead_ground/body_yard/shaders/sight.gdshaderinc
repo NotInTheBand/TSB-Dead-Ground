@@ -1,13 +1,14 @@
 // Limited sight for everything that is drawn. Each surface asks here how it has to look at its place:
-// live (in the person's cone), as last seen, or never seen.
+// live (in the cone of anybody who sees for this player), as last seen, or never seen.
 // It is done in the surfaces and not over the finished picture, because only a surface knows which way it faces.
 
-global uniform sampler2D sight_rays : filter_linear, repeat_enable;	// 1 / distance to the first thing in the way, all around
+global uniform sampler2D sight_rays : filter_linear, repeat_enable;	// 1 / distance to the first thing in the way, all around. One row for each pair of eyes
+global uniform sampler2D sight_eyes : filter_nearest, repeat_disable;	// a column for each pair: place x and z, facing, how wide; below: far, near
 #ifndef DRAWS_KNOWN
 global uniform sampler2D sight_known : filter_linear, repeat_disable;	// what was ever seen, from above
 #endif
-global uniform vec4 sight_me;		// place x and z, facing, how wide
-global uniform vec4 sight_how;		// far, near, on (0 or 1), haze
+global uniform vec4 sight_me;		// one's own person: place x and z, facing, how wide
+global uniform vec4 sight_how;		// far, near, how many pairs of eyes (0: everything is seen), haze
 global uniform vec4 sight_area;		// the part of the world that sight_known covers: x, z, width, depth
 
 // Under OpenGL a shader gets and gives colours as the screen has them. We work in linear ones everywhere.
@@ -29,42 +30,74 @@ vec3 to_give(vec3 c) {
 #endif
 
 const float ROUND = 6.28318530718;
+const int EYES_MOST = 5;		// as in sight.gd
 
 // How open the way from the person to a place is. `reach` is how far behind the first hit it still counts:
 // little for a wall, a whole car for a car, or one would only see its front lit.
-float sight_open(float a, float d, float reach) {
+float sight_open(float row, float a, float d, float reach) {
 	float open = 0.0;
 	float beside = clamp(0.16 / d, 0.006, 0.05);	// a corner's edge is as soft as that of the look
 	for (int i = -4; i <= 4; i++) {
-		float inv = texture(sight_rays, vec2((a + float(i) * 0.5 * beside) / ROUND, 0.5)).r;
+		float inv = textureLod(sight_rays, vec2((a + float(i) * 0.5 * beside) / ROUND, row), 0.0).r;
 		float limit = 1.0 / max(inv, 0.001) + reach;
 		open += 1.0 - smoothstep(limit, limit + 0.12 + d * 0.006, d);
 	}
 	return open / 9.0;
 }
 
-float sight_live(vec2 p, float reach) {
-	if (sight_how.z < 0.5) {
-#ifdef DRAWS_KNOWN
+// What one pair of eyes sees of a place. `d` is how far it is from them.
+float sight_one(int n, vec2 p, float reach, out float d, out vec2 v) {
+	vec4 eye = texelFetch(sight_eyes, ivec2(n, 0), 0);
+	vec2 how = texelFetch(sight_eyes, ivec2(n, 1), 0).xy;
+	v = p - eye.xy;
+	d = max(length(v), 0.01);
+	if (d > max(how.x, how.y * 1.05)) {
 		return 0.0;
-#else
-		return 1.0;
-#endif
 	}
-	vec2 v = p - sight_me.xy;
-	float d = max(length(v), 0.01);
 	float a = atan(v.y, v.x);
-	float off = abs(mod(a - sight_me.z + 3.0 * ROUND + ROUND * 0.5, ROUND) - ROUND * 0.5);
-	float half_wide = sight_me.w * 0.5;
+	float off = abs(mod(a - eye.z + 3.0 * ROUND + ROUND * 0.5, ROUND) - ROUND * 0.5);
+	float half_wide = eye.w * 0.5;
 	// the edge of the look is about a metre wide wherever it is, and never quite sharp
 	float soft = clamp(0.55 / d, 0.022, 0.32);
 	float cone = 1.0 - smoothstep(half_wide - soft, half_wide + soft, off);
-	cone *= 1.0 - smoothstep(sight_how.x * 0.78, sight_how.x, d);
+	cone *= 1.0 - smoothstep(how.x * 0.78, how.x, d);
 	// what is close all around is heard and felt more than seen: paler, with a wide edge
-	float close = (1.0 - smoothstep(sight_how.y * 0.6, sight_how.y * 1.05, d)) * 0.74;
+	float close = (1.0 - smoothstep(how.y * 0.6, how.y * 1.05, d)) * 0.74;
 	float both = max(cone, close);
-	return both < 0.004 ? 0.0 : both * sight_open(a, d, reach);
+	return both < 0.004 ? 0.0 : both * sight_open((float(n) + 0.5) / float(EYES_MOST), a, d, reach);
 }
+
+#ifndef DRAWS_KNOWN
+// All of them together. `side`: a wall is only seen from where it faces, (0, 0) for everything else.
+// `nearest`: metres to the closest eyes.
+float sight_all(vec2 p, float reach, vec2 side, out float nearest) {
+	nearest = distance(p, sight_me.xy);
+	if (sight_how.z < 0.5) {
+		return 1.0;
+	}
+	float dark = 1.0;
+	bool faces = dot(side, side) > 0.01;
+	for (int n = 0; n < int(sight_how.z + 0.5); n++) {
+		float d;
+		vec2 v;
+		float one = sight_one(n, p, reach, d, v);
+		nearest = min(nearest, d);
+		if (faces) {
+			one *= smoothstep(-0.02, 0.08, dot(-v / d, side));
+		}
+		dark *= 1.0 - one;
+		if (dark < 0.01) {
+			break;
+		}
+	}
+	return 1.0 - dark;
+}
+
+float sight_live(vec2 p, float reach) {
+	float nearest;
+	return sight_all(p, reach, vec2(0.0), nearest);
+}
+#endif
 
 #ifndef DRAWS_KNOWN
 float sight_seen_before(vec2 p) {

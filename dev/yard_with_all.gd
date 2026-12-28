@@ -3,6 +3,7 @@ extends "res://dead_ground/body_yard/yard.gd"
 
 var which := "day_before"
 var guests := {}
+var kept := {}		# who comes along, as rules/crew.gd keeps it
 
 
 func scene() -> Dictionary:
@@ -12,7 +13,7 @@ func scene() -> Dictionary:
 func begin() -> void:
 	super.begin()
 	ground.wheels = lib.of("body_yard/wheels")
-	guests = lib.of("rules/guests").add(world, 1)
+	guests = lib.of("rules/guests").add(world, 1, kept)
 
 
 func _stop() -> void:

@@ -113,12 +113,13 @@ void fragment() {
 		}
 		rough = mix(0.95, kind == 0 ? 0.55 : 0.8, bare);
 	}
-	float live = sight_live(p, 0.05);
+	float nearest;
+	float live = sight_all(p, 0.05, vec2(0.0), nearest);
 	float known = sight_seen_before(p);
 	// in shade everything loses its fine marks, as in something remembered
 	c = sight_shade(c, live, known);
 	// thin fog that moves, only where one looks: what is remembered stands still
-	float far_off = smoothstep(8.0, 34.0, distance(p, sight_me.xy));
+	float far_off = smoothstep(8.0, 34.0, nearest);
 	float haze = sight_how.w * live * far_off * (0.6 + 0.8 * texture(rubble, p * 0.018 + vec2(clock * 0.006, clock * 0.004)).r);
 	ALBEDO = to_give(c * (1.0 - haze));
 	EMISSION = to_give(vec3(0.36, 0.39, 0.42) * haze);
