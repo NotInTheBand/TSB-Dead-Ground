@@ -229,3 +229,43 @@ Lines of `how` = `near` and `typed` hang above heads, so whoever draws the groun
 - **`reach`** of a mesh says how far into a wall it may be and still count as seen. Too much, and it lights up through the wall; -1 means always live, for what the rules only send while it is seen.
 - **While a page is open** the card is switched off (`_rest_screen` in `yard.gd`), because it takes keys, Enter among them.
 - **Sounds:** every moment that wants one goes through `body_yard/sounds.gd`, which does nothing yet.
+
+Further for `town`: `"zones": [{"name", "at", "reach", "floor", "words"}]`, parts of a scene with a mood of their own (`floor`: never calmer than that) and words of their own (a pool of `data/people_words.json`). Course, `do`: `{"tell": id or "all", "what": {"walk", "fear", "floor", "calm", "act", "falls", "day", "says"}, "near": [x, z, metres]}`, `{"silence": zone, "seconds"}`, `{"hush": true}` (ends every talk that goes on, such as the radio). Course, `when`: `"fled"`, `"afraid": share`, `"fate": [id, how]`, `"in_car": id or "any"`, `"person_at": [id, [x, z], metres]`. A line of a talk may have a fourth part, the small English under it: `[who, how, text, under]`, in the news as `under`.
+
+A town, crew or refugees that aren't needed any more: `close()`, the last one first. They and the world hold on to each other.
+
+## The crew: safehouse, hired men, posts
+`rules/crew.gd` joins jobs, rubles, hiring, orders, triage, soldiers who stand around, posts with stances and thin ice, for a scene with a part `crew`:
+```
+var crew = lib.of("rules/crew").new()
+crew.setup(w, kept = {})                       # after w.setup. kept: what crew.keep() of the scene before gave (rubles, who comes along with whom)
+"crew": {
+  "sight": "owner" | "all",                    # who gets the eyes of hired men
+  "points": {name: [x, z]}, "jobs": "jobs_echo",                  # data/<jobs>.json
+  "folk": {id: {"at", "side": "west|ru", "facing", "look", "talks": false}},      # soldiers. They shoot at the infected near them
+  "posts": {id: {...}}, "ice": [x, z, wide, deep], "deck": [...] }                # as in data/scenes/front.json
+```
+- **At hand:** target `crew`, with the verbs that fit (`how` is a key such as `take soup`, `counter`, `post raise`). A man who is down: his id, verb `triage`, needs a `triage_kit`.
+- **Wishes:** `{"do": "men", "who": "a,b", "how": order, "at"}` for one's own hired men. `{"do": "counter", "how": "pick|drop|give|buy|close", "target": man, "to": player}`; only the host picks and buys.
+- **`me`:** `men` [{id, name, does, fire, health, is, ...}], `rubles`, `hands` (what one carries), `counter` (null: not there), `cloth`.
+- **`eyes(player)`:** [{at, facing, ...}] of the men whose eyes this player gets.
+- **Course, `when`:** `"job": id`, `"hired": n`, `"post": [post, "may_pass|truce|post_fell|warning_shot|called_out"]`, `"peace": true`. **`do`:** `{"happened": event}`, `{"give": thing, "near": [x, z, metres]}`, `{"send": n, "each_more", "from": [[x, z]], "to", "within": seconds}` for infected who come.
+- **News:** kinds `hands`, `rubles`, `job`, `nod`, `called`, `no`. What hired men say is a `say` with `under`.
+- `crew.listener`: a Callable(what, more) that hears all of it, for tests.
+
+`rules/refugees.gd` (`setup(w, town)`, scene part `refugees`, see its top) brings people to a gate. Course, `when`: `"refugees": ["in|round|lost", n]`.
+
+Scenes: `dev/make_day.py`, `dev/make_echo.py` and `dev/make_front.py` write `day_before`, `echo_home`, `echo_eve` and `front`. Change them there. `scene_with_all` in `dev/tests/kit.gd` sets up a scene with everything it asks for.
+
+## Saving in the middle
+```
+var saving = lib.of("rules/saving").new()
+saving.take(w) -> String                       # the whole match as one line of text
+saving.put(w, text) -> ""                      # into the same scene, set up anew with the same players and guests. Or why not
+```
+Afterwards everything goes on the same, tick by tick, with the same input (`dev/tests/whole.gd`: five scenes at two moments each). A save is a stranger's file: everybody looks through their own part first (`rules/shape.gd`), and what is wrong is refused whole, before anything changes. Names of players aren't in it; they come from `w.players`. What a screen remembers (`rules/memory.gd`) isn't in it yet.
+- **A rule** keeps what is true in `w.s`, as plain data without objects. Then there is nothing to do.
+- **A guest that keeps something beside it** has a `const KIND := "name"`, `save() -> Dictionary`, `unfit(data, s) -> String` (what is wrong, changes nothing) and `load(data, whole)`. `whole` false: the body forgets, so the guest puts its people there again.
+- **A guest that begins its own part in `w.s`** also puts it into `w.saved`, because the world makes its first copy before the guest is there.
+- **A body** may have `save()`, `unfit(data)` and `load(data)`, too. Without them everybody is put where they were and sets off anew.
+- One dictionary may lie in one place only. If a body or a second rule holds on to the same one, a change is lost after loading.
