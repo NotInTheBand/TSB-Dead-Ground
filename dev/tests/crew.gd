@@ -130,8 +130,11 @@ func _try_held() -> void:
 	w.infected.add(w, {"id": "x", "kind": "stander", "at": [-9, -10], "facing": 2.4})
 	w.infected.wake(w, w.s.infected.x)
 	w.s.infected.x.health = 400.0
+	for id in crew.world.men:
+		w.s.crew.guards[id] = INF  # nobody shoots at first
 	var t: float = kit.until(w, 40.0, func(): return not w.s.crew.holds.is_empty())
 	kit.ok("somebody at the base can be caught, too (%.1f s)" % t, t < INF)
+	w.s.crew.guards = {}
 	t = kit.until(w, 40.0, func(): return w.s.infected.x.state == "dead")
 	kit.ok("and the others help (%.1f s)" % t, t < INF)
 	kit.ok("so nobody died", crew.world.men.values().all(func(x): return x.up))
