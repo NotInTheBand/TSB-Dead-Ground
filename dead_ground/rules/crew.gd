@@ -411,6 +411,8 @@ func at_hand(w, h: Dictionary):
 			label = words.jobs.get(o.job, "") if o.do != "ask" else world.name_of(jobs.jobs[o.job].giver)
 	for o in posts.offers(h.id):
 		verbs.append(_verb("post " + _key(o), words.do.get(o.do, o.do), 0.0))
+		if label == "":
+			label = "The white cloth" if o.do in ["raise", "lower"] else "The soldiers there"
 	if _at_counter(h.id) and h.id not in w.s.crew.at_counter and not hiring.waiting().is_empty():
 		verbs.push_front(_verb("counter", words.do.counter, 0.0))
 	return null if verbs.is_empty() else {"target": "crew", "label": label, "verbs": verbs}

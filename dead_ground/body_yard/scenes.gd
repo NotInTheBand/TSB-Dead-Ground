@@ -5,14 +5,19 @@ extends RefCounted
 ##   scenes.fill(lib, world, seed)   after world.setup       scenes.empty(lib)   when the match is over
 
 const FIRST := "cooper_street"
-## [scene, what the button says, a line below it, the third line of the first minute or ""]. Nothing here may tell the story.
+## [scene, what the button says, a line below it, the third line of the first minute or "", what ends that line (first_minute.gd)].
+## Nothing here may tell the story.
 const ALL := [
-	["cooper_street", "The street", "About 7 minutes. Quiet, if you are.", ""],
-	["the_van", "The van", "About 5 minutes. Something heavy to carry.", ""],
+	["day_before", "OP North", "About 8 minutes. A drive, a town, and nobody to fight.",
+		"The car is beside you: walk up to it and press the key for Drive. Then right click along the road.", "car"],
+	["cooper_street", "The street", "About 7 minutes. Quiet, if you are.", "", 0.0],
+	["the_van", "The van", "About 5 minutes. Something heavy to carry.", "", 0.0],
 	["echo_eve", "The post", "About 10 minutes. A place to hold. You can run boxes, or shoot, or both.",
-		"The soldiers shoot until their rounds are gone. Take a box where the yellow sign is and carry it to a side."],
+		"The soldiers shoot until their rounds are gone. Take a box where the yellow sign is and carry it to a side.", "hands"],
 	["echo_home", "Safehouse", "As long as you like. Nobody has to do anything here.",
-		"There is work here, for rubles. For 500 a man comes with you."],
+		"There is work here, for rubles. For 500 a man comes with you.", 12.0],
+	["front", "The river", "About 10 minutes. Soldiers who no longer know whom to shoot at.",
+		"They call before they shoot. Stand still, or go back, and nobody does.", 12.0],
 ]
 
 var playing := FIRST			# what the match shows. The first page always has the street behind it
@@ -43,8 +48,8 @@ func choose(id: String) -> bool:
 
 
 ## What the first minute says instead of "search something", where there is nothing to search.
-func third() -> String:
-	return ALL.filter(func(x): return x[0] == playing)[0][3]
+func third() -> Array:
+	return ALL.filter(func(x): return x[0] == playing)[0].slice(3)
 
 
 func fill(lib, world, seed_: int) -> void:

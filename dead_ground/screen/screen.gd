@@ -187,7 +187,7 @@ func news(list: Array) -> void:
 			continue
 		match look.text(n, "kind"):
 			"say":
-				if look.text(n, "how") in ["radio", "over", "text"]:
+				if look.text(n, "how") in ["radio", "over", "text", "all"]:
 					talk.hear(n)
 			"no": tell(look.text(n, "text"))
 			"found":

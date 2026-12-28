@@ -103,11 +103,11 @@ scene = dict(
                 road_on=dict(at=[0, 624], radius=12, name="The road south")),
     tide=dict(budget=0),
     course=[
-        when("begin", dict(after=1), dict(goal="signs"), *[dict(tell=id, what=dict(act="cower")) for id in look]),
+        when("begin", dict(after=1), dict(goal="signs"), dict(goal="front"), *[dict(tell=id, what=dict(act="cower")) for id in look]),
         when("gift", dict(post=["mixed", "may_pass"], enters=["any", "crossroads"]), dict(talk="mixed", at=[0, 118], hear=25), dict(talk="mixed_leave", at=[0, 118], hear=25),
              dict(give="white_cloth", near=[0, 118, 25]), dict(goal_done="signs")),
         when("lone_gift", dict(post=["lone", "may_pass"], enters=["any", "lone"]), dict(give="triage_kit", near=[0, 299, 9])),
-        when("hear_river", dict(enters=["any", "river"]), dict(goal="front")),
+        when("hear_river", dict(enters=["any", "river"])),
         when("bridge_people", dict(enters=["any", "bridge"]), dict(talk="bridge_people", at=VAN, hear=70)),
         when("quiet", dict(peace=True), dict(talk="both_quiet", at=BRIDGE, hear=70), *[dict(tell=id, what=dict(walk=[0, 632])) for id in look]),
         when("wave_peace", {"peace": True, "after": 11, "from": "quiet"}, dict(talk="both_turn", at=[0, 570], hear=90)),

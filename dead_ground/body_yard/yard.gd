@@ -183,7 +183,8 @@ func _show(s: Dictionary) -> void:
 		voices.faces = screen.face_of
 		if screen.has_signal("map_pressed"):
 			screen.map_pressed.connect(func(at: Vector2): picture.pan = at - picture._me.b)
-	first.third = scenes.third()
+	first.third = scenes.third()[0]
+	first.third_by = scenes.third()[1]
 	plates.setup(lib, s, lib.json("data/scenes/%s.words" % s.id))
 	running = true
 	paused = false

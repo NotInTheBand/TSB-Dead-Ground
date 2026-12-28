@@ -122,9 +122,9 @@ course = [
     when("hollis", dict(enters=["any", "op_north"]), dict(talk="hollis", at=[-46, -218], hear=22), dict(goal_done="north"), dict(goal="echo")),
     when("no_need_to_ask", dict(enters=["any", "upper_town"]), dict(goal_done="north"), dict(goal="echo")),
     when("man_comes", dict(enters=["any", "square"]), dict(tell="man", what=dict(walk=FALLS, fear=60))),
-    when("man", dict(person_at=["man", FALLS, 1.5]), dict(silence="square", seconds=600), dict(tell="man", what=dict(act="kneel")), dict(panel="man"), dict(talk="man", **man)),
+    when("man", dict(person_at=["man", FALLS, 1.5]), dict(silence="square", seconds=600), dict(tell="man", what=dict(act="kneel")), dict(talk="man", all=True, **man)),
     when("nina", dict(talk_over="man"), dict(tell="nina", what=dict(walk=[246.2, 9]))),
-    when("nina_kneels", dict(person_at=["nina", [246.2, 9], 1.5]), dict(tell="nina", what=dict(act="kneel")), dict(talk="nina", **man)),
+    when("nina_kneels", dict(person_at=["nina", [246.2, 9], 1.5]), dict(tell="nina", what=dict(act="kneel")), dict(talk="nina", all=True, **man)),
     when("crowd_goes", {"after": 8, "from": "nina_kneels"}, dict(tell="all", near=[245, 8, 16], what=dict(day=[dict(do="in")])), dict(tell="man", what=dict(act="lie")), dict(tell="nina", what=dict(act="kneel"))),
     when("over", dict(enters=["all_up", "echo_road"]), dict(goal_done="echo"), dict(end="through"))]
 

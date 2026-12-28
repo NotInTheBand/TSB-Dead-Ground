@@ -260,10 +260,10 @@
   "budget": 0
  },
  "course": [
-  {"id": "begin", "when": {"after": 1}, "do": [{"goal": "signs"}, {"tell": "polina", "what": {"act": "cower"}}, {"tell": "anatoly", "what": {"act": "cower"}}, {"tell": "vera", "what": {"act": "cower"}}, {"tell": "ivan", "what": {"act": "cower"}}]},
+  {"id": "begin", "when": {"after": 1}, "do": [{"goal": "signs"}, {"goal": "front"}, {"tell": "polina", "what": {"act": "cower"}}, {"tell": "anatoly", "what": {"act": "cower"}}, {"tell": "vera", "what": {"act": "cower"}}, {"tell": "ivan", "what": {"act": "cower"}}]},
   {"id": "gift", "when": {"post": ["mixed", "may_pass"], "enters": ["any", "crossroads"]}, "do": [{"talk": "mixed", "at": [0, 118], "hear": 25}, {"talk": "mixed_leave", "at": [0, 118], "hear": 25}, {"give": "white_cloth", "near": [0, 118, 25]}, {"goal_done": "signs"}]},
   {"id": "lone_gift", "when": {"post": ["lone", "may_pass"], "enters": ["any", "lone"]}, "do": [{"give": "triage_kit", "near": [0, 299, 9]}]},
-  {"id": "hear_river", "when": {"enters": ["any", "river"]}, "do": [{"goal": "front"}]},
+  {"id": "hear_river", "when": {"enters": ["any", "river"]}, "do": []},
   {"id": "bridge_people", "when": {"enters": ["any", "bridge"]}, "do": [{"talk": "bridge_people", "at": [-0.8, 541], "hear": 70}]},
   {"id": "quiet", "when": {"peace": true}, "do": [{"talk": "both_quiet", "at": [0, 540], "hear": 70}, {"tell": "polina", "what": {"walk": [0, 632]}}, {"tell": "anatoly", "what": {"walk": [0, 632]}}, {"tell": "vera", "what": {"walk": [0, 632]}}, {"tell": "ivan", "what": {"walk": [0, 632]}}]},
   {"id": "wave_peace", "when": {"peace": true, "after": 11, "from": "quiet"}, "do": [{"talk": "both_turn", "at": [0, 570], "hear": 90}]},
