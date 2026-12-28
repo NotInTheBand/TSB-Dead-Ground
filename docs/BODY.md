@@ -1,0 +1,296 @@
+# How the parts talk to each other
+
+**Rules** decide what is true. A **body** is the place where it happens: the Yard, or a battle in Defilade. The **screen** shows one player's view and sends wishes. All three only meet through what is written here, so each can be tried alone. Whoever needs something new adds it here first.
+
+Places are `Vector2(x, z)` in metres, x to the east, z to the south. Angles are radians, `Vector2.from_angle(a)` is the direction. Ids are Strings. Everything in a view, a wish or an event is plain data that JSON can hold (places as `[x, z]`), because it may travel to another computer.
+
+Scripts have no `class_name` and no `preload`. `lib.gd` hands them out.
+
+## Tests
+`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `save` that a loaded match goes on exactly like the one that was saved, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). Run `duels` and `bots` after changing a number in `data/`.
+
+## Rules: `rules/world.gd`
+```
+var w = lib.of("rules/world").new()
+w.setup(lib, body, scene: Dictionary, players: Array, seed: int)
+      # players: [{"id": "p1", "name": "...", "role": "driver"}]
+w.tick(dt)                         # always 0.05 s of time in the scene
+w.wish(player, {"do": ...}) -> String      # "" or a sentence why not
+w.view(player) -> Dictionary       # only what this player's person may know
+w.news(player) -> Array            # what happened since the last call, for this player only
+w.over -> Dictionary               # everybody down is NOT over: it goes on from the last stove (news "back"). {} or {"how": "through" | "lost", "count": {...}}
+```
+Same scene, seed and wishes: same result. Rules never read the clock of the computer.
+
+### Saving in the middle: `rules/saving.gd`
+```
+w.save() -> Dictionary             # at any moment between two ticks, also in a fight. JSON can hold it as it is
+var no = w.setup_saved(lib, body, scene, saved, players = [])      # instead of w.setup. "" or a sentence for the player
+      # body: fresh, after its own setup(scene). players: as in setup, with the ids of the save; only the names are taken
+saved.version  .scene  .place  .seconds  .players [{id, role, health, state}]     # for a menu. The rest is packed
+lib.of("rules/saving").why_not(saved, scene) -> String      # quick: only looks at the version and the place
+```
+- It goes on exactly as the match that was saved: same wishes, same result, dice included. People and cars come along by themselves (`w.guests` has the town then, so don't set it up again).
+- **No names and no numbers of accounts are in it.** Players are `id`s, which have to be seats (`p1` to `p4`). Whoever loads says by `players` who sits where now.
+- If `setup_saved` gives a sentence, throw that world and body away. It refuses damaged files, other versions, a scene that was changed since, and another number of players.
+- News that nobody has fetched yet isn't in it. What a screen remembers (the shade) is its own: `memory.save()` and `memory.load(data)`, plain data that may lie beside the match in the same file.
+- A body with `save() -> Dictionary` and `load(data) -> bool` keeps everybody's way to the last step. One without them gets everybody put where they were, and they set out again: near enough, not the same. A further part with a `tick` has to have `const PART` (its script), `save() -> Dictionary` and `load(data, body_too) -> bool`; without them `w.save()` gives `{}` and an error, so that nobody loses half a match. One that `world.setup` puts there by itself is then loaded as it is, one that is set up beside the world (like the town) is named in `load_into`. If all of a part's truth lies in `w.s`, its `save` is `{}` and its `load` only has to notice the new `w.s`.
+- Raise `VERSION` in `saving.gd` when an old save can't go on with new rules. A new field in `w.s` is saved by itself, but then old saves lack it and are refused as damaged, so raise it then, too.
+
+## Body: what the rules ask
+```
+put(id, kind, at: Vector2, facing: float, look: Dictionary)     # kind: hero | infected | person | car | thing
+take(id)
+where(id) -> Vector2
+facing(id) -> float
+go(id, to: Vector2, speed: float)      # finds its way by itself, comes as near as it can. A new call replaces the old one
+drive(id, points: Array, speed)        # cars: along these points
+stop(id)
+is_going(id) -> bool
+turn(id, angle: float, per_second: float)     # looks there, also while walking
+act(id, movement: String, seconds: float)     # stand walk run creep wander come hurry grab hit blow shoot search kneel down crawl rise fall lie sit
+sees(a: Vector2, b: Vector2) -> bool          # nothing in between that hides a standing person
+shot(a: Vector2, b: Vector2) -> bool          # nothing in between that stops a round
+way(a: Vector2, b: Vector2) -> float          # metres on foot, INF if there is no way
+door(id, open: bool)                          # ways, sight and rounds follow
+is_inside(at: Vector2) -> String              # id of the building, "" outside
+nearest(from, to) -> Vector2                  # the nearest place to `to` that can be reached from `from`, doors as they stand
+shove(id, by: Vector2)                        # pushes somebody a little, never into a wall
+tick(dt)                                      # called once by whoever drives the rules, before w.tick
+```
+Townspeople and cars need more words for `act` (talk look carry limp knock cower struggle hurry sit search kneel fall lie), and use further calls if the body has them, see "People and cars".
+
+`body_yard/ground.gd` answers this from the scene's data alone, without a picture, so tests and test players need no window.
+
+## A scene: `data/scenes/<id>.json`
+```
+{ "id", "name", "size": [x0, z0, x1, z1], "light": {"hour": 17.5, "dark": 0.0..1.0},
+  "start": [[x, z, facing] ... four],
+  "ground": [{"kind": "road|pavement|grass|yard|floor", "rect": [x, z, w, d]}],
+  "walls":  [{"from": [x, z], "to": [x, z], "height": 2.6, "kind": "house|yard|fence|inner", "hides": true, "stops": true}],
+  "windows": [{"from", "to", "building", "lamp": false, "floor": 0}],         # seen and shot through, not walked through
+  "buildings": [{"id", "name", "rect": [x, z, w, d], "enter": true, "height": 6.0, "rooms": [{"id", "rect"}]}],
+  "doors":  [{"id", "from", "to", "open": false, "locked": false, "key": "", "bar": false, "kind": "door|gate|wedged"}],
+  "props":  [{"id", "kind", "at", "size": [w, d], "height", "turn": 0.0, "blocks": "walk|both|none"}],      # both: also hides
+  "spots":  [{"id", "kind": "search|bench|stove|radio|window|read", "at", "label", "seconds": 3, "holds": [{"thing", "count"}], "for_each_two": false}],
+  "infected": [{"id", "kind", "at", "facing", "lying": false, "players": 1}],      # "players": 2 = only from two players on
+  "people": [], "cars": [],
+  "places": {"yard": {"rect" or "at" + "radius"}},
+  "tide": {"budget": 0},
+  "course": [{"id", "when": {...}, "do": [...]}] }
+```
+Course, `when` (all of them have to be true, each entry comes once): `start`, `after` (seconds, since `from` another entry), `enters` [who|"any"|"all_up", place], `done` spot id, `has` thing, `talk_over` id, `awake` [place, at_least], `players` at_least, `flag`.
+Course, `do`: `{"talk": id}`, `{"goal": id, "text"}`, `{"goal_done": id}`, `{"rise": infected id}`, `{"noise": [kind, x, z]}`, `{"sound": [kind, x, z], "loud"}` (only people hear it), `{"offer": id, "label", "do": [...]}`, `{"flag": name}`, `{"choice": id, "for": "whoever", "answers": [...]}`, `{"end": "through"}`.
+Talks are in `data/scenes/<id>.words.json` as `[who, how, text]`; `{me}`, `{p1}` to `{p4}` are filled in when shown.
+
+### What the pieces of a scene mean exactly
+- **Walls already have their gaps.** Where a window or a door is, no wall is written, so nobody has to cut anything out. A window in a gap shuts it for walking only. A window with `"shut": true` (all upstairs ones, and those of houses nobody enters) is only painted on a whole wall. `"lamp": true` has light behind it.
+- A prop's `at` is its middle, `size` is along x and z before it is turned, `turn` as in `Vector2.rotated`. `blocks`: `walk`, `both` (hides and stops rounds, too), `none`. Further words for the picture: `state` (whole, damaged, burnt), `light` (gives warm light and lets people see 14 m in that house), `hangs`, `number`.
+- `look` of an infected is for the picture: `clothes`, `sheet`, `sits`, `blanket`, `tin`, `name`.
+- Spots may have `loud` (metres), `for_each` (one portion for each player), `for_each_two`, `choose: n` (each player picks n of what is there, by `choice`), `more_from` + `more` (further things from so many players on), `after` (only there once this flag is set), `reads` (a key of `looked_at` in the words).
+- Doors may have a `label`, and `stays`: a sentence why this one never opens in this scene (the gate behind you). `bar: true`: can be barred from inside the house. A `wedged` one has a chair under its handle, which has to be taken away.
+- A place with `steps` makes every step in it at least so loud (broken glass). A place with a `name` is what `view.place` says.
+- `tide`: see the top of `rules/tide.gd`. With a budget of 0 nobody comes.
+- `course`, besides what stands above: any `do` may have `players` (left out if there are fewer). `talk` may have `at` and `hear` (metres): then only those near hear it, and it waits while nobody does. `noise` may have `loud`. `{"tide": n}` gives the tide more. Answers of a `choice` are `{"text", "do", "if": flag}`, with `seconds` until the last one counts by itself.
+
+`dev/make_street.py` writes `cooper_street.json`: change the street there.
+
+### Further of the Yard's ground, for the picture and the tests
+```
+look_around(at, facing, wide, far, rays = 360) -> {"angles": PackedFloat32Array, "distances": PackedFloat32Array}
+      # what can be seen from there, evenly from left to right; the cone is cut from it. About 0.35 ms. wide = TAU: all around
+acting(id) -> String          # the movement somebody does now
+clear(a, b) -> bool           # nothing in the way of walking straight there
+is_open(door) -> bool
+bodies: id -> {id, kind, look, at, facing, act, going}
+```
+
+### Further parts
+Other rules (people, traffic) join through `w.guests.append(part)`. All are optional: `tick(w, dt)` each tick; `ids() -> Array` who can be seen, and `shown(w, id) -> Dictionary` their entry in `seen`; `prey(w) -> [{"id", "at"}]` whom the infected may go for, and `caught(w, id, by)`; `hear(w, what, at, loud, by)` every noise; `eyes(player) -> Array` further eyes for a player, see "Eyes". They make noises with `w.noise.make(w, what, at, loud, by)` and new infected with `w.infected.add(w, {...})`. They keep nothing in `w.s` that isn't plain data, and what is there comes back when a stretch begins again.
+
+## Wishes
+| `do` | with | |
+| --- | --- | --- |
+| `go` | `at`, `run` | |
+| `look` | `at` | where the pointer is, sent at most 10 times a second |
+| `attack` | `target` or `at` | walks into reach first |
+| `hold` | | drops everything |
+| `stance` | `to`: walk, creep | |
+| `use` | `target` (spot, door, thing on the ground), `how` (a verb from `at_hand`) | walks there first |
+| `pocket` | `n` 0 to 5, `target` or `at` if it needs one | |
+| `drop` | `n` | |
+| `swap` | | the other weapon |
+| `help` | `target` | get a friend up |
+| `ability` | `at` or `target` | what only this role can do |
+| `call` | | shout |
+| `say` | `text` | typed words |
+| `choose` | `id`, `n` | an answer, or the way of a weapon |
+
+What the screen sends in some cases: `look` with `keep: true` after the order Look (eyes stay there until the next order, whatever the pointer does). `use` with an empty `how` when the player clicked the target instead of choosing a verb: the first one that can be done is meant. In a car `use` with the car as target and `how` = `drive`, `leave` or `lights`. A weapon's way is a verb of the workbench: `how` is its id (`pistol_quiet`). `choose` for an offer: `n` is 0. `ability` comes with a `target` from the medic and the driver, and without anything from the signaller and the scout. `pocket` with a friend's id as `target`: a thing dragged onto them.
+
+## A view
+```
+{ "time", "scene", "place": "Bondarnaya Street", "over": {},
+  "me": { "id", "name", "role", "at", "facing", "act", "state": "up|grabbed|down|dead", "left": seconds,
+          "health", "most", "wounds", "breath": 0..1, "stance",
+          "traits": {"eyes", "hands", "legs", "nerve"}, "conditions": ["wounded", "bandaged", "tired"],
+          "weapon": {"id", "rounds", "spare", "ways": [ids], "missing": "parts"}, "other": {"id"},
+          "bag": [null | {"thing", "count"}, x 6], "tag": true,
+          "doing": null | {"what", "label", "share": 0..1, "target"},
+          "sight": {"wide": radians, "far", "near"} },
+  "friends": [{"id", "name", "role", "health", "state", "left", "seen": bool, "heard": null | {"at", "off": metres, "age"}}],
+  "seen": { id: {"kind", "look", "at", "facing", "act", "since", "state"} },       # in sight now, friends too
+  "spots": { id: {"kind", "at", "label", "searched"} },                             # seen at least once
+  "things": { id: {"thing", "count", "at"} },                                      # lying about, in sight or remembered
+  "doors": { id: {"open", "locked", "broken"} },                                   # as last seen
+  "at_hand": null | {"target", "label", "verbs": [{"how", "label", "seconds", "loud": metres, "can", "why"}]},
+  "orders": [12 x {"id", "state": "can|on|now|off", "why"}],
+          # move attack hold look | take use help drop | ride drive call quiet
+  "goals": [{"id", "text", "done"}], "offers": [{"id", "label"}], "choice": null | {"id", "text", "answers": []} }
+```
+`snow` (0 to 1, in `seen` and `me`, may be missing) is how much lies on head and shoulders. Without it the Yard puts some on infected that stand still outside.
+Further fields. `me.ability`: `{"id", "label", "hint", "state": "can|on|now|off"}`. `me.held`: how many hold on, `me.free`: 0 to 1 how nearly free (each `attack` pulls). `me.weapon.clip`, `me.weapon.reloading`. `sight.far` is already the one for where they stand (dark house, torch, scope). An entry in `seen` has `type` (kind of infected), `from` (metres from which this place can be seen at all, less in dark houses); `state` of an infected is `lying|rising|stand|awake|grab|dead`. `doors` have `barred` (only from inside). `choice` has `mine` (only then may this player answer) and `left` (seconds). An offer is taken with the wish `choose` and its `id`.
+
+What is out of sight is simply not in `seen`. The screen keeps its own shaded copies with `rules/memory.gd`: `keep(view, ground.sees)` (without the second, copies behind walls go too early), then `stale() -> {id: {... as in seen, "age"}}`. A copy goes when its place is looked at and nobody is there.
+The screen also shows these, where they are there: `me.car` null | `{"id", "kind", "health", "most", "loud", "seats": [ids or null, the driver first]}`, `me.ability` `{"state": "can|on|off", "why"}`, `me.level`, `choice.left` (seconds until nobody is asked any more), `choice.mine` (false: somebody else answers), `me.free` (0 to 1, while grabbed), `me.weapon.clip` and `reloading`, a friend's `most`. An answer is a text or `{"label"}`, a weapon's id shows the weapon's name.
+What is out of sight is simply not in `seen`. The screen keeps its own shaded copies with `rules/memory.gd`: `keep(view)`, then `stale() -> {id: {... as in seen, "age"}}`. A copy goes when its place is looked at and nobody is there.
+
+### Eyes
+`view.eyes` is a list, `[{"who", "x", "z", "look", "width", "far", "ear"}]`: who it is, where, looking where, how wide the cone is and how far it goes, and the ring in which they notice everything. `look` and `width` in radians, the rest in metres. The first is always the player's own person, the same as `me.sight`. After it come those who see for this player, such as hired men, at most five in all (`eyes_most` in `data/numbers.json`). **In sight is what any of them sees**: `seen`, `spots`, `doors`, `things` and exact noises follow from the whole list. Players' own persons never see for each other.
+
+- An entry in `seen` has `by` (id) when only somebody else sees it, not the player's own person. An order to attack such a one is taken: the person turns there, walks nearer, and shoots once they see it themselves.
+- **What the picture and the map have to draw:** cut a cone and a ring for each entry, all in the same light, and shade only what lies in none of them. What was ever seen (the map's memory) grows with all of them. Cast the walls for each from its own place (`look_around`, 0.35 ms each for 360 rays). The camera and the sounds stay with the first. `memory.keep(view, sees)` already goes by the list. `me.sight` alone still draws the first cone, so nothing breaks before that is built.
+- **Who gives them:** a further part in `w.guests` with `eyes(player) -> Array` in the same form (`torch: true` lets one see further into dark houses). It gives only those who can see now and whose sight goes to this player: his own men, or all if the scene shares them. Width in radians here, so degrees have to be turned first. In a dark house `far` is cut by the rules.
+- `w.sight.eyes_of(w, h)` gives the list to other rules, `w.sight.sees(w, eye, at)` asks one of them.
+
+### Snow
+- **On head and shoulders:** `me.snow` and `seen[id].snow`, 0 to 1 in steps of 0.05, for heroes, infected, people and cars. It settles on whoever stands still outside (about four minutes until all is white). The living shake it off as soon as they walk and it melts indoors. The dead keep it whatever they do, so a white one who moves isn't alive. Somebody bitten a minute ago has none: no snow proves nothing.
+- **Tracks** come as news, only for ground that the player's eyes have looked at: `{"kind": "tracks", "points": [[number, x, z, way, what, left, lasts, gait, age], ...]}`. `what`: `steps|car|drag`. `way`: radians, where they went. `left`: 1 fresh, 0 full of snow again; it goes down by itself in `lasts` seconds, so the screen fades it without being told. `gait`: `""` until one has looked for about two seconds from near by, then `even` or `limps`. `age`: -1 until one has looked for about five, then seconds, rounded to 30.
+- The same number again means that the player now knows more about it, so replace it. `"all": true` (after loading, or when a stretch begins again): forget all others first. Whose tracks they are isn't said, and infected who don't limp walk like people.
+- Points are about 1.1 m apart (cars 3 m, one line for the whole car). Draw a pair of prints, a pair of wheel lines or a smear at each, along `way`. On roads they last a third as long. The 3,000 newest are kept, which in a full town square is a few minutes.
+- A scene may say `"snow": {"falls": 1.0}` (0: no snow, no tracks) and begin with tracks: `"tracks": [{"what": "steps|limps|car|drag", "points": [[x, z], ...], "age": seconds}]`. An infected may have `"snow"` of its own (otherwise all of it outside, none inside), and `"look": {"limps": true}` makes it slower (`fight.limps`) and shows in its tracks.
+- Another part in `w.guests` that has cars among its `ids()` says so by `is_car(id)`. Numbers: `snow` in `data/numbers.json`.
+
+## News
+`{"kind": "say", "who", "name", "how": "near|radio|text|over|typed", "text", "seconds", "at", "off"}`, `{"kind": "noise", "what", "at", "off", "loud"}`, `{"kind": "hit", "who", "at", "by"}`, `{"kind": "shot", "from", "to"}`, `{"kind": "blood", "at"}`, `{"kind": "found", "thing", "count"}`, `{"kind": "no", "text"}`, `{"kind": "down" | "up" | "dead", "who"}`, `{"kind": "goal", "id"}`, `{"kind": "break", "what", "at"}`.
+Also `{"kind": "throw", "thing", "from", "to"}`, `{"kind": "safe", "what", "at"}` (a stove was reached for the first time: kept. Dead friends come back at any stove somebody reaches, at the earliest 12 s after they died), `{"kind": "back", "text"}` (everybody fell, all is as at the last stove: call `forget()` on the memory). `say` with `how: "text"` is told, not spoken.
+Also `{"kind": "own", "what", "at", "far"}`: a noise the player made, heard as far as `far` metres.
+`off` is how wrong the place may be, in metres. A place that was only heard never comes without it.
+
+## People and cars
+`rules/people.gd` (townspeople), `rules/traffic.gd` (cars) and `rules/roads.gd` (lanes) know nothing of the world. `rules/town.gd` joins them to it as one guest:
+```
+w.body.wheels = lib.of("body_yard/wheels")     # only the Yard's ground, before any car is put there
+w.setup(...)
+var town = lib.of("rules/town").new()
+town.setup(w, seed, kept = {})                 # kept: what town.keep() of the scene before gave
+town.keep() -> {id: "well" | "infected" | "dead" | "away"}      # how those with a name, or "keep", came through
+```
+`w.tick` does the rest. What the town keeps for a safe place it copies and puts back by itself, by noticing that `w.saved` or `w.s` is another one. Guests may have further functions for this, all optional: `wish(w, h, what)` (null: not mine, else "" or why not), `at_hand(w, h)`, `me(w, h)` (goes into `me`), `do(w, entry, who) -> bool` and `when(w, name, value)` (null: not mine) for the course. `prey` entries may have `loud`: whoever is loud seems nearer to the infected.
+
+Without the world, for a try (`dev/tests/try_out.gd`): `people.setup(lib, parts, scene, seed, kept)`, then `traffic.setup(lib, parts, scene, seed)`, then each tick `people.tick(dt)`, `traffic.tick(dt)`. `parts`:
+```
+body
+noise(kind, at, loud, by)
+infected() -> {id: {"at", "up", "wild"}}       # wild: holds or hits somebody. Without it they only look odd, and people are uneasy, not afraid
+heroes() -> [{"id", "at", "car"}]              # words are only said near them
+rise({"id", "at", "facing", "look", "name", "limps"})       # make one of the infected of this person
+say(news), struck(id, speed, way), dragged(who, car, by), bar(door, on, by)
+```
+Whoever moves the infected tells people: `people.grab(id, by) -> bool`, `people.let_go(id)`, `people.hurt(id, much, rises)`, `people.choose(from, prey, now) -> id` (nearest or loudest).
+
+### What cars ask of a body
+```
+put(id, "car", at, facing, look)       # look has "long" and "wide" in metres
+drive(id, points, speed)               # a new call replaces the points and keeps the speed the car has. speed below 0: backwards along the points
+stop(id)                               # brakes
+pace(id, speed, hard)                  # optional: same points, another speed. hard: metres a second it may lose in a second
+halt(id)                               # optional: stands at once
+seat(who, car, at)                     # optional: sits in it from now on. car "": gets out at `at`
+is_free(at) -> bool, shove(id, by)     # optional
+```
+Where the car really is comes from `where` and `facing`: traffic follows the body, never the other way round. Without `pace` every change of speed is a new `drive` (a few a second for each car), and without `halt` cars may touch in a crash. `dev/tests/other_body.gd` is such a body, slow to answer and 15 cm off, and traffic flows there too. Who sits in a car isn't in the body, unless it is a player.
+
+### Scene: `roads`, `town`, `people`, `cars`
+```
+"roads": {
+  "points": {"north": [x, z]},                              # where roads begin, end and meet
+  "ways": [{"from", "to", "speed": 11}],                    # both directions. "one_way": true: only from -> to. "wide": 3.2 of a lane, "by": [[x, z]] for bends
+  "in": [points], "out": [points],                          # where cars come from and go to: ends at the edge
+  "flee": point, "gate": {"point", "every": [s, s]},        # the one way out once the town breaks, and how slowly it lets cars through
+  "moving": 12, "every": [s, s], "follow": 14,              # so many on the way, a new one so often, so many come through after the break
+  "stops": [{"id", "at"}], "parking": [{"id", "at", "facing"}],                   # parking: 11 m from middle to middle, beside a lane
+  "lines": [{"id", "car": "bus", "in", "out", "stops", "first", "every", "driver", "riders"}] },
+"town": {
+  "keep": 30,                                               # so many are about, new ones come from `away`
+  "tension": 0,                                             # 0 calm, 25 uneasy from the start, as at OP Echo
+  "places": {"square": [[x, z], ...]},                      # spots by name; two beside each other talk
+  "homes": [{"id", "at", "facing", "room", "shop", "door"}],        # `at` is in front of the door. door: a real one of the scene, which they bar
+  "queues": [{"id", "at", "along": [x, z], "gap", "serve": [s, s]}],
+  "away": [[x, z]], "days": {name: [steps]} },
+"people": [{"id", "name", "at", "facing", "look", "day": name or [steps], "count", "family", "home", "car", "keep", "fear", "nerve", "lines": [[Russian, English]]}],
+"cars": [{"id", "kind", "at", "facing", "look", "state": "whole|damaged|burnt", "players", "fuel", "needs", "alarm", "owner", "doors", "engine", "driver", "goal"}]
+```
+A step of a day: `{"do", "at": place, "seconds": [a, b], "carry"}`, `do`: walk stand talk sit queue shop in load bus car leave. `day: []`: stays where the scene puts them. `players`: may be taken. `goal`: is on its way at the start. Kinds of cars are in `data/traffic.json`, days, moods and clothes in `data/people.json`, words in `data/people_words.json`, always `[Russian, English]`.
+
+Ways need lanes with room: at least 7 m of road, crossings at least 25 m apart. `dev/make_square.py` writes the example `square_try.json`, and `dev/people_map.gd` draws it from above at any second.
+
+Course, `do`: `{"tell": id | "all", "what": {"fear", "floor", "walk", "act", "day", "says": [Russian, English], "falls": seconds}}`, `{"bring": n, "at", "day", "fear"}`, `{"flee": true}`, `{"car": id, "change": {"fuel", "needs", "players", "alarm", "goal"}}`. `when`: `"fled": true`, `"afraid": 0.0..1.0`, `"fate": [id, how]`, `"in_car": id | "any"`.
+
+### In the view
+- `seen`, a person: `{"kind": "person", "look": {"model", "coat", "legs", "hat"}, "act", "state": "up|held|down", "mood": 0..3, "name", "carries"}`. Whoever rises again is an infected with the same id and look, plus `look.limps` and `look.name`.
+- `seen`, a car: `{"kind": "car", "look": {"model", "paint", "long", "wide"}, "speed", "state", "engine", "doors", "alarm", "horn", "sits": [ids], "players", "brakes"}`.
+- `me.car`, only in one: `{"id", "name", "drives", "speed", "health", "state", "engine", "starting", "fuel", "seats", "sits"}`.
+- `at_hand` beside a car has the verbs `drive` and `in`, inside `start`, `horn`, `off`, `out`. Wishes in a car: `go` drives there (straight if it is near, else by road, turning round if need be), `hold` brakes, `use` with one of these verbs.
+- News `say` of townspeople has `under`, the English line to show below the Russian one, and `how: "shout"`. The font needs Cyrillic letters.
+- Engines aren't told as news, there are too many. The car itself is in `seen`, and the infected do hear it.
+## Screen: `screen/screen.gd`
+```
+var screen = lib.of("screen/screen").new()    # a full Control. Its header says how to use it
+screen.setup(lib)       set_scene(scene)       show_view(view)       news(list)       set_text(100..150)       tell(sentence)
+signal wished(wish)     signal wants_place(what)     signal map_pressed(at)
+screen.asking           # "" or the order that waits for a click on the ground: place_given(at: Vector2, target := "")
+screen.under_pointer(at_in_window) -> bool    # a plate is there, so the click isn't for the ground
+screen.patch_of(id) -> "a" | "b" | "c"        # a friend's shape and colour, look.PATCH_COLOURS has them
+```
+Lines of `how` = `near` and `typed` hang above heads, so whoever draws the ground shows them. The screen shows `radio`, `over` and `text`.
+## How the Yard's picture works
+- **Sight** is worked out in the paint of every surface (`body_yard/shaders/sight.gdshaderinc`), from one row of distances that `body_yard/sight.gd` casts around the person in each picture. New paint has to include that file, or it shines through the shade.
+- Its values are shader globals. They stand in `project.godot`, and a body without that file has to add them itself.
+- **Whoever moves** is a `figure.gd` or, for `kind: "car"`, a `car.gd`. Both have the same functions, so `picture.gd` treats them alike. `wear(scene)` in `figure.gd` puts a model with bones in place of the simple parts.
+- **`reach`** of a mesh says how far into a wall it may be and still count as seen. Too much, and it lights up through the wall; -1 means always live, for what the rules only send while it is seen.
+- **While a page is open** the card is switched off (`_rest_screen` in `yard.gd`), because it takes keys, Enter among them.
+- **Only what isn't seen is dark.** The sky is covered, so no light throws shadows. `unsharp.gdshader` lies over the picture and blurs whatever is out of sight. It reads the depth, which can come back empty with several samples a point (MSAA), so those stay off.
+- **Snow** is in the paint: `snow` and `snow_from` in `solid.gdshader`, and whatever was walked away in `ground.gdshader`. Inside, set `snow` to 0, or `inside` for a floor.
+- **A value of one mesh's own** goes through `put` in `kit.gd`, never `set_instance_shader_parameter`: OpenGL has room for 256 things with such values. Colours go through `from_given` and `to_give` in `sight.gdshaderinc`, because OpenGL wants them as the screen has them.
+- **Marks** (`marks.gd`) are arcs around the player's person for noises out of sight. They come only from the news, so they show nothing that the rules didn't tell. The setting `ears` turns them and the line of one's own noise off, and later also hearing from there.
+- **Beside** (`beside.gd`) finds a place for the window of verbs next to the thing, away from people.
+- **Sounds:** every moment that wants one goes through `body_yard/sounds.gd`, which does nothing yet.
+
+## Playing together: `together/`
+The host runs `rules/world.gd` for everybody. A friend's computer runs no rules: it sends wishes and gets `view()` and `news()` of its own person, nothing else. So nobody can look up what their person doesn't know, not even with a changed program.
+```
+host.setup(lib, name, role)            host.send = func(to, bytes, sure)     host.drop = func(from)
+host.joined(from)  host.came(from, bytes)  host.gone(from)                   # `from` is whatever the carrier calls somebody
+host.players() -> Array                # for world.setup
+host.begin(world, scene_id)            # then host.tick(0.05) after every world.tick, and also while no match runs
+host.finish()  host.leave()  host.remove(seat)  host.seats  host.all_ready()  signal changed
+
+guest.setup(lib, name, role, token)    guest.send = func(bytes, sure)        guest.came(bytes)  guest.gone()  guest.hello()
+guest.seat(role, ready)  guest.leave()  guest.stage = "" | "room" | "match" | "over"  guest.why  signal changed
+signal begins(scene, players)          # give guest.ground, if there is one, then call guest.loaded(scene)
+guest.tick  guest.wish  guest.view  guest.news  guest.over          # as in rules/world.gd. view() is {} until the first has come
+```
+- **Carriers** move packets of bytes and know nothing of them. `sure`: has to arrive, in order. The others may be lost, late or, if a carrier can't do that, sure as well. `together/lan.gd` is the one of the Yard. What a new one has to do: `joined` and `gone`, and `drop` only after what was sent has arrived.
+- **Packets** begin with one letter. To the host: `H` hello (version, name, token), `S` role and ready, `L` scene loaded, `W` a wish with its number, `A` which view arrived last and where the person looks, `P` still here, `Q` goes. To a friend: `h` welcome with a token, `n` no, and why, `r` the room, `b` begin, `v` a view, `e` news, `q` the host has ended it.
+- **Views** go out 10 times a second as the difference to the last one that arrived, places in centimetres. Every word in the files of the scene travels as a number, so both sides need the same files: `same.gd` compares a print of rules, data and this folder at the start.
+- **A new field in a view or in news** needs nothing if it is plain data. If the screen would break on a wrong kind of value, give it a line in `shape.gd`. A field that has a line there and changes its kind is refused until the line is changed: `dev/tests/together.gd` notices.
+- **A new question to `w` in `hero._speed`** needs its answer in `_like_w` in `guest.gd`: a friend's own person is walked by that function without a world. Without it nobody who joined can walk.
+- **`view.eyes`** goes with the picture; `eyes_really` is where the host had them, for `memory.gd`. **`tracks`** come 25 prints at a time, and all of them once more after coming back.
+- **A new wish** needs its line in `WISHES` in `host.gd`, or the host throws it away.
+- **Everything from another computer is hostile.** `wire.gd` reads it with an end to every size, `shape.gd` says how it has to look, the host lets nobody send more than 12 wishes a second. Whoever sends nonsense again and again is thrown out.
+- **What the friend sees** runs 0.15 s behind, evenly between two views. The own person walks at once on `guest.ground`, and what the host says pulls it right. `view.me.really` is where the eyes were that saw `seen`; `rules/memory.gd` uses it.
+- **Somebody whose line is gone** stays as a person: `world.set_away(player, true)`. Nobody goes for them, nobody has to wait for them (`all_up`), and they come along to the next stove. With the token from the welcome they get their own person back. `friends[].away` says it to the others. It isn't in `w.s`, because it has nothing to do with a kept match. `host.keep()` gives the tokens for a kept match, `host.put_back(kept)` before `begin` holds those places.
+- With others the match doesn't stop for a break.
+
+Tests: `together` (packets, room, bytes, smoothness, what two do for each other, nonsense from both sides), `lan`, `programs` (two whole programs in one match, without windows), `together_bots` (test players through the whole street over a made-up bad line). `dev/tests/group.gd` and `line.gd` are their tools.

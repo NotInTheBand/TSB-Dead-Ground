@@ -1,0 +1,6 @@
+{
+"signaller": {"name": "Signaller", "traits": {"eyes": 2, "hands": 2, "legs": 2, "nerve": 4}, "ability": {"id": "set", "label": "Put down the set", "hint": "It hisses until you switch it off. They come to it."}, "starts": []},
+"medic": {"name": "Medic", "traits": {"eyes": 2, "hands": 2, "legs": 4, "nerve": 2}, "ability": {"id": "drag", "label": "Drag", "hint": "Pull a friend who is down, and work on them meanwhile."}, "starts": [], "alone": ["stim"]},
+"driver": {"name": "Driver", "traits": {"eyes": 2, "hands": 4, "legs": 2, "nerve": 2}, "ability": {"id": "pick", "label": "Open it quietly", "hint": "Any lock, without a sound. It takes a while."}, "starts": []},
+"scout": {"name": "Scout", "traits": {"eyes": 4, "hands": 2, "legs": 2, "nerve": 2}, "ability": {"id": "scope", "label": "Look long", "hint": "Twice as far, a third as wide. Stand still."}, "starts": []}
+}
