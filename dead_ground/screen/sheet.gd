@@ -149,6 +149,24 @@ func picture(art: String, part: Rect2, x: float, y: float, w: float, h: float, o
 	return took.x
 
 
+## A painted face, one pixel of it for each of the screen.
+func face(who: String, x: float, y: float, w: int, h: int, how := "") -> void:
+	var t = look.face(who, w, h, how)
+	if t != null:
+		_do.append([4, t, Rect2(Vector2(x, y) - _at, Vector2(w, h)), Rect2(0, 0, w, h), Color.WHITE])
+
+
+func photo(t: Texture2D, x: float, y: float, side: int) -> void:
+	_do.append([4, t, Rect2(Vector2(x, y) - _at, Vector2(side, side)), Rect2(0, 0, side, side), Color.WHITE])
+
+
+## The steps of a trait. Gives back how wide they are.
+func steps(x: float, y: float, w: int, h: int, n: int, most := 4) -> int:
+	for i in most:
+		block(x + i * (w + look.m.one), y, w, h, look.TEXT if i < n else look.STEP_OFF)
+	return most * w + (most - 1) * look.m.one
+
+
 func bar(x: float, y: float, w: float, h: float, part: float, c: Color, marks := true) -> void:
 	block(x - 1, y - 1, w + 2, h + 2, look.INK)
 	block(x, y, w, h, look.HEALTH_OFF)

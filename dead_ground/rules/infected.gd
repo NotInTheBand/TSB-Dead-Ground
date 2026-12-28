@@ -9,19 +9,27 @@ static func add(w, e: Dictionary) -> Dictionary:
 	var look: Dictionary = e.get("look", {})
 	var i := {
 		"id": e.id, "kind": e.get("kind", "stander"), "look": look, "at": at, "facing": float(e.get("facing", 0.0)),
-		"state": "lying" if e.get("lying", false) else "idle", "health": float(kind.health), "ears": float(kind.ears),
+		"state": "dead" if e.get("dead", false) else ("lying" if e.get("lying", false) else "idle"), "doubt": e.get("dead", false), "health": float(kind.health), "ears": float(kind.ears),
 		"home": at, "home_facing": float(e.get("facing", 0.0)), "inside": w.body.is_inside(at), "sits": look.get("sits", false),
 		"left": 0.0, "wait": 0.0, "place": at, "target": "", "last": at, "lost": 0.0, "sure": 0.0, "reel": 0.0, "reach": 0.0,
 		"groan": 1.0, "strong": 0.0, "drift": _between(w, kind.drift_every), "door": "", "quick": false, "tried": 0.0, "hunted": 0.0, "pace": _between(w, kind.paces) * (w.numbers.fight.limps if look.get("limps", false) else 1.0)}
 	w.s.infected[i.id] = i
 	w.snow.begin(w, i.id, at, float(e.get("snow", 1.0)))
 	w.body.put(i.id, "infected", at, i.facing, look)
-	w.act(i.id, "lie" if i.state == "lying" else ("sit" if i.sits else "stand"))
+	if i.state == "dead":
+		i.health = 0.0
+		w.act(i.id, "fall")
+	else:
+		w.act(i.id, "fall" if w.kinds[i.kind].has("mind") else "lie" if i.state == "lying" else ("sit" if i.sits else "stand"))
 	return i
 
 
 ## The word a player may read from how somebody stands there.
 static func shown(i: Dictionary) -> String:
+	if i.kind == "liar" and i.state == "lying":
+		return "dead"           # nobody is told that he isn't
+	if i.kind == "tied" and i.state != "dead":
+		return "lying"
 	match i.state:
 		"dead", "lying", "rising":
 			return i.state
@@ -30,6 +38,10 @@ static func shown(i: Dictionary) -> String:
 		"grab":
 			return "grab"
 	return "awake"
+
+
+static func type_shown(i: Dictionary) -> String:
+	return "stander" if i.kind == "liar" else i.kind
 
 
 static func is_awake(i: Dictionary) -> bool:
@@ -47,7 +59,7 @@ static func rise(w, id: String) -> void:
 
 
 static func hear(w, i: Dictionary, at: Vector2, far: float, loud: float, by: String) -> void:
-	if i.state in ["lying", "rising", "grab", "dead"]:
+	if i.state in ["lying", "rising", "grab", "dead"] or w.kinds[i.kind].has("mind"):
 		return
 	if i.state == "hunt" and i.lost < 0.8:
 		return
@@ -61,10 +73,18 @@ static func hear(w, i: Dictionary, at: Vector2, far: float, loud: float, by: Str
 	i.place = at + Vector2.from_angle(w.rng.randf() * TAU) * far * w.numbers.hearing.off_share * w.rng.randf()
 	i.quick = loud >= 60.0
 	if i.state == "idle":
+		if not may_wake(w):
+			return
 		wake(w, i)
 		i.wait = w.rng.randf_range(0.4, 1.1)
 	i.state = "come"
 	i.tried = 0.0
+
+
+## How many a noise or a look can have woken at once. A blow always wakes.
+static func may_wake(w) -> bool:
+	var most: int = int(w.lv("awake")) * w.players.size()
+	return most >= 99 or w.s.infected.values().filter(func(i): return is_awake(i)).size() < most
 
 
 static func wake(w, i: Dictionary) -> void:
@@ -79,6 +99,12 @@ static func wake(w, i: Dictionary) -> void:
 
 
 static func tick(w, i: Dictionary, dt: float, think: bool) -> void:
+	match w.kinds[i.kind].get("mind", ""):
+		"tied":
+			return
+		"liar":
+			w.liar.tick(w, i, dt, think)
+			return
 	if i.state == "lying":
 		return
 	if i.state == "rising":
@@ -138,7 +164,7 @@ static func _think(w, i: Dictionary, dt: float) -> void:
 		"hunt":
 			# nobody is chased for ever: after a while a steady walk gets you away
 			var speed: float = kind.hurry if i.hunted < kind.hurry_for else kind.trudge
-			w.body.go(i.id, i.last, speed * i.pace)
+			w.body.go(i.id, i.last, minf(speed * i.pace, w.lv("fast") if i.hunted < w.lv("fast_for") else w.lv("slow")))
 			if kind.has("turn"):
 				w.body.turn(i.id, (i.last - i.at).angle(), kind.turn)
 			w.act(i.id, "hurry")
@@ -147,6 +173,9 @@ static func _think(w, i: Dictionary, dt: float) -> void:
 					i.state = "come"
 					i.place = i.last
 					i.target = ""
+			elif i.lost < 0.5 and i.at.distance_to(i.last) > w.numbers.fight.grab_reach and not w.body.is_going(i.id):
+				# sees somebody through wire: beats at what is in the way
+				_at_a_door(w, i, i.last)
 		"come":
 			w.body.go(i.id, i.place, kind.walk * i.pace * (1.35 if i.quick else 1.0))
 			if w.body.is_going(i.id):
@@ -225,17 +254,20 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 	var least := INF
 	var idle: bool = i.state == "idle"
 	var half := deg_to_rad(kind.see_wide) / 2.0
+	var night: bool = w.light.is_night(w)
 	for h in w.s.heroes.values():
-		if h.state != "up" and h.state != "grabbed" or h.get("car", "") != "" or w.away.has(h.id):
+		if h.state != "up" and h.state != "grabbed" or h.get("car", "") != "" or h.unseen > 0.0:
 			continue        # in a car: the car itself is what they go for
 		var d: Vector2 = h.at - i.at
 		var far := d.length()
-		var most: float = kind.see_idle if idle else kind.see
+		var most: float = (kind.see_idle if idle else kind.see) * w.lv("see")
 		if h.mode == "creep" or h.moved < 0.15:
 			most *= 0.65
 		elif h.mode == "run":
 			most *= 1.35
-		if h.torch:
+		if night:
+			most *= w.light.shows(w, h, i.at)
+		elif h.torch:
 			most *= 1.4
 		if far > most or far >= least:
 			continue
@@ -266,11 +298,16 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 	if i.state == "hunt" or i.state == "beat":
 		i.sure = 1.0
 	else:
-		i.sure += dt / kind.notice * (0.5 + 1.5 * i.see_share)
+		i.sure += dt / (kind.notice * w.lv("notice")) * (0.5 + 1.5 * i.see_share)
 	if i.sure < 1.0:
 		return
 	if idle:
+		if not may_wake(w):
+			return
 		wake(w, i)
+	if i.state == "beat" and best_at.distance_to(w.body.nearest(i.at, best_at)) > w.numbers.fight.grab_reach:
+		i.place = best_at        # still behind the wire
+		return
 	i.state = "hunt"
 	i.target = best
 	i.last = best_at
@@ -301,7 +338,7 @@ static func _grab(w, i: Dictionary, dt: float) -> void:
 	if i.reach < w.numbers.fight.aim_grab:
 		return
 	i.reach = 0.0
-	if h.held.size() >= 3:
+	if h.held.size() >= int(w.lv("holders")):
 		return
 	i.state = "grab"
 	w.body.stop(i.id)
@@ -316,12 +353,16 @@ static func is_covered(w, i: Dictionary, from: Vector2) -> bool:
 
 static func hurt(w, i: Dictionary, harm: float, from: Vector2, by: String, stagger := 0.0, push := 0.0) -> void:
 	var kind: Dictionary = w.kinds[i.kind]
+	if i.state == "dead":
+		i.doubt = false         # now they know
+		w.tell_who_sees(i.at, {"kind": "blood", "at": w.plain(i.at)}, by)
+		return
 	if is_covered(w, i, from) and not i.state in ["lying", "rising"]:
 		var h = w.s.heroes.get(by)
 		if h != null and kind.has("front_says") and not h.told.has(kind.front_says):
 			h.told[kind.front_says] = true
 			w.tell(h.id, {"kind": "say", "who": "text", "name": "", "how": "text", "text": w.words.get("looked_at", {}).get(kind.front_says, ""), "seconds": 5.0, "at": w.plain(i.at), "off": 0.0})
-		harm *= kind.front_takes
+		harm *= maxf(kind.front_takes, w.lv("front"))
 		stagger *= kind.get("front_stagger", 1.0)
 	else:
 		harm *= kind.get("behind_takes", 1.0)
@@ -332,6 +373,8 @@ static func hurt(w, i: Dictionary, harm: float, from: Vector2, by: String, stagg
 		return
 	if harm > 10.0:
 		w.tell_who_sees(i.at, {"kind": "blood", "at": w.plain(i.at)}, by)
+	if kind.has("mind"):
+		return
 	if i.state in ["idle", "lying", "rising"]:
 		if i.state == "idle":
 			wake(w, i)

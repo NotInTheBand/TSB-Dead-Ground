@@ -1,0 +1,21 @@
+{
+  "note": "Jobs at Echo. Nobody has to do any. Lines: a name in `talks` of echo_words.json. Pay in rubles, for all players together.",
+  "soup": {"left": "left_soup", "giver": "cook", "place": "west_kitchen", "pay": 100, "offer": "soup", "done": "soup_done", "steps": [
+    {"do": "carry", "what": "pot", "from": "west_kitchen", "to": "ru_tents", "times": 1, "slow": 0.5}]},
+  "wire": {"left": "left_wire", "giver": "kostya", "place": "wire_gap", "pay": 250, "offer": "wire", "steps": [
+    {"do": "carry", "what": "wire_roll", "from": "wire_store", "to": "wire_gap", "times": 2, "slow": 0.7},
+    {"do": "work", "what": "wire", "at": "wire_gap", "seconds": 24, "noise": 8, "every": 4}]},
+  "generator": {"left": "left_generator", "giver": "marsh", "place": "generator", "pay": 250, "offer": "generator", "steps": [
+    {"do": "find", "spots": ["generator_tank", "generator_belt", "generator_plug"], "right": "generator_belt", "seconds": 4},
+    {"do": "carry", "what": "belt", "from": "bus", "to": "generator", "times": 1, "slow": 1.0},
+    {"do": "work", "what": "generator", "at": "generator", "seconds": 10, "noise": 18, "every": 3}]},
+  "medic": {"left": "left_medic", "giver": "mother", "place": "mother_tent", "pay": 300, "offer": "medic_ask", "done": "medic_done", "steps": [
+    {"do": "with", "who": "mother", "to": "medic_tent", "pace": 1.0, "after": "medic"}]},
+  "rucksack": {"left": "left_rucksack", "giver": "belova", "place": "ru_tents", "pay": 400, "offer": "rucksack", "done": "rucksack_done", "steps": [
+    {"do": "carry", "what": "rucksack", "from": "last_position", "to": "pay_table", "times": 1, "slow": 0.9}]},
+  "names": {"left": "left_names", "giver": "belova", "place": "ru_tents", "pay": 500, "offer": "names", "done": "names_done", "steps": [
+    {"do": "event", "name": "roll_heard"},
+    {"do": "go", "at": "ru_tents", "near": 6.0}]},
+  "watch": {"left": "left_watch", "giver": "ru_guard", "place": "watch_post", "pay": 200, "offer": "watch_ask", "done": "watch_done", "again": true, "rest": 120, "steps": [
+    {"do": "guard", "at": "watch_post", "near": 9.0, "seconds": 120, "foes": 4, "on_the_way": "watch"}]}
+}

@@ -105,6 +105,7 @@ func _run() -> void:
 	_holes()
 	_windows()
 	_cost()
+	_few()
 	_plain_files()
 	print("%d right, %d wrong" % [good, bad])
 	quit(1 if bad else 0)
@@ -127,7 +128,7 @@ func _layout() -> void:
 				screen.set_text(p)
 				var apart: bool = screen.look.m.map <= screen.cx and screen.cx + screen.cw < screen.px and screen.px + screen.pw < screen.ox and screen.ox + screen.ow == w
 				check("apart at %dx%d, %d" % [w, h, p], apart)
-				check("names have room at %dx%d, %d" % [w, h, p], screen.look.wide("Pick up", screen.look.m.small) <= screen.look.m.cellw - 2 or not screen.look.worded)
+				check("names have room at %dx%d, %d" % [w, h, p], screen.look.wide("Help up", screen.look.m.small) <= screen.look.m.cellw - 2 or not screen.look.worded)
 	screen.size = Vector2(1920, 1080)
 	screen.set_text(100)
 
@@ -153,8 +154,8 @@ func _keys() -> void:
 	key(KEY_X)
 	same("X helps the only one who is down", wishes, [{"do": "help", "target": "p2"}])
 	view("hand")
-	key(KEY_E)
-	same("E searches", wishes, [{"do": "use", "target": "s1", "how": "search"}])
+	key(KEY_C)
+	same("C searches", wishes, [{"do": "use", "target": "s1", "how": "search"}])
 	key(KEY_T)
 	same("T is the first of the other verbs", wishes, [{"do": "use", "target": "s1", "how": "force"}])
 	key(KEY_T, true)
@@ -177,7 +178,7 @@ func _keys() -> void:
 	same("and the place is the same", wishes, [{"do": "stance", "to": "walk"}])
 	screen.key_names = {}
 	screen._names.clear()
-	for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE]:
+	for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_SPACE]:
 		key(k)
 		same("%s is for the camera" % OS.get_keycode_string(k), wishes, [])
 
@@ -185,8 +186,8 @@ func _keys() -> void:
 func _places() -> void:
 	view("normal")
 	asked.clear()
-	key(KEY_Q)
-	same("Q asks where to", [screen.asking, asked, wishes], ["move", ["move"], []])
+	key(KEY_M)
+	same("M asks where to", [screen.asking, asked, wishes], ["move", ["move"], []])
 	screen.place_given(Vector2(3, 4.5))
 	same("and goes there", wishes, [{"do": "go", "run": false, "at": [3.0, 4.5]}])
 	same("then it's over", [screen.asking, asked], ["", ["move", ""]])
@@ -201,7 +202,7 @@ func _places() -> void:
 	same("Use wants something, not the ground", [wishes, screen.asking], [[], "use"])
 	key(KEY_ESCAPE)
 	same("Esc: never mind", [screen.asking, wishes], ["", []])
-	key(KEY_Q)
+	key(KEY_M)
 	mouse(Vector2(900, 300), MOUSE_BUTTON_RIGHT)
 	same("right button: never mind, and the ground doesn't hear it", [screen.asking, wishes, ground], ["", [], []])
 	mouse(Vector2(900, 300), MOUSE_BUTTON_RIGHT)
@@ -365,6 +366,32 @@ func _cost() -> void:
 	check("a view costs little", still < 300.0, still)
 
 
+## Put away, the twelve orders leave only the few that do something now.
+func _few() -> void:
+	var told := []
+	screen.folded.connect(func(yes: bool) -> void: told.append(yes))
+	screen.fold_orders(true)
+	view("normal")
+	check("quiet is there, move isn't", screen.orders.p.spots.has("order.quiet") and not screen.orders.p.spots.has("order.move"))
+	check("four at the most", screen.orders.p.spots.size() <= 5)
+	view("held")
+	check("held fast: how to get free", screen.orders.p.spots.has("order.attack") and not screen.orders.p.spots.has("order.quiet"))
+	mouse(middle(screen.orders, "order.attack"))
+	same("and a click does it", wishes, [{"do": "attack"}])
+	key(KEY_H)
+	same("the other keys go on working", wishes, [{"do": "hold"}])
+	mouse(middle(screen.orders, "fold"))
+	same("the button takes all of them out", [told, screen.orders.p.spots.has("order.move")], [[false], true])
+	screen.show_chosen([], false)
+	check("the card says when nobody is chosen", screen.card.p.labels["chosen"].text == "Nobody chosen")
+	screen.show_chosen([""], true)
+	var faces := []
+	screen.face_pressed.connect(func(twice: bool) -> void: faces.append(twice))
+	mouse(middle(screen.card, "face"))
+	mouse(middle(screen.card, "face"))
+	same("the face, once and twice", faces, [false, true])
+
+
 ## A mod is loaded from plain files, not from the project.
 func _plain_files() -> void:
 	var lib = load("res://dead_ground/lib.gd").new(ProjectSettings.globalize_path("res://dead_ground"))
@@ -375,8 +402,10 @@ func _plain_files() -> void:
 	other.set_scene(Views.scene())
 	other.show_view(Views.of("normal"))
 	check("it works from plain files", other.card.p.visible and other.look.picture("sign-move", 1.0) != null and other.look.tile("metal") != null and other.look.normal is FontFile)
-	for t in other.look.THINGS.values() + ["other"]:
-		check("picture of " + t, other.look.picture("thing-" + t, 1.0) != null)
-	for t in other.look.WEAPONS.values():
+	for t in ["dressing", "stim", "tin", "bottle", "torch", "overshoes", "parts", "battery", "chemist_key", "pistol_rounds", "triage_kit", "rubles", "white_cloth", "set", "other"]:
+		check("picture of " + t, other.look.thing_art(t) == "thing-" + t and other.look.picture("thing-" + t, 1.0) != null)
+	for t in other.look.WEAPONS:
 		check("picture of " + t, other.look.picture("weapon-" + t, 1.0) != null)
+	for t in other.look.FACES:
+		check("face of " + t, other.look.face(t, 104, 150) != null and other.look.face(t, 36, 36, "away") != null)
 	other.queue_free()

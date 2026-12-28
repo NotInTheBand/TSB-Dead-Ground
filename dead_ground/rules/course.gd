@@ -51,9 +51,8 @@ static func _all(w, when: Dictionary, who: Dictionary) -> bool:
 			"enters":
 				var up: Array = w.on_their_feet()
 				if v[0] == "all_up":
-					# those who are down outside are still waited for, but not those who are dead or whose line is gone
-					up = up.filter(func(h): return not w.away.has(h.id))
-					yes = not up.is_empty() and up.all(func(h): return w.is_in(v[1], h.at)) and not w.s.heroes.values().any(func(h): return h.state == "down" and not w.away.has(h.id))
+					# those who are down outside are still waited for, but not those who are dead
+					yes = not up.is_empty() and up.all(func(h): return w.is_in(v[1], h.at)) and not w.s.heroes.values().any(func(h): return h.state == "down")
 				else:
 					for h in up:
 						if (v[0] == "any" or v[0] == h.id) and w.is_in(v[1], h.at):
@@ -80,6 +79,17 @@ static func _all(w, when: Dictionary, who: Dictionary) -> bool:
 				yes = n >= int(v[1])
 			"players":
 				yes = w.players.size() >= int(v)
+			"dark":
+				yes = w.s.dark.has(v)
+			"level":
+				yes = w.level in v
+			"armed":
+				# whether somebody holds a weapon, or with false: whether nobody does
+				for h in w.s.heroes.values():
+					if not h.weapon.is_empty():
+						yes = true
+						who.id = h.id
+				yes = yes == v
 			"flag":
 				yes = w.s.flags.has(v)
 			_:
@@ -97,10 +107,13 @@ static func do(w, all: Array, who: String) -> void:
 			continue
 		if d.has("talk"):
 			if w.words.talks.has(d.talk):
-				w.s.talks.append({"id": d.talk, "n": 0, "left": 0.0, "at": d.get("at"), "hear": float(d.get("hear", 0.0)), "who": who})
+				w.s.talks.append({"id": d.talk, "n": 0, "left": 0.0, "at": d.get("at"), "hear": float(d.get("hear", 0.0)), "who": who, "all": d.get("all", false)})
 		elif d.has("goal"):
 			if not w.s.goals.any(func(g): return g.id == d.goal):
 				w.s.goals.append({"id": d.goal, "text": d.get("text", w.words.get("goals", {}).get(d.goal, d.goal)), "done": false})
+				for k in ["at", "spot", "spot_after"]:
+					if d.has(k):
+						w.s.goals[-1][k] = d[k]
 				w.tell_all({"kind": "goal", "id": d.goal})
 		elif d.has("goal_done"):
 			for g in w.s.goals:
@@ -118,6 +131,10 @@ static func do(w, all: Array, who: String) -> void:
 			w.s.offers.append({"id": d.offer, "label": d.label, "do": d.do})
 		elif d.has("flag"):
 			w.s.flags[d.flag] = true
+		elif d.has("lights_out"):
+			w.light.switch(w, d.lights_out, false)
+		elif d.has("lights_on"):
+			w.light.switch(w, d.lights_on, true)
 		elif d.has("tide"):
 			w.tide.add(w, int(d.tide))
 		elif d.has("choice"):
@@ -128,6 +145,21 @@ static func do(w, all: Array, who: String) -> void:
 			for g in w.guests:
 				if g.has_method("do") and g.do(w, d, who):
 					break
+
+
+## The goals as a player gets them. `at` says where, if that is known: a goal with a `spot` says it only once that player had
+## the spot in sight, or once the flag `spot_after` is set.
+static func goals(w, h: Dictionary) -> Array:
+	var out := []
+	for g in w.s.goals:
+		var e := {"id": g.id, "text": g.text, "done": g.done}
+		if not g.done:
+			if g.get("spot") is String and w.s.spots.has(g.spot) and (h.spots.has(g.spot) or w.s.flags.has(g.get("spot_after", ""))):
+				e.at = w.plain(w.s.spots[g.spot].at)
+			elif g.get("at") is Array and g.at.size() == 2 and g.at.all(func(x): return x is float or x is int):
+				e.at = [float(g.at[0]), float(g.at[1])]
+		out.append(e)
+	return out
 
 
 static func end(w, how: String) -> void:
@@ -211,7 +243,7 @@ static func _talk(w, dt: float) -> void:
 		var speaker: String = who.id if line[0] == "me" else line[0]
 		var called: String = who.name if line[0] == "me" else w.words.get("names", {}).get(line[0], "")
 		for h in hear:
-			w.tell(h.id, {"kind": "say", "who": speaker, "name": called, "how": line[1] if line[1] != "" else "text", "text": text, "seconds": snappedf(seconds, 0.1),
+			w.tell(h.id, {"kind": "say", "under": fill(w, line[3], who) if line.size() > 3 else "", "who": speaker, "name": called, "how": "all" if t.get("all", false) else line[1] if line[1] != "" else "text", "text": text, "seconds": snappedf(seconds, 0.1),
 				"at": t.at if t.at != null else w.plain(h.at), "off": 0.0})
 
 
@@ -238,8 +270,14 @@ static func fill(w, text: String, me: Dictionary) -> String:
 			out += me.name
 		elif word == "number":
 			out += str(31 + maxi(0, w.s.heroes.keys().find(me.id)))
-		elif word.length() == 2 and word[0] == "p" and word[1].is_valid_int() and int(word[1]) >= 1 and int(word[1]) <= w.players.size():
-			out += str(w.players[int(word[1]) - 1].get("name", ""))
+		elif word.length() == 2 and word[0] == "p" and word[1].is_valid_int() and int(word[1]) >= 1 and int(word[1]) <= 4:
+			# whose seat that is, or somebody who is there instead
+			var there: Array = w.players.filter(func(p): return p.id == word)
+			var n := int(word[1]) - 1
+			if there.is_empty() and n >= w.players.size() and not w.s.get("away", {}).has(word):
+				out += "{" + word + "}"
+			else:
+				out += str((there[0] if not there.is_empty() else w.players[n % w.players.size()]).get("name", ""))
 		else:
 			out += text.substr(a, b - a + 1)
 		from = b + 1

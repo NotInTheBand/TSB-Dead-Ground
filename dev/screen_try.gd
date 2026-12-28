@@ -98,7 +98,8 @@ func _enter(state: String) -> void:
 		"upgrade": screen.open_ways()
 		"pocket": screen.pockets.p._hover("pocket.1")
 		"order": screen.orders.p._hover("order.help")
-		"traits": screen.card.p._hover("face")
+		"traits": screen.card.p._hover("traits")
+		"tag": screen.card.p._hover("tag")
 		"asking": screen.order("attack")
 		"chat": screen.start_chat()
 		"talk": screen.news([{"kind": "say", "how": "radio", "name": "Aska", "who": "aska", "text": "South Depot. Roll at eighteen hundred. I call twice, then I go on."},

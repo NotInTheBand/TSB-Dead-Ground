@@ -1,0 +1,10 @@
+{
+  "note": "Where a man sees somebody, from his player's point of view. Read by dev/lines_echo.py.",
+  "sides": {
+    "zakhar": {"left": ["Слева.", "Left."], "right": ["Справа.", "Right."], "ahead": ["Впереди.", "Front."], "behind": ["Сзади.", "Behind."]},
+    "timur": {"left": ["Слева! Слева!", "Left! There!"], "right": ["Справа! Справа!", "Right! There!"], "ahead": ["Прямо! Вон он!", "Front! There!"], "behind": ["Сзади! Сзади!", "Behind you!"]},
+    "lyosha": {"left": ["Слева!", "Left! Left!"], "right": ["Справа!", "Right! Right!"], "ahead": ["Впереди!", "In front!"], "behind": ["Сзади!", "Behind! Behind us!"]},
+    "kostya": {"left": ["Слева, осторожно.", "Left. Careful."], "right": ["Справа, осторожно.", "Right. Careful."], "ahead": ["Впереди кто-то есть.", "Front. Somebody."], "behind": ["За спиной!", "Behind the back!"]}
+  },
+  "instead": {"kostya": {"watch": ["Смотрю туда.", "I look there."]}, "zakhar": {"last_rounds": ["Патронов мало.", "Not many. Soon no more."]}}
+}

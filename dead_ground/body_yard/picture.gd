@@ -5,6 +5,7 @@ extends Node3D
 
 const PITCH := deg_to_rad(52.0)
 const ME := Color("#6fb0ff")
+const APART := 1.14			# metres between whoever holds and whoever is held. The rules have them nearer
 const MARKS := [Color("#e8955a"), Color("#6cc5b0"), Color("#b79be8")]		# friends, as on the card
 
 var lib
@@ -15,13 +16,21 @@ var sight
 var effects
 var voices			# set by yard.gd, lies over the picture
 var sounds
+var signs			# body_yard/signs.gd: what is worth a click
+var way				# body_yard/way.gd: where the open goal is
+var over := {}		# what the pointer is at, as pick() gave it. Whoever steers sets it in every picture
+var reach := Callable()	# (Vector2) -> Vector2: the nearest place one can get to. Without it nothing is "not possible"
 var marks			# set by yard.gd: where noises came from, around one's own person
 var camera: Camera3D
+var rings				# body_yard/rings.gd: who is one's own, and who of them is chosen
 var view := {}
 var me_id := ""
 
 var focus := Vector2.ZERO
-var pan := Vector2.ZERO
+var yaw := 0.0			# how far the camera is turned to the left. 0: north is up. Set by yard.gd, as the next three
+var follows := "me"		# whom the camera follows: "me", an id, or "" while it is free
+var spot := Vector2.ZERO	# where a free camera wants to be
+var pan := Vector2.ZERO	# beside that, only for tools that take pictures
 var zoom := 34.0
 var lead := Vector2.ZERO
 var bottom := 0.0		# where the card begins, in the window
@@ -29,14 +38,16 @@ var bottom := 0.0		# where the card begins, in the window
 var _memory
 var _figures := {}		# id -> {fig, a, b, fa, fb, live}
 var _leaving := []
+var _grips				# body_yard/grips.gd: who holds whom
+var _tracks				# body_yard/tracks.gd
+var _held := {}			# id of whoever is held: [ids of those who hold them]
 var _things := {}		# id -> node
-var _spots := {}		# id -> node
 var _me := {"a": Vector2.ZERO, "b": Vector2.ZERO, "fa": 0.0, "fb": 0.0}
 var _sight := {"wide": 1.75, "far": 32.0, "near": 3.0}
+var _eyes := {}			# who else sees for this player: id -> {a, b, fa, fb, wide, far, near}
 var _time := 0.0
 var _shake := 0.0
 var _first := true
-var _marker: MeshInstance3D
 var _env: Environment
 var _haze := 0.55
 
@@ -55,6 +66,22 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	effects = lib.of("body_yard/effects").new()
 	add_child(effects)
 	effects.setup(lib)
+	# in the window, below everything that yard.gd lays over it
+	var flat := CanvasLayer.new()
+	flat.layer = 0
+	add_child(flat)
+	signs = lib.of("body_yard/signs").new()
+	flat.add_child(signs)
+	signs.setup(lib, self, scene)
+	way = lib.of("body_yard/way").new()
+	flat.add_child(way)
+	effects.on_click = signs.blink
+	_grips = lib.of("body_yard/grips").new()
+	add_child(_grips)
+	_grips.setup(lib)
+	_tracks = lib.of("body_yard/tracks").new()
+	add_child(_tracks)
+	_tracks.setup(0.006 + 0.004 * scene.get("ground", []).size())		# above all plates of the ground
 	_memory = lib.of("rules/memory").new()
 	camera = Camera3D.new()
 	camera.fov = 35.0
@@ -75,7 +102,8 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 		over.material_override = paint
 		camera.add_child(over)
 		over.position.z = -2.0
-	_make_marker()
+	rings = lib.of("body_yard/rings").new()
+	add_child(rings)
 
 
 func _light(good: bool) -> void:
@@ -116,20 +144,6 @@ func _light(good: bool) -> void:
 		add_child(sky)
 
 
-func _make_marker() -> void:
-	# a thin open ring under one's own person, with a point where they look
-	var K = lib.of("body_yard/kit")
-	var k = K.new()
-	for i in 20:
-		var a := TAU * i / 20.0
-		if absf(angle_difference(a, 0.0)) < 0.5:
-			continue
-		k.box(K.GLOW, Vector3(cos(a), 0, sin(a)) * 0.62, Vector3(0.05, 0.01, 0.2), ME, Basis(Vector3.UP, -a))
-	k.box(K.GLOW, Vector3(0.78, 0, 0), Vector3(0.24, 0.01, 0.05), ME)
-	_marker = k.build(self, {"reach": -1.0, "glow": -1.3})
-	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
 # ------------------------------------------------------------------ twenty times a second
 
 func show_view(v: Dictionary, sees := Callable()) -> void:
@@ -143,8 +157,12 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 	_me.fa = float(me.facing) if jump else _me.fb
 	_me.fb = float(me.facing)
 	if jump:
-		focus = at
+		if _first or follows in ["me", me_id]:
+			focus = at
+		if _first:
+			spot = at
 		_sight = {"wide": me.sight.wide, "far": me.sight.far, "near": me.sight.near}
+	_take_eyes(v.get("eyes", []))
 	for id in v.get("doors", {}):
 		var d: Dictionary = v.doors[id]
 		town.door(id, d.get("open", false) or d.get("broken", false), _first)
@@ -169,9 +187,76 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 			_leaving.append(f.fig)
 			_figures.erase(id)
 	_lay_things(v.get("things", {}))
-	_mark_spots(v.get("spots", {}))
+	for id in v.get("spots", {}):
+		if v.spots[id].get("searched", false) and town.goes.has(id):
+			town.goes[id].visible = false		# it was the thing itself that stood there
+	signs.take(v)
+	way.take(v)
 	_open_houses(now)
+	_find_grips()
 	_first = false
+
+
+## The view doesn't say who holds whom, only who holds and who is held. The nearest two belong together.
+func _find_grips() -> void:
+	_held = {}
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		var whom := ""
+		if f.live and f.kind == "infected" and f.fig.movement == "grab":
+			var least := 1.7
+			for o in _figures:
+				var g: Dictionary = _figures[o]
+				if g.live and g.state in ["grabbed", "held"] and g.b.distance_to(f.b) < least:
+					least = g.b.distance_to(f.b)
+					whom = o
+		f.whom = whom
+		if whom != "":
+			_held[whom] = _held.get(whom, []) + [id]
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		if f.live and f.kind != "car":
+			f.fig.edge(_grips.HOLDS if f.whom != "" else (_edge_of(id, f) if _held.has(id) else _pointed(id, f)))
+	for id in _held:
+		# several who hold the same one stand around them and not in each other
+		var at: Vector2 = _figures[id].b
+		var all: Array = _held[id]
+		for i in all.size():
+			var f: Dictionary = _figures[all[i]]
+			f.way = (f.b - at).angle() if f.b.distance_to(at) > 0.05 else f.fb + PI
+			for j in i:
+				var off := angle_difference(_figures[all[j]].way, f.way)
+				if absf(off) < 1.25:
+					f.way = _figures[all[j]].way + (1.25 if off >= 0.0 else -1.25)
+
+
+## Whoever the pointer is at gets an edge, too: warm for an infected, pale for everybody else.
+func _pointed(id: String, f: Dictionary) -> Color:
+	if over.get("id", "") != id:
+		return Color.TRANSPARENT
+	return Color("#FF7A5C") if f.kind == "infected" else Color("#8CC4FF")
+
+
+## The edge of whoever is held: one's own blue, a friend's colour as on the card, pale for everybody else.
+func _edge_of(id: String, f: Dictionary) -> Color:
+	if id == me_id:
+		return ME
+	for i in view.get("friends", []).size():
+		if view.friends[i].id == id:
+			return MARKS[i % MARKS.size()]
+	return Color("#f2ead0")
+
+
+## Everybody else who sees for this player. The first entry is one's own person, who is drawn from `me`.
+func _take_eyes(list: Array) -> void:
+	var now := {}
+	for e in list.slice(1):
+		var at := Vector2(e.x, e.z)
+		var was: Dictionary = _eyes.get(e.who, {})
+		var jump: bool = was.is_empty() or at.distance_to(was.b) > 3.0
+		now[e.who] = {"a": at if jump else was.b, "b": at, "fa": float(e.look) if jump else was.fb, "fb": float(e.look),
+			"wide": e.width if jump else was.wide, "far": e.far if jump else was.far, "near": e.ear, "to": [e.width, e.far]}
+	_eyes = now
 
 
 func _show(id: String, e: Dictionary) -> void:
@@ -188,7 +273,7 @@ func _show(id: String, e: Dictionary) -> void:
 		var look: Dictionary = e.get("look", {}).duplicate()
 		fig.setup(lib, id, e.get("type", e.kind), look)
 		add_child(fig)
-		_figures[id] = {"fig": fig, "a": at, "b": at, "fa": float(e.facing), "fb": float(e.facing), "live": true}
+		_figures[id] = {"fig": fig, "a": at, "b": at, "fa": float(e.facing), "fb": float(e.facing), "live": true, "whom": "", "kind": e.kind, "state": ""}
 		fig.stand_at(at, e.facing)
 	var f: Dictionary = _figures[id]
 	if not f.live:
@@ -203,7 +288,7 @@ func _show(id: String, e: Dictionary) -> void:
 	f.b = at
 	f.fb = float(e.facing)
 	f.kind = e.kind
-	f.fig.act(e.get("act", "stand"))
+	f.fig.act("grabbed" if e.get("state", "") in ["grabbed", "held"] else e.get("act", "stand"))
 	f.state = e.get("state", "")
 	if e.kind != "car":
 		# until the rules say how much lies on somebody: all of it on whoever has not moved, and it falls off with the first steps
@@ -211,6 +296,7 @@ func _show(id: String, e: Dictionary) -> void:
 		var most: float = e.get("snow", 0.9 if still and not _is_in(at) else 0.0)
 		f.snow = most if e.has("snow") or not f.has("snow") else move_toward(f.snow, most, 0.02)
 		f.fig.snowed(f.snow)
+	f.doubt = e.get("doubt", false)
 	if e.kind == "car":
 		f.fig.show_state(e)
 	if e.kind == "hero":
@@ -226,7 +312,8 @@ func _open_houses(seen: Dictionary) -> void:
 	for id in seen:
 		if seen[id].get("state", "") != "dead":
 			people.append(_v(seen[id].at))
-	town.open_for(people, tan(PITCH))
+	town.open_for(people, tan(PITCH), Vector2(0, 1).rotated(-yaw))
+	town.put_out(view.me.get("lamps_out", []))
 
 
 const THING_LOOK := {
@@ -247,32 +334,16 @@ func _lay_things(list: Dictionary) -> void:
 			var K = lib.of("body_yard/kit")
 			var k = K.new()
 			var how: Array = THING_LOOK.get(list[id].thing, [Vector3(0.24, 0.12, 0.24), Color("#8a8a66")])
-			k.box(K.PLAIN, Vector3(0, how[0].y * 0.7, 0), how[0] * 1.35, how[1])
+			# a weapon lies on its side, large enough to be found: the short ones more so
+			var what := str(list[id].thing)
+			var on_side := Basis(Vector3.BACK, 0.0 if what == "spade" else PI / 2).scaled(Vector3.ONE * (2.0 if what in ["pistol", "pistol_quiet"] else 1.5))
+			if not k.tool(what, Transform3D(on_side, Vector3(0, 0.03, 0))):
+				k.box(K.PLAIN, Vector3(0, how[0].y * 0.7, 0), how[0] * 1.35, how[1])
 			var m = k.build(self, {"reach": 0.3, "glow": 0.12})
 			m.position = Vector3(list[id].at[0], 0.1, list[id].at[1])
 			m.rotation.y = hash(id) % 7
 			_things[id] = m
 
-
-## A small sign above what can be used, as soon as it has been seen. It goes once there is nothing left.
-func _mark_spots(list: Dictionary) -> void:
-	for id in _spots.keys():
-		if not list.has(id) or list[id].get("searched", false):
-			_spots[id].queue_free()
-			_spots.erase(id)
-	for id in list:
-		if list[id].get("searched", false) and town.goes.has(id):
-			town.goes[id].visible = false		# it was the thing itself that stood there
-		if not _spots.has(id) and not list[id].get("searched", false):
-			var K = lib.of("body_yard/kit")
-			var k = K.new()
-			var c := Color("#b9a05a") if list[id].kind != "stove" else Color("#e08a3a")
-			k.box(K.GLOW, Vector3.ZERO, Vector3(0.13, 0.13, 0.13), c, Basis(Vector3(1, 0, 1).normalized(), PI / 4) * Basis(Vector3.UP, PI / 4))
-			var m = k.build(self, {"reach": -1.0, "glow": -1.55})
-			m.position = Vector3(list[id].at[0], 1.55, list[id].at[1])
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			m.visible = false
-			_spots[id] = m
 
 
 # ------------------------------------------------------------------ news
@@ -281,8 +352,8 @@ func news(list: Array) -> void:
 	for n in list:
 		match n.kind:
 			"say":
-				if n.get("how", "near") in ["near", "typed"] and n.has("at") and voices != null:
-					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)))
+				if n.get("how", "near") in ["near", "typed", "shout"] and n.has("at") and voices != null:
+					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)), str(n.get("under", "")))
 				if marks != null and n.has("at") and float(n.get("off", 0.0)) > 0.0:
 					marks.heard("say", _v(n.at), n.off, 0.6)
 			"noise":
@@ -291,7 +362,7 @@ func news(list: Array) -> void:
 				sounds.moment(n.what, _v(n.at), n.get("loud", 0.5))
 			"own":
 				if marks != null and marks.on:
-					effects.own_noise(n.what, _v(n.at), n.far)
+					marks.own(n.what, _v(n.at), n.far)
 			"shot":
 				var a := _v(n.from)
 				var b := _v(n.to)
@@ -299,7 +370,8 @@ func news(list: Array) -> void:
 				var who := _near(a)
 				if who != "":
 					_figures[who].fig.act("shoot", 0.0)
-					from = _figures[who].fig.hand_at()
+					# from the muzzle, which is further from the hand with the long ones
+					from = _figures[who].fig.hand_at().move_toward(Vector3(b.x, 1.2, b.y), {"pistol_quiet": 0.42, "pistol_long": 0.53}.get(_figures[who].fig.get("weapon"), 0.22))
 					if who == me_id:
 						_shake = maxf(_shake, 0.3)
 				effects.shot(from, Vector3(b.x, 1.2, b.y))
@@ -310,8 +382,17 @@ func news(list: Array) -> void:
 				if n.get("who", "") == me_id:
 					_shake = 1.0
 				if _figures.has(n.get("who", "")):
-					_figures[n.who].fig.act("hit", 0.0)
+					var f: Dictionary = _figures[n.who]
+					f.fig.act("hit", 0.0)
+					f.fig.flash()
+					# pushed back for a moment, in the picture only
+					var from: Vector2 = _figures[n.by].b if _figures.has(n.get("by", "")) else at - Vector2.from_angle(f.fb)
+					f.push = (f.b - from).normalized() * (0.42 if f.kind == "infected" else 0.15)
+				if n.get("by", "") == me_id:
+					_shake = maxf(_shake, 0.45)
 				sounds.moment("hit", at)
+			"tracks":
+				_tracks.told(n, _time)
 			"blood":
 				effects.stain(_v(n.at))
 			"break":
@@ -336,12 +417,12 @@ func _back_at_the_stove() -> void:
 	for id in _figures:
 		_figures[id].fig.queue_free()
 	_figures.clear()
+	_held.clear()
 	effects.wipe()
 	if voices != null:
 		voices.wipe()
 	if marks != null:
 		marks.wipe()
-	pan = Vector2.ZERO
 	_first = true
 
 
@@ -370,13 +451,32 @@ func frame(dt: float, share: float) -> void:
 		_sight[k] = lerpf(_sight[k], s[k], 1.0 - exp(-dt * 7.0))
 	if view.me.state == "dead":
 		_sight.far = 1.5
-	sight.look(at, facing, _sight, _haze)
+	var others := []
+	for e in _eyes.values():
+		e.wide = lerpf(e.wide, e.to[0], 1.0 - exp(-dt * 7.0))
+		e.far = lerpf(e.far, e.to[1], 1.0 - exp(-dt * 7.0))
+		others.append({"at": e.a.lerp(e.b, share), "facing": lerp_angle(e.fa, e.fb, share), "wide": e.wide, "far": e.far, "near": e.near})
+	sight.look(at, facing, _sight, _haze, others)
 	var places := {}
 	var names := {}
 	for id in _figures:
 		var f: Dictionary = _figures[id]
 		if f.live:
-			f.fig.stand_at(_beside(id, f, at, share), lerp_angle(f.fa, f.fb, share))
+			var looks := lerp_angle(f.fa, f.fb, share)
+			# whoever is held is turned to whoever holds them, however they looked before. Their sight stays as it is
+			var pull := move_toward(f.get("pull", 0.0), 1.0 if f.whom != "" or _held.has(id) else 0.0, dt * 5.0)
+			f.pull = pull
+			if f.whom != "":
+				f.turned = f.way + PI
+			elif _held.has(id):
+				f.turned = _figures[_held[id][0]].way
+			if pull > 0.0 and f.has("turned"):
+				looks = lerp_angle(looks, f.turned, pull)
+			if f.has("push"):
+				f.push *= exp(-dt * 7.0)
+				if f.push.length() < 0.01:
+					f.erase("push")
+			f.fig.stand_at(_beside(f, share), looks)
 			f.fig.position.y = 0.09 if _is_in(f.b) else 0.0
 			places[id] = f.fig.top()
 		f.fig.frame(dt)
@@ -391,33 +491,34 @@ func frame(dt: float, share: float) -> void:
 		if f.is_gone():
 			f.queue_free()
 			_leaving.erase(f)
-	for id in _spots:
-		var m: Node3D = _spots[id]
-		var d := Vector2(m.position.x, m.position.z).distance_to(at)
-		m.visible = d < 9.0
-		m.rotation.y = _time * 1.2
-		m.position.y = 1.5 + 0.06 * sin(_time * 2.0)
-	_marker.position = Vector3(at.x, 0.13, at.y)
-	_marker.rotation.y = -facing
+	rings.frame(dt, _figures, me_id, facing)
+	rings.foes(_figures, view)
+	var grips := []
+	for id in _held:
+		var f: Dictionary = _figures[id]
+		grips.append({"held": id, "at": Vector2(f.fig.position.x, f.fig.position.z), "y": f.fig.position.y, "top": f.fig.top(), "name": names.has(id),
+			"by": _held[id].map(func(n): return Vector2(_figures[n].fig.position.x, _figures[n].fig.position.z))})
+	_grips.frame(dt, grips)
 	town.frame(dt, _time, sight)
 	effects.frame(dt)
 	_move_camera(dt, at)
+	signs.frame(dt, camera, at, over)
+	var win := get_viewport().get_visible_rect().size
+	way.frame(dt, camera, at, Rect2(0, 0, win.x, bottom if bottom > 0.0 else win.y), voices.keep_off if voices != null else Rect2())
 	if marks != null:
 		marks.frame(dt, camera, at, 0.4 if view.me.state == "down" else 1.0)
 	if voices != null:
 		voices.frame(dt, camera, places, names, bottom if bottom > 0.0 else voices.size.y)
 
 
-## Whoever holds on to this person stands in them, as the rules have it. In the picture they need an arm's length.
-func _beside(id: String, f: Dictionary, me_at: Vector2, share: float) -> Vector2:
-	var p: Vector2 = f.a.lerp(f.b, share)
-	if f.kind == "infected" and f.fig.movement == "grab":
-		var off := p - me_at
-		if off.length() < 0.68:
-			var way := off.normalized() if off.length() > 0.05 else Vector2.from_angle(f.fb + PI)
-			f.push = move_toward(f.get("push", 0.0), 0.68 - off.length(), 0.03)
-			return p + way * f.push
-	f.push = 0.0
+## Whoever holds on to somebody stands in them, as the rules have it. In the picture they need an arm's length.
+func _beside(f: Dictionary, share: float) -> Vector2:
+	var p: Vector2 = f.a.lerp(f.b, share) + f.get("push", Vector2.ZERO)
+	if f.whom != "":
+		var g: Dictionary = _figures[f.whom]
+		f.beside = g.a.lerp(g.b, share) + Vector2.from_angle(f.way) * APART - p
+	if f.pull > 0.0 and f.has("beside"):
+		return p + f.beside * f.pull
 	return p
 
 
@@ -429,30 +530,72 @@ func _is_in(p: Vector2) -> bool:
 
 
 func _move_camera(dt: float, at: Vector2) -> void:
-	var to := at + pan + lead
-	focus = focus.lerp(to, 1.0 - exp(-dt * 6.0))
-	var up := Vector3(0, sin(PITCH), cos(PITCH)) * zoom
+	if follows in ["me", me_id]:
+		spot = at
+	elif follows != "" and _figures.has(follows) and _figures[follows].live:
+		var p: Vector3 = _figures[follows].fig.position
+		spot = Vector2(p.x, p.z)
+	focus = focus.lerp(spot + pan + lead, 1.0 - exp(-dt * (6.0 if follows != "" else 14.0)))
+	var up := Vector3(0, sin(PITCH), cos(PITCH)).rotated(Vector3.UP, yaw) * zoom
 	# the card covers the lower edge, so the middle of what is left is the middle
 	var high := get_viewport().get_visible_rect().size.y
 	var covered := clampf(high - bottom, 0.0, high * 0.4) if bottom > 0.0 else 0.0
-	camera.position = Vector3(focus.x, 0.0, focus.y + covered * 0.42 * zoom * 2.0 * tan(deg_to_rad(17.5)) / high / sin(PITCH)) + up
-	camera.rotation = Vector3(-PITCH, 0, 0)
+	var low := focus + from_screen(Vector2(0, covered * 0.42 * zoom * 2.0 * tan(deg_to_rad(17.5)) / high / sin(PITCH)))
+	camera.position = Vector3(low.x, 0.0, low.y) + up
+	camera.rotation = Vector3(-PITCH, yaw, 0)
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - dt * 3.2)
 		if settings.get("shake", true):
 			var q := _shake * _shake * 0.35
-			camera.position += Vector3(sin(_time * 71.0), 0, cos(_time * 83.0)) * q
+			camera.position += Vector3(sin(_time * 71.0), 0, cos(_time * 83.0)).rotated(Vector3.UP, yaw) * q
 			camera.rotation.z = sin(_time * 61.0) * q * 0.03
 
 
-func centre() -> void:
-	pan = Vector2.ZERO
+## A way in the window (right, down) as one on the ground, however the camera is turned.
+func from_screen(way: Vector2) -> Vector2:
+	return way.rotated(-yaw)
+
+
+## The camera is free and wants to be there.
+func go_to(at: Vector2) -> void:
+	follows = ""
+	var s: Array = scene.size
+	spot = at.clamp(Vector2(s[0], s[1]), Vector2(s[2], s[3]))
+
+
+## The part of the ground that is in the picture above the card, for the small map.
+func in_picture() -> PackedVector2Array:
+	var win := get_viewport().get_visible_rect().size
+	var low := bottom if bottom > 0.0 else win.y
+	return PackedVector2Array([ground_at(Vector2.ZERO), ground_at(Vector2(win.x, 0)), ground_at(Vector2(win.x, low)), ground_at(Vector2(0, low))])
+
+
+## Which of these is under the pointer, "" for none.
+func own_at(on: Vector2, ids: Array) -> String:
+	var best := ""
+	var least := 1.0
+	var px := get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(17.5)) * zoom)
+	for id in ids:
+		if _figures.has(id):
+			var f = _figures[id].fig
+			var d := on.distance_to(Geometry2D.get_closest_point_to_segment(on, camera.unproject_position(f.position), camera.unproject_position(f.top()))) / maxf(px * 0.7, 22.0)
+			if d < least:
+				least = d
+				best = id
+	return best
+
+
+## Those of them who stand in a box drawn in the window.
+func own_in(box: Rect2, ids: Array) -> Array:
+	return ids.filter(func(id): return _figures.has(id) and box.intersects(Rect2(camera.unproject_position(_figures[id].fig.position), Vector2.ZERO).expand(camera.unproject_position(_figures[id].fig.top())).grow(4.0)))
 
 
 ## Where a thing, door, spot, person or car is in the window. INF: it isn't known or outside of the picture.
 func on_screen(id: String) -> Vector2:
 	var p := Vector3.INF
-	if _figures.has(id):
+	if signs.grip_of(id) != Vector3.INF:
+		p = signs.grip_of(id)
+	elif _figures.has(id):
 		p = _figures[id].fig.position + Vector3(0, 0.6, 0)
 	elif view.get("spots", {}).has(id):
 		p = Vector3(view.spots[id].at[0], 1.0, view.spots[id].at[1])
@@ -492,45 +635,73 @@ func ground_at(on: Vector2) -> Vector2:
 	return Vector2(p.x, p.z)
 
 
-## What the pointer is at: {"id", "type": infected | hero | spot | thing | door, "label"} or {}. Only what is known.
+## What the pointer is at and what a click there would do:
+##   {"type": infected | hero | person | car | spot | thing | door | "", "id", "at", "label", "say", "verb", "why"}
+## verb: take search open shut hit shoot help talk ride go no. `say` is the line beside the pointer, "" for none. `why`: one or
+## two words, only with "no". Only what is known, the nearest in the window. {} before the first view.
 func pick(on: Vector2) -> Dictionary:
 	if view.is_empty():
 		return {}
-	var best := {}
-	var least := 1.0
-	var px := get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(17.5)) * zoom)		# points for a metre
+	var s := maxf(get_viewport().get_visible_rect().size.y / 1080.0, 0.6)
+	var best: Dictionary = signs.find(on, camera)
+	var least: float = best.off if not best.is_empty() else INF
 	for id in _figures:
-		if id == me_id or not _figures[id].live:
-			continue
 		var f: Dictionary = _figures[id]
-		if f.kind != "infected" and f.kind != "hero":
+		if id == me_id or not f.live or (f.kind == "infected" and f.state == "dead" and not f.doubt):
 			continue
-		var low := camera.unproject_position(f.fig.position)
-		var high := camera.unproject_position(f.fig.top())
-		var d := on.distance_to(Geometry2D.get_closest_point_to_segment(on, low, high)) / maxf(px * 0.6, 17.0) * 0.8
-		if d < least and (f.state != "dead" or f.kind == "hero"):
-			least = d
-			best = {"id": id, "type": f.kind, "label": "", "at": f.b}
-	if best.get("type", "") == "infected":
+		if f.kind == "car" and not view.seen.get(id, {}).get("players", false):
+			continue
+		var low: Vector3 = f.fig.position
+		if camera.is_position_behind(low):
+			continue
+		var off := on.distance_to(Geometry2D.get_closest_point_to_segment(on, camera.unproject_position(low), camera.unproject_position(f.fig.top())))
+		if off < 48.0 * s and off < least:
+			least = off
+			best = _at_somebody(id, f)
+	if not best.is_empty():
 		return best
-	var tries := []
-	for id in view.get("spots", {}):
-		var s: Dictionary = view.spots[id]
-		if town.goes.has(id) and s.get("searched", false):
-			continue
-		tries.append([id, "spot", s.label + (" (searched)" if s.get("searched", false) else ""), _v(s.at), 1.0])
-	for id in view.get("things", {}):
-		tries.append([id, "thing", str(view.things[id].thing), _v(view.things[id].at), 0.2])
-	for id in view.get("doors", {}):
-		if town.doors.has(id):
-			tries.append([id, "door", "", town.doors[id].at, 1.1])
-	for t in tries:
-		var p := camera.unproject_position(Vector3(t[3].x, t[4], t[3].y))
-		var d := minf(on.distance_to(p), ground_at(on).distance_to(t[3]) * px) / maxf(px * (0.75 if t[1] != "door" else 0.9), 18.0)
-		if d < least:
-			least = d
-			best = {"id": t[0], "type": t[1], "label": t[2], "at": t[3]}
+	var at := ground_at(on)
+	best = {"type": "", "id": "", "at": at, "label": "", "say": "", "verb": "go", "why": ""}
+	if reach.is_valid() and _is_plain(at) and (reach.call(at) as Vector2).distance_to(at) > 2.5:
+		best.verb = "no"
+		best.why = "No way"
+		best.say = best.why
 	return best
+
+
+func _at_somebody(id: String, f: Dictionary) -> Dictionary:
+	var e: Dictionary = view.get("seen", {}).get(id, {})
+	var hit := {"type": f.kind, "id": id, "at": f.b, "label": "", "say": "", "verb": "go", "why": ""}
+	match f.kind:
+		"infected":
+			var w: Dictionary = view.me.get("weapon", {})
+			hit.verb = "shoot" if str(w.get("id", "")).begins_with("pistol") and int(w.get("rounds", 0)) > 0 else "hit"
+		"hero":
+			for o in view.get("friends", []):
+				if o.id == id:
+					hit.label = str(o.name)
+			hit.verb = "help" if f.state == "down" else "go"
+			hit.say = ("Help up: " if hit.verb == "help" else "") + hit.label
+		"car":
+			hit.label = str(e.get("name", "Car"))
+			hit.verb = "ride"
+			hit.say = "Get in: " + hit.label
+		_:
+			hit.label = str(e.get("name", ""))
+			hit.say = hit.label		# one walks up to them. "talk" is for when the rules know a click for it
+	return hit
+
+
+## May the pointer say that nobody gets there? Only for what is plain to see: ground in sight, houses that nobody enters,
+## and beyond the edge of the scene. Anything else would tell what lies in the dark.
+func _is_plain(at: Vector2) -> bool:
+	var z: Array = scene.get("size", [])
+	if z.size() == 4 and not Rect2(z[0], z[1], z[2] - z[0], z[3] - z[1]).has_point(at):
+		return true
+	for h in town.houses.values():
+		if not h.enter and h.rect.has_point(at):
+			return true
+	return sight.has(at, 0.0)
 
 
 func let_go() -> void:

@@ -21,7 +21,7 @@ void fragment() {
 	vec4 v = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
 	vec3 at = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
 	float live = sight_live(at.xz, 0.9);
-	float off = (1.0 - smoothstep(0.0, 0.7, live)) * sight_how.z;
+	float off = (1.0 - smoothstep(0.0, 0.7, live)) * min(sight_how.z, 1.0);
 	if (off < 0.02) {
 		discard;
 	}

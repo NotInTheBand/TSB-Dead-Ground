@@ -8,6 +8,8 @@ const PLATE := Color(0.055, 0.07, 0.075, 0.84)
 
 var text_size := 1.0
 var keep_off := Rect2()	# the goals: words stay beside them
+var faces := Callable()		# (who, pixels) -> Texture2D or null: the painted face beside the words
+var height := Callable()		# height of the land at a place, where it isn't flat
 var _said := []		# {who, at, off, label, age, seconds, sure}
 var _names := {}		# id -> Label
 var _hint: Label
@@ -41,7 +43,7 @@ func _plate(l: Label, sure: bool) -> void:
 	l.add_theme_stylebox_override("normal", b)
 
 
-func say(who: String, who_name: String, text: String, at: Vector2, off: float, seconds: float) -> void:
+func say(who: String, who_name: String, text: String, at: Vector2, off: float, seconds: float, under := "") -> void:
 	for s in _said.duplicate():
 		if s.who == who:		# one voice says one thing at a time
 			s.label.queue_free()
@@ -51,8 +53,45 @@ func say(who: String, who_name: String, text: String, at: Vector2, off: float, s
 	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * text_size)).x
 	l.custom_minimum_size.x = minf(wide + 18.0 * text_size, 300.0 * text_size)
 	_plate(l, off <= 0.0)
+	# a face only for whoever is seen or called by name
+	var side := int(38 * text_size)
+	var face = faces.call(who, side) if faces.is_valid() and (off <= 0.0 or who_name != "") else null
+	if face != null:
+		var pad := int(4 * text_size)
+		var box: StyleBoxFlat = l.get_theme_stylebox("normal")
+		box.content_margin_left += side + pad
+		l.custom_minimum_size += Vector2(side + pad, 0)
+		l.custom_minimum_size.y = side + 2 * pad
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var photo := TextureRect.new()
+		photo.texture = face
+		photo.position = Vector2(pad, pad)
+		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_child(photo)
+	if under != "":
+		_below(l, under)
 	l.reset_size()
 	_said.append({"who": who, "at": at, "off": off, "label": l, "age": 0.0, "seconds": maxf(seconds, 1.5)})
+
+
+## The small English under words of another language. It lies in the same box, whose own letters move up for it.
+func _below(l: Label, under: String) -> void:
+	var small := _label(under, 12)
+	small.reparent(l, false)
+	small.add_theme_color_override("font_color", Color("#b9b8ad"))
+	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var side := 7.0 * text_size
+	var wide := ThemeDB.fallback_font.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * text_size)).x
+	l.custom_minimum_size.x = maxf(l.custom_minimum_size.x, minf(wide + side * 2.0 + 4.0, 300.0 * text_size))
+	var room: float = l.custom_minimum_size.x - side * 2.0
+	var rows := ceili(wide / room)
+	var high := ThemeDB.fallback_font.get_height(int(12 * text_size)) * rows + 2.0
+	l.get_theme_stylebox("normal").content_margin_bottom += high
+	small.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	small.offset_left = side
+	small.offset_right = -side
+	small.offset_top = -high - 4.0 * text_size
+	small.offset_bottom = -4.0 * text_size
 
 
 ## `places`: id -> Vector3 above the head, for whoever is in sight now.
@@ -65,7 +104,7 @@ func frame(dt: float, camera: Camera3D, places: Dictionary, names: Dictionary, b
 			_said.erase(s)
 			continue
 		var sees: bool = places.has(s.who)
-		var p: Vector3 = places[s.who] if sees else Vector3(s.at.x, 2.0, s.at.y)
+		var p: Vector3 = places[s.who] if sees else Vector3(s.at.x, 2.0 + (height.call(s.at) if height.is_valid() else 0.0), s.at.y)
 		if sees:
 			s.at = Vector2(p.x, p.z)
 		var on := camera.unproject_position(p)

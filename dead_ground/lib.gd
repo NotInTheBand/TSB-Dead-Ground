@@ -22,6 +22,8 @@ func of(n: String) -> GDScript:
 			script.source_code = FileAccess.get_file_as_string(path)
 			if script.reload() != OK:
 				push_error("Dead Ground: %s.gd doesn't compile" % n)
+		if script != null:
+			script.set(&"library", self)          # for functions that belong to nobody (`static var library`)
 		_kept[n] = script
 	return _kept[n]
 

@@ -19,7 +19,7 @@ func _initialize() -> void:
 func _go() -> void:
 	yard = load("res://dead_ground/body_yard/yard.tscn").instantiate()
 	root.add_child(yard)
-	yard.menu.set.merge({"steer": "pointer", "text": 100, "full": false, "quality": 0, "lean": true, "edge": false}, true)
+	yard.menu.set.merge({"steer": "pointer", "text": 100, "full": false, "quality": 0, "leans": false, "edge": false, "orders": false, "scene": "cooper_street"}, true)
 	yard._settings()
 	await _frames(5)
 	_keep("start")
@@ -51,12 +51,74 @@ func _go() -> void:
 	await _frames(2)
 	_ok("wheel comes nearer", yard.picture.zoom < z)
 	_key(KEY_D, true)
-	await _frames(4)
+	await _secs(0.2)
 	_key(KEY_D, false, true)
-	_ok("D moves the camera", yard.picture.pan.x > 0.5)
+	await _secs(0.5)
+	var free: Vector2 = yard.picture.spot
+	_ok("D moves the camera", free.x - _at().x > 2.0 and yard.hand.follows == "")
+	from = _at()
+	_press(_on(from + Vector2(0, 1.5)), MOUSE_BUTTON_RIGHT)
+	await _secs(1.2)
+	_ok("an order walks, and the camera stays where it was left", _at().distance_to(from) > 0.4 and yard.picture.spot == free and yard.picture.focus.distance_to(free) < 0.3)
+	_key(KEY_Q, true)
+	await _secs(0.7)
+	_key(KEY_Q, false, true)
+	await _secs(0.5)
+	_ok("Q turns to the left (%d degrees)" % rad_to_deg(yard.picture.yaw), yard.picture.yaw > 0.4)
+	_keep("turned")
+	_press(_on(_at(), 0.9), MOUSE_BUTTON_LEFT)
+	await _frames(3)
+	_ok("the person is in the picture", yard.picture.own_at(_on(_at(), 0.9), ["p1"]) == "p1" and Rect2(0, 0, 1280, 560).has_point(_on(_at(), 0.9)))
+	_ok("a left click chooses and doesn't move the camera", yard.hand.chosen == ["p1"] and yard.hand.follows == "")
+	_press(_on(_at(), 0.9), MOUSE_BUTTON_LEFT)
+	_press(_on(_at(), 0.9), MOUSE_BUTTON_LEFT)
+	await _frames(3)
+	_ok("twice follows", yard.hand.follows == "p1")
+	await _secs(1.0)
+	_key(KEY_E, true)
+	await _secs(0.7)
+	_key(KEY_E, false, true)
+	await _secs(0.5)
+	_ok("E turns back, still following", absf(yard.picture.yaw) < 0.35 and yard.hand.follows == "p1")
+	_press(Vector2(300, 120), MOUSE_BUTTON_LEFT)
+	await _frames(3)
+	_ok("a click on the ground lets go", yard.hand.chosen.is_empty())
+	from = _at()
+	_press(_on(from + Vector2(1.5, 0)), MOUSE_BUTTON_RIGHT)
+	await _secs(0.15)
+	_keep("nobody")
+	await _secs(0.8)
+	_ok("nobody chosen, nobody goes", _at().distance_to(from) < 0.2)
+	# a box around them
+	var mid := _on(_at(), 0.9)
+	_button(mid - Vector2(60, 70), MOUSE_BUTTON_LEFT, true)
+	await _frames(2)
+	_move(mid + Vector2(60, 70))
+	await _frames(2)
+	_keep("box")
+	_button(mid + Vector2(60, 70), MOUSE_BUTTON_LEFT, false)
+	await _frames(3)
+	_ok("a box chooses", yard.hand.chosen == ["p1"])
+	# the right button held
+	from = _at()
+	_button(_on(from + Vector2(1.0, 0.5)), MOUSE_BUTTON_RIGHT, true)
+	await _secs(0.5)
+	for i in 6:
+		_move(mouse + Vector2(4, 24))
+		await _secs(0.3)
+	_ok("held, the right button leads (%.1f m)" % _at().distance_to(from), _at().distance_to(from) > 1.8)
+	_button(mouse, MOUSE_BUTTON_RIGHT, false)
+	await _secs(0.3)
+	var near = _nearest_spot()
+	if near != null:
+		_press(_on(near[1], 0.8), MOUSE_BUTTON_RIGHT)
+		await _until(func(): return yard.world.view("p1").me.doing != null or yard.world.s.heroes.p1.want.is_empty(), 14.0)
+		var d = yard.world.view("p1").me.doing
+		_ok("a click on %s from %.1f m walks there and uses it" % [near[0], near[2]], d != null and d.target == near[0])
+		await _secs(3.0)
 	_key(KEY_SPACE)
 	await _frames(2)
-	_ok("Space comes back", yard.picture.pan == Vector2.ZERO)
+	_ok("Space comes back", yard.hand.follows == "p1")
 	_key(KEY_ESCAPE)
 	await _frames(3)
 	_ok("Esc takes a break", yard.paused and yard.menu.visible)
@@ -132,6 +194,28 @@ func _at() -> Vector2:
 	return at if at is Vector2 else Vector2(at[0], at[1])
 
 
+func _nearest_spot():
+	var best = null
+	var v: Dictionary = yard.picture.view
+	for id in v.spots:
+		var at := Vector2(v.spots[id].at[0], v.spots[id].at[1])
+		var d := at.distance_to(_at())
+		if d > 2.0 and d < 14.0 and not v.spots[id].get("searched", false) and (best == null or d < best[2]):
+			best = [id, at, d]
+	return best
+
+
+func _until(what: Callable, s: float) -> void:
+	var till: float = yard.world.time + s
+	while yard.running and yard.world.time < till and not what.call():
+		await process_frame
+
+
+## Where a place on the ground is in the window.
+func _on(at: Vector2, high := 0.0) -> Vector2:
+	return yard.picture.camera.unproject_position(Vector3(at.x, high, at.y))
+
+
 ## Seconds of the rules, because a slow computer shows few pictures in one.
 func _secs(s: float) -> void:
 	var till: float = yard.world.time + s
@@ -154,15 +238,19 @@ func _move(at: Vector2) -> void:
 
 
 func _press(at: Vector2, button: int, shift := false) -> void:
-	_move(at)
 	for down in [true, false]:
-		var e := InputEventMouseButton.new()
-		e.position = at
-		e.global_position = at
-		e.button_index = button
-		e.pressed = down
-		e.shift_pressed = shift
-		Input.parse_input_event(e)
+		_button(at, button, down, shift)
+
+
+func _button(at: Vector2, button: int, down: bool, shift := false) -> void:
+	_move(at)
+	var e := InputEventMouseButton.new()
+	e.position = at
+	e.global_position = at
+	e.button_index = button
+	e.pressed = down
+	e.shift_pressed = shift
+	Input.parse_input_event(e)
 
 
 func _key(code: int, only_down := false, only_up := false) -> void:

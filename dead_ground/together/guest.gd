@@ -2,7 +2,7 @@ extends RefCounted
 ## The side of a friend who joined. It has the same functions as rules/world.gd for whoever shows a player's view: tick,
 ## wish, view, news, over. Behind them are packets instead of rules.
 ##
-##   setup(lib, name, role, token)     # token: from the last time, or "". `token` changes with the welcome: keep it
+##   setup(lib, name, role, mark_at)   # mark_at: where this computer keeps its mark, only for tries
 ##   send = func(bytes, sure)
 ##   came(bytes)                       # from the carrier
 ##   hello()                           # once the line stands
@@ -23,11 +23,10 @@ const ORDERS := ["go", "attack", "use", "help", "hold", "pocket", "ability"]
 var send: Callable
 var stage := ""
 var why := ""				# in words, why it is over
-var token := ""
-var seats: Array = []
+var seats: Array = []		# who is there now, the host first: {"id", "name", "role", "ready", "fixed"}. Changes in a match, too
 var mine := 0				# which of the seats is ours
-var me := ""				# id of our person
-var players: Array = []		# as world.setup got them
+var me := ""				# id of our person, "p1" to "p8"
+var players: Array = []		# who plays now: {"id", "name", "role"}
 var ground = null			# optional: the place, as docs/BODY.md, "Body", says it
 var over := {}
 var time := 0.0				# of the scene, as shown now
@@ -36,6 +35,8 @@ var quiet := 0.0			# seconds without a word from the host
 var told := {"packets": 0, "bytes": 0, "views": 0, "wholes": 0, "asked": 0, "far": 0.0, "snaps": 0}
 
 var _lib
+var _mark_at := ""
+var _asked := 0				# how often a host wanted a mark
 var _wire
 var _wire_scene
 var _shape
@@ -78,24 +79,32 @@ var _walked := false		# the last place was a guess
 var _guess_ended := -9.0
 
 
-func setup(lib, name_: String, role: String, token_ := "") -> void:
+func setup(lib, name_: String, role: String, mark_at := "") -> void:
 	_lib = lib
 	_name = name_
 	_role = role
-	token = token_
+	_mark_at = mark_at if mark_at != "" else lib.of("together/mark").WHERE
 	_wire = lib.of("together/wire").new()
 	_wire_scene = lib.of("together/wire").new()
 	_shape = lib.of("together/shape")
 	_shape.learn(lib)
 	_hero = lib.of("rules/hero")
 	_numbers = lib.json("data/numbers")
-	_like_w = {"numbers": _numbers, "things": lib.of("rules/things"), "hold": true}
+	_like_w = {"numbers": _numbers, "things": lib.of("rules/things"), "hold": true, "level": "hard"}
 
 
 func hello() -> void:
 	var same = _lib.of("together/same")
 	quiet = 0.0
-	_to("H", {"game": "dead_ground", "wire": same.WIRE, "print": same.print_of(_lib), "name": _shape.name_of(_name, "Friend"), "role": _role, "token": token}, true)
+	_to("H", {"game": "dead_ground", "wire": same.WIRE, "print": same.print_of(_lib)}, true)
+
+
+## By what this match knows us. It is another mark in every match and says nobody who we are.
+func _say_mark(match_id: String) -> void:
+	var mark: String = _lib.of("together/mark").of(match_id, _mark_at)
+	_asked += 1
+	if mark != "" and _asked < 100:
+		_to("E", {"match": match_id, "mark": mark, "name": _shape.name_of(_name, "Friend"), "role": _role}, true)
 
 
 func seat(role: String, ready: bool) -> void:
@@ -117,7 +126,7 @@ func _end(text: String) -> void:
 
 ## The carrier lost the line.
 func gone() -> void:
-	_end("The host doesn't answer. Either their game has ended or the line is gone. If the match is still running, join again and you get your own person back." if stage != "" else "Nobody answered there.")
+	_end("The host doesn't answer. Either their game has ended or the line is gone. If the match is still running, join again and you are who you were." if stage != "" else "Nobody answered there.")
 
 
 func loaded(scene: Dictionary) -> void:
@@ -158,11 +167,15 @@ func came(bytes: PackedByteArray) -> void:
 	told.packets += 1
 	told.bytes += bytes.size()
 	match char(bytes[0]) if bytes[0] < 128 else "?":
+		"m":
+			var v = _wire.read(bytes, 1)
+			if _shape.fits(v, _shape.MATCH):
+				_say_mark(v["match"])
 		"h":
 			var v = _wire.read(bytes, 1)
 			if _shape.fits(v, _shape.WELCOME):
-				token = v.token
-				stage = "room"
+				if stage == "":
+					stage = "room"
 				changed.emit()
 		"n", "q":
 			var v = _wire.read(bytes, 1)
@@ -175,6 +188,8 @@ func came(bytes: PackedByteArray) -> void:
 			for s in seats:
 				s.name = _shape.name_of(s.name, "Friend")
 			mine = v.seat
+			if stage == "match" and v.running and seats.all(func(s): return s.id != null):
+				players = seats.map(func(s): return {"id": s.id, "name": s.name, "role": s.role})
 			if stage == "match" and not v.running:
 				stage = "room"
 				_loaded = false
@@ -245,6 +260,7 @@ func _view_came(bytes: PackedByteArray) -> void:
 	if _views.size() > VIEWS:
 		_views.pop_front()
 	_newest = v
+	_like_w.level = v.get("level", "hard") if v.get("level", "hard") in ["easy", "normal"] else "hard"
 	over = v.over
 	_ahead.append(float(v.time) - _clock)
 	if _ahead.size() > 20:
@@ -328,13 +344,15 @@ func wish(_player: String, what: Dictionary) -> String:
 	if w.get("at") is Vector2:
 		w.at = [w.at.x, w.at.y]
 	var do := str(w.get("do", ""))
-	if do == "look":
+	if do == "look" and not w.has("who"):
 		_look = w.get("at")
 		_h.look = null if _look == null else Vector2(_look[0], _look[1])
 		_look_n += 1
 		return ""					# goes along with the next answer
 	_wishes += 1
 	_raw(_head("W") + PackedByteArray([_round]) + _wire_scene.pack([_wishes, _wire_scene.plain(w)]), true)
+	if w.has("who") and not me in str(w.who).split(","):
+		return ""					# for others than the own person
 	if do == "stance":
 		_h.stance = "creep" if w.get("to", "") == "creep" else "walk"
 	if do in ORDERS and has_view():
@@ -500,7 +518,7 @@ func _host_has_me() -> Vector2:
 
 func _turn(m: Dictionary, by_us: bool, dt: float) -> void:
 	var attacks: bool = _newest.orders.any(func(o): return o.id == "attack" and o.state == "now")
-	var most := deg_to_rad(_numbers.sight.turn) * dt
+	var most := deg_to_rad(_hero.lv(_like_w, "turn")) * dt
 	var to: float = m.facing
 	if by_us and not attacks:
 		if not _guess.is_empty() and _h.mode == "run" and _h.moved > 2.5:

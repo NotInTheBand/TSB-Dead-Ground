@@ -242,16 +242,15 @@ func _ways(weapon: Dictionary) -> void:
 	var missing: String = weapon.missing
 	var w := _full()
 	var ih := roundi(m.name * 1.5)
-	var ww := roundi(m.c2 * (0.44 if m.H < 1000 else 0.5) / 4.0) * 4
-	var wh := roundi(ww * 46.0 / 104.0)
-	var bh: int = m.pad + wh + 8 + look.lh(m.name) + 2 * (m.L + 1) + m.pad
+	var bw := floori((w - 32 - 12) / 2.0)
+	var g: int = m.L + 1
+	# all at one scale, so that the long one is seen to be longer
+	var u := minf((bw - 28) / 146.0, m.name * 0.075)
+	var wh := roundi(46 * u)
+	var bh: int = m.pad + wh + 8 + look.lh(m.name) + 2 * g + m.pad
 	var h: int = m.pad + ih + 8 + bh + 10 + m.L + 10 + m.pad - 2
 	var at := _open(w, h)
-	p.text("ways.title", at.x + 16, at.y + m.pad - 2, w - 32, ih, look.say("ways.title"), m.name, {"bold": true})
-	var bw := floori((w - 32 - 12 * (boxes - 1)) / float(maxi(1, boxes)))
-	if boxes == 1:
-		bw = floori((w - 44) / 2.0)
-	var had: String = weapon.id
+	p.text("ways.title", at.x + 16, at.y + m.pad - 2, w - 32, ih, look.say("ways.title" if weapon.target != "" else "ways.title_away"), m.name, {"bold": true})
 	for i in boxes:
 		var to := str(ways[i])
 		var bx := at.x + 16 + i * (bw + 12)
@@ -260,18 +259,19 @@ func _ways(weapon: Dictionary) -> void:
 		p.plate(bx, y, bw, bh, look.CAN_FILL if on else look.CELL, look.CAN if on else look.CELL_EDGE, {"line": 2 if on else 1, "cut": m.cut - 2, "open": true})
 		p.spot("answer.%d" % i, bx, y, bw, bh)
 		var x := bx + 14
-		if look.weapon_art(had) != "" and look.weapon_art(to) != "":
-			var before: Rect2 = look.WEAPON_PART[had]
-			var w0 := roundi(wh * minf(before.size.x / before.size.y, 1.75))
-			w0 = mini(w0, bw - 28 - ww - m.sign - 20)
-			w0 = roundi(p.picture(look.weapon_art(had), before, x, y + m.pad, w0, wh, {"alpha": 0.62, "middle": true}))
-			p.icon("sign-arrow", x + w0 + 10, y + m.pad + roundi((wh - m.sign) / 2.0), m.sign, look.CAN if on else look.SOFT)
-			p.picture(look.weapon_art(to), look.WEAPON_PART[to], x + w0 + 20 + m.sign, y + m.pad, ww, wh, {"middle": true})
+		if look.weapon_art(to) != "":
+			var part: Rect2 = look.WEAPON_PART[to]
+			p.picture(look.weapon_art(to), part, x, y + m.pad, roundi(part.size.x * u), wh)
 		var yy: float = y + m.pad + wh + 8
 		p.text("way.%d" % i, x, yy, bw - 28, look.lh(m.name), look.say("weapons.%s.name" % to), m.name, {"bold": true})
 		yy += look.lh(m.name)
-		p.text("way.%d.gain" % i, x, yy, bw - 28, m.L + 1, look.say("weapons.%s.gain" % to) if look.has("weapons.%s.gain" % to) else "", m.body)
-		p.text("way.%d.same" % i, x, yy + m.L + 1, bw - 28, m.L + 1, look.say("weapons.%s.same" % to) if look.has("weapons.%s.same" % to) else "", m.body, {"c": look.SOFT})
+		var d: int = m.sign - 2 * m.one
+		for k in [["gain", "sign-gain", look.HEALTH], ["same", "sign-loss", look.WARN]]:
+			var said: String = look.say("weapons.%s.%s" % [to, k[0]]) if look.has("weapons.%s.%s" % [to, k[0]]) else ""
+			if said != "":
+				p.icon(k[1], x, yy + roundi((g - d) / 2.0), d, k[2])
+				p.text("way.%d.%s" % [i, k[0]], x + d + 6, yy, bw - 28 - d - 6, g, said, m.body)
+			yy += g
 	var what: String = look.thing_name(missing).to_lower() if missing != "" else ""
 	_foot(at, w, h, look.say("ways.missing", {"what": what}) if missing != "" else look.say("ways.take") if weapon.target != "" else look.say("ways.bench"), look.say("ways.later"), missing == "" and weapon.target != "")
 	p.done()

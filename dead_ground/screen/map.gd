@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## The land is drawn once, as three pictures that lie on each other (faint, seen, looked into), and then only moved.
 ## What was seen is a small picture with one point for each half metre, which decides where the upper two show.
-## Rays from the person's eyes fill it, a few in each view, so that no single view costs much.
+## Rays from the eyes of everybody who sees for this player fill it, a few in each view, so that no single view costs much.
 
 const WIDE := 96.0          # metres from edge to edge
 const RAYS := 5             # in each view
@@ -41,14 +41,13 @@ var _points := PackedByteArray()     # two for each point: seen, looked into
 var _image: Image
 var _picture: ImageTexture
 var _dirty := false
-var _ray := 0
-var _still := 0
-var _from := Vector2.INF
-var _turned := INF
+var _looks := {}                     # who: {ray, still, from, turned}, how far each has looked around
+var _turn := 0                       # which of the others looks around now
 var _last := []
 var _doors := []
 var _times := 1.0
 var _houses := {}
+var _camera := PackedVector2Array()  # the corners of what the picture shows, on the ground
 
 
 func setup(screen) -> void:
@@ -126,7 +125,7 @@ func set_scene(given: Dictionary) -> void:
 	for c in layers:
 		c.queue_redraw()
 	_last = []
-	_from = Vector2.INF
+	_looks.clear()
 
 
 ## What was seen so far, to keep between two evenings, and back.
@@ -243,32 +242,50 @@ func _draw_land(c: Control, layer: int) -> void:
 
 # ---------- looking around
 
-func _look_around(at: Vector2, facing: float) -> void:
+## Those who see for this player, their own person first: [who, at, facing, wide, far, near].
+func _eyes(at: Vector2, facing: float) -> Array:
 	var look = s.look
+	var sight: Dictionary = look.dict(s.me, "sight")
+	var out := [["", at, facing, clampf(look.num(sight, "wide", 1.75), 0.05, TAU), clampf(look.num(sight, "far", 32.0), 1.0, 120.0), clampf(look.num(sight, "near", 3.0), 0.0, 10.0)]]
+	var list: Array = look.list(s.view, "eyes")
+	for i in range(1, mini(list.size(), 5)):
+		var e = list[i]
+		if e is Dictionary:
+			var there := Vector2(look.num(e, "x"), look.num(e, "z"))
+			if there.is_finite():
+				out.append([look.text(e, "who"), there, look.num(e, "look"), clampf(look.num(e, "width", 1.75), 0.05, TAU), clampf(look.num(e, "far", 32.0), 1.0, 120.0), clampf(look.num(e, "ear", 3.0), 0.0, 10.0)])
+	return out
+
+
+func _look_around(e: Array) -> void:
+	var at: Vector2 = e[1]
+	var facing: float = e[2]
 	if not _area.has_point(at):
 		return
-	if at.distance_squared_to(_from) > 0.25 or absf(angle_difference(facing, _turned)) > 0.05:
-		_still = 0
-		_from = at
-		_turned = facing
-	var sight: Dictionary = look.dict(s.me, "sight")
-	var wide := clampf(look.num(sight, "wide", 1.75), 0.05, TAU)
-	var far := clampf(look.num(sight, "far", 32.0), 1.0, 120.0)
-	var near := clampf(look.num(sight, "near", 3.0), 0.0, 10.0)
+	if not _looks.has(e[0]):
+		_looks[e[0]] = {"ray": 0, "still": 0, "from": at, "turned": facing}
+	var l: Dictionary = _looks[e[0]]
+	if at.distance_squared_to(l.from) > 0.25 or absf(angle_difference(facing, l.turned)) > 0.05:
+		l.still = 0
+		l.from = at
+		l.turned = facing
+	var wide: float = e[3]
+	var far: float = e[4]
+	var near: float = e[5]
 	var count := clampi(ceili(wide * far / (_cell * 2.2)), 8, 160)
 	var round_ := 12
-	if _still > count + round_:
+	if l.still > count + round_:
 		return                          # everything from here has been looked at
 	for i in RAYS:
-		var n := (_ray + i) % (count + round_)
+		var n: int = (l.ray + i) % (count + round_)
 		if n < count:
 			# every seventh, so that the first ones already show the whole width
 			var k := (n * 7) % count if count % 7 != 0 else n
 			_cast(at, facing + (float(k) / (count - 1) - 0.5) * wide, far)
 		else:
 			_cast(at, TAU * (n - count) / round_, near)
-	_ray = (_ray + RAYS) % (count + round_)
-	_still += RAYS
+	l.ray = (l.ray + RAYS) % (count + round_)
+	l.still += RAYS
 
 
 func _cast(from: Vector2, angle: float, far: float) -> void:
@@ -331,7 +348,11 @@ func show(fresh: bool) -> void:
 		at = _area.get_center()
 	var facing: float = look.num(s.me, "facing")
 	var down: bool = look.text(s.me, "state") in ["down", "dead"]
-	_look_around(at, facing)
+	var eyes := _eyes(at, facing)
+	_look_around(eyes[0])
+	if eyes.size() > 1:                     # the others take turns
+		_turn = (_turn + 1) % (eyes.size() - 1)
+		_look_around(eyes[1 + _turn])
 	if _dirty and s.turn % 4 == 0:
 		_dirty = false
 		_image.set_data(_size.x, _size.y, false, Image.FORMAT_RG8, _points)
@@ -356,7 +377,8 @@ func show(fresh: bool) -> void:
 			people.append([look.place(heard.get("at")), clampf(look.num(heard, "off", 5.0), 1.0, 60.0), snappedf(clampf(1.0 - look.num(heard, "age") / 20.0, 0.25, 1.0), 0.05), state])
 		else:
 			people.append(null)
-	var now := [at.snappedf(0.1), snappedf(facing, 0.02), off, people, down, look.dict(s.me, "sight"), look.dict(s.me, "car").is_empty()]
+	var now := [at.snappedf(0.1), snappedf(facing, 0.02), off, people, down, look.dict(s.me, "sight"), look.dict(s.me, "car").is_empty(),
+		eyes.map(func(e): return [e[1].snappedf(0.2), snappedf(e[2], 0.04), e[3], e[4]])]
 	if not fresh and now == _last:
 		return
 	if _last.is_empty() or _last[4] != down or fresh:
@@ -366,6 +388,18 @@ func show(fresh: bool) -> void:
 	for c in layers:
 		c.position = off
 	signs.queue_redraw()
+
+
+## Which part of the ground the picture shows: far left, far right, near right, near left. North stays up here, so this
+## says how the camera is turned.
+func show_camera(corners: PackedVector2Array) -> void:
+	if corners.size() != 4:
+		return
+	for i in 4:
+		if _camera.size() != 4 or corners[i].distance_to(_camera[i]) > 0.15:
+			_camera = corners
+			signs.queue_redraw()
+			return
 
 
 func _lay() -> void:
@@ -402,16 +436,22 @@ func _draw_signs() -> void:
 		signs.draw_circle(at, 18 * u, Color(pale, 0.7))
 		signs.draw_arc(at, 18 * u, 0, TAU, 32, Color(dark, 0.55), 1.0, true)
 	else:
-		var wide := clampf(look.num(_last[5], "wide", 1.75), 0.05, TAU)
-		var far := clampf(look.num(_last[5], "far", 32.0), 2.0, 120.0) * _times
-		var fan := PackedVector2Array([at])
-		var shades := PackedColorArray([Color(pale, 0.8)])
-		for i in 21:
-			fan.append(at + Vector2.from_angle(facing + (i / 20.0 - 0.5) * wide) * far)
-			shades.append(Color(pale, 0.12))
-		signs.draw_polygon(fan, shades)
-		fan.append(at)
-		signs.draw_polyline(fan, Color(dark, 0.55), 1.0, true)
+		_fan(at, facing, _last[7][0][2], _last[7][0][3], 1.0)
+	if _camera.size() == 4:
+		var edge := PackedVector2Array()
+		for c in _camera:
+			edge.append(off + _to(c))
+		edge.append(edge[0])
+		signs.draw_polyline(edge, Color(dark, 0.45), 3.0 * u, true)
+		signs.draw_polyline(edge, Color(1, 1, 1, 0.8), 1.4 * u, true)
+		signs.draw_line(edge[0], edge[1], dark, 4.6 * u, true)			# the far side is the one on top of the window
+		signs.draw_line(edge[0], edge[1], Color.WHITE, 2.6 * u, true)
+	for i in range(1, _last[7].size()):     # whoever sees for this player: the same light, a thinner edge, and a dot where they stand
+		var e: Array = _last[7][i]
+		var there: Vector2 = off + _to(e[0])
+		_fan(there, e[1], e[2], e[3], 0.7)
+		signs.draw_circle(there, 3.6 * u, dark)
+		signs.draw_circle(there, 2.4 * u, pale)
 	for i in mini(3, _last[3].size()):
 		var f = _last[3][i]
 		if f == null:
@@ -451,6 +491,18 @@ func _draw_signs() -> void:
 	var paper = look.tile("paper")
 	if paper != null:
 		signs.draw_texture_rect(paper, Rect2(Vector2.ZERO, Vector2(side, side)), true)
+
+
+func _fan(at: Vector2, facing: float, wide: float, far: float, strong: float) -> void:
+	var pale := Color("f7f3e2")
+	var fan := PackedVector2Array([at])
+	var shades := PackedColorArray([Color(pale, 0.8 * strong)])
+	for i in 21:
+		fan.append(at + Vector2.from_angle(facing + (i / 20.0 - 0.5) * wide) * maxf(far, 2.0) * _times)
+		shades.append(Color(pale, 0.12 * strong))
+	signs.draw_polygon(fan, shades)
+	fan.append(at)
+	signs.draw_polyline(fan, Color(Color("14181a"), 0.55 * strong), 1.0, true)
 
 
 func _patch(at: Vector2, i: int, c: Color, strong: float, u: float) -> void:

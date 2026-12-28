@@ -2,7 +2,7 @@
 
 A zombie survival mod for the Steam game Defilade, made with The Scenario Box. The user named it and asked for this repository on 28 December 2026.
 
-**State (28 December 2026): being built, not published. Nothing of it has run in the real game.** The team builds it elsewhere and brings it here in rounds. Round 1 is here: the rules, one scene, and the Yard, a town of our own in plain Godot to try them in. Nothing runs inside Defilade yet.
+**State (28 December 2026): being built, not published. Nothing of it has run in the real game.** The team builds it elsewhere and brings it here in rounds. Here are the rules, six scenes, the Yard, a town of our own in plain Godot to try them in, and the part that joins them to Defilade (`dead_ground/body_defilade/`), which was tried only outside the game.
 
 `README.md` says what is where, `docs/BODY.md` how the parts talk to each other.
 
@@ -12,7 +12,7 @@ GitHub (`NotInTheBand/TSB-Dead-Ground`, branch `main`) is what the public sees. 
 
 Never commit any of these, or put them in an issue or pull request:
 
-- Anything from inside the game's files: code, data, models, textures, sounds, or descriptions of how it works inside. The only names from the game allowed here are those the mod itself has to call.
+- Anything from inside the game's files: code, data, models, textures, sounds, or descriptions of how it works inside. The only names from the game allowed here are those the mod itself has to call. They stand in `dead_ground/body_defilade/names.gd`.
 - Private code names of our other projects, private planning notes, and our made-up game for tests.
 - Pictures, models or text copied from other games or mods. Other games may give an idea, never a drawing.
 - Steam names or numbers, logs from matches, ids of threads, paths of anybody's PC, keys, and private mail addresses.
@@ -27,7 +27,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 
 ## Before every push
 
-`python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT` (about 2 minutes on 4 cores). And:
+`python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT` (about 4 minutes on 4 cores). And:
 
 ```
 python3 dev/clean.py --history --words <file> --game <folder with the game's scripts>
@@ -37,7 +37,7 @@ python3 dev/clean.py --history --words <file> --game <folder with the game's scr
 
 ## Rules for the mod
 
-- The folder and the id are `dead_ground`.
+- The folder and the id are `dead_ground`. Its scenarios are a mod of their own, `dead_ground_missions`, which holds only data. `python3 dev/pack_mod.py` packs both.
 - Its rules hold only in its own scenarios and only for those who play them. Normal matches stay as they are, and so do the game's own online checks.
 - A player's Steam display name is only shown during play. It is never stored and never sent anywhere else.
 - What a person can't see doesn't reach that player's computer, or limited sight could be read out of the network.

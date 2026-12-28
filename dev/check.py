@@ -4,8 +4,11 @@ import argparse, concurrent.futures, os, re, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-TOOLS = {"bot", "line", "group", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
-SLOW = {"bots", "together_bots", "programs", "leak", "save", "speed"}
+TOOLS = {"small_world", "newcomer_player", "saving", "plays", "bot", "holder", "driver", "kit", "other_body", "try_out", "duels", "line", "group"}   # lie among the tests, but are none
+# Long ones, in parts of their own that run side by side.
+PARTS = {"waves": ["play", "medic"], "van": ["play", "parts"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "the_van", "front", "forgetful"], "together": ["_scenes", "rest"], "damaged": ["_harm_street", "_harm_town"]}
+PARTS["whole"] += [n + "_damaged" for n in PARTS["whole"][:6]]
+SLOW = {"bots", "newcomer", "together_bots", "programs", "leak", "speed"}
 
 p = argparse.ArgumentParser()
 p.add_argument("--only", default="")
@@ -15,12 +18,13 @@ a = p.parse_args()
 
 names = sorted(f.stem for f in (HERE / "dev/tests").glob("*.gd") if f.stem not in TOOLS)
 names = [n for n in names if (a.only in n if a.only else not (a.quick and n in SLOW))]
+names = [n + part for n in names for part in ([" " + x for x in PARTS[n]] if n in PARTS else [""])]
 
 
 def run(name):
     began = time.time()
     try:
-        got = subprocess.run([a.godot, "--headless", "--path", str(HERE), "--script", f"dev/tests/{name}.gd"],
+        got = subprocess.run([a.godot, "--headless", "--path", str(HERE), "--script", f"dev/tests/{name.split()[0]}.gd", "--"] + name.split()[1:],
                              capture_output=True, text=True, timeout=300, errors="replace")
         out, bad = got.stdout + got.stderr, got.returncode != 0
     except subprocess.TimeoutExpired as late:
@@ -34,7 +38,7 @@ def run(name):
 subprocess.run([a.godot, "--headless", "--path", str(HERE), "--import"], capture_output=True, timeout=300)
 failed = []
 # What measures time runs alone at the end.
-alone = [n for n in names if n in ("speed", "people")]
+alone = [n for n in names if n in {"speed", "people", "pages"}]
 with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as pool:
     results = list(pool.map(run, [n for n in names if n not in alone])) + [run(n) for n in alone]
 for name, bad, seconds, out in results:
@@ -42,6 +46,6 @@ for name, bad, seconds, out in results:
     print(f"{'FAILED' if bad else 'ok':7}{name:12}{seconds:5.0f} s  {'' if bad else last[0][:90]}")
     if bad:
         failed.append(name)
-        lines = [l for l in out.splitlines() if re.search(r"wrong|FAIL|not ok|ERROR|Error|no:", l)][:12] or out.splitlines()[-12:]
+        lines = [l for l in out.splitlines() if re.search(r"wrong|FAIL|not ok|NOT|ERROR|Error|no:", l)][:12] or out.splitlines()[-12:]
         print("\n".join("        " + l[:200] for l in lines))
 sys.exit(1 if failed else 0)

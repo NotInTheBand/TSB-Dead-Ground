@@ -31,6 +31,18 @@
   ]
  },
  "uneasy": {
+  "upper_town": [
+   ["Это только на выходные.", "It's only for the weekend."],
+   ["Хлеба больше нет.", "There's no bread left."],
+   ["Почему стоят автобусы?", "Why have the buses stopped?"],
+   ["Это война?", "Is it war?"]
+  ],
+  "near_square": [
+   ["Солдаты, что происходит?", "Soldiers, what's going on?"],
+   ["Аптека закрыта. Среди дня.", "The chemist's shut. In the middle of the day."],
+   ["Не смотри туда.", "Don't look over there."],
+   ["Идём домой. Сейчас же.", "We're going home. Right now."]
+  ],
   "any": [
    ["Что там случилось?", "What's happened over there?"],
    ["Слышали? Сирена.", "Hear that? A siren."],
@@ -53,6 +65,17 @@
   ],
   "bench": [["Вставай. Идём.", "Get up. We're going."]]
  },
+ "refugee": [
+  ["Там ещё люди.", "There are more behind us."],
+  ["Пустите. Пожалуйста.", "Let us in. Please."],
+  ["Я сестру потеряла.", "I've lost my sister."],
+  ["Это не солдаты. Это соседи.", "It isn't soldiers. It's the neighbours."],
+  ["Куда теперь?", "Where to now?"]
+ ],
+ "hides_bite": [
+  ["Ничего. Поцарапался.", "It's nothing. A scratch."],
+  ["Просто холодно.", "I'm only cold."]
+ ],
  "afraid": [
   ["Не смотри туда. Иди.", "Don't look there. Walk."],
   ["Он её укусил.", "He bit her."],

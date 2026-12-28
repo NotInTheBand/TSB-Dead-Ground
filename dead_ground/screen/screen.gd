@@ -18,6 +18,8 @@ extends Control
 signal wished(wish: Dictionary)
 signal wants_place(what: String)        ## an order needs a place or somebody on the ground; "" when it no longer does
 signal map_pressed(at: Vector2)         ## a click on the map: the camera may go there
+signal face_pressed(twice: bool)        ## a click on the own face: choose this person. Twice: follow them, too
+signal folded(yes: bool)                ## the twelve orders were put away or taken out
 
 ## What an order can ask for on the ground, and what a target would be: "place", "being", "any".
 const ASKS := {"move": "place", "attack": "any", "look": "place", "take": "being", "use": "being", "help": "being", "ride": "being", "throw": "any", "pocket": "being", "ability": "being"}
@@ -27,9 +29,9 @@ const THROWN := ["bottle"]
 ## the scout looks to where the pointer is.
 const ABILITY_ASKS := {"medic": true, "driver": true}
 const ABILITY_VERBS := ["drag", "pick"]
-## By their place on the keyboard, so that they lie the same way under the hand on every one. W, A, S, D are the camera's.
-const KEYS := {"move": KEY_Q, "attack": KEY_F, "hold": KEY_H, "look": KEY_R, "take": KEY_E, "use": KEY_T, "help": KEY_X, "drop": KEY_G,
-	"ride": KEY_V, "drive": KEY_B, "call": KEY_J, "quiet": KEY_Z, "ability": KEY_N, "offer": KEY_Y, "goals": KEY_O, "traits": KEY_I}
+## By their place on the keyboard, so that they lie the same way under the hand on every one. W, A, S, D are the camera's, and Q and E turn it.
+const KEYS := {"move": KEY_M, "attack": KEY_F, "hold": KEY_H, "look": KEY_R, "take": KEY_C, "use": KEY_T, "help": KEY_X, "drop": KEY_G,
+	"ride": KEY_V, "drive": KEY_B, "call": KEY_J, "quiet": KEY_Z, "ability": KEY_N, "offer": KEY_Y, "goals": KEY_O, "traits": KEY_I, "torch": KEY_L}
 
 var look
 var view := {}
@@ -47,6 +49,10 @@ var chatting := false
 var ways_open := false
 var traits_open := false
 var friend_down := false
+var is_folded := false                  # only the few keys that do something now, instead of all twelve orders
+var chosen: Array = [""]                # names of whoever is chosen, "" for the own person. Empty: nobody
+var me_chosen := true
+var _face_when := -10.0
 
 # where the pieces are
 var top := 0
@@ -123,6 +129,40 @@ func set_text(percent: float) -> void:
 	_lay()
 
 
+func fold_orders(yes: bool) -> void:
+	if is_folded != yes:
+		is_folded = yes
+		refresh(true)
+
+
+## What screen/hand.gd knows, for the card.
+func show_chosen(names: Array, own: bool) -> void:
+	if names != chosen or own != me_chosen:
+		chosen = names.duplicate()
+		me_chosen = own
+		refresh()
+
+
+func press_face() -> void:
+	face_pressed.emit(real - _face_when < 0.4)
+	_face_when = real
+
+
+func torch_at() -> int:
+	for i in 6:
+		if pockets.thing(i) == "torch":
+			return i
+	return -1
+
+
+func torch() -> void:
+	var n := torch_at()
+	if n < 0:
+		tell(look.say("said.no_torch"))
+	else:
+		wish({"do": "pocket", "n": n})
+
+
 func _lay() -> void:
 	if not _ready_ or size.x < 64 or size.y < 64:
 		return
@@ -187,7 +227,7 @@ func news(list: Array) -> void:
 			continue
 		match look.text(n, "kind"):
 			"say":
-				if look.text(n, "how") in ["radio", "over", "text"]:
+				if look.text(n, "how") in ["radio", "over", "text", "all"]:
 					talk.hear(n)
 			"no": tell(look.text(n, "text"))
 			"found":
@@ -550,6 +590,11 @@ func cancel() -> bool:
 	return true
 
 
+func show_traits() -> void:
+	traits_open = not traits_open
+	refresh()
+
+
 func start_chat() -> void:
 	cancel_place()
 	ways_open = false
@@ -631,9 +676,8 @@ func key(event: InputEvent) -> bool:
 			match what:
 				"ability": ability()
 				"goals": talk.show_goals()
-				"traits":
-					traits_open = not traits_open
-					refresh()
+				"traits": show_traits()
+				"torch": torch()
 				"offer":
 					var all := offers()
 					if all.is_empty():
@@ -680,6 +724,18 @@ func longest(who: String, left: float) -> float:
 	if left > had:
 		_longest[who] = maxf(left, 1.0)
 	return _longest.get(who, 1.0)
+
+
+## The painted face of somebody who plays or speaks, `high` pixels square. null: nobody painted them.
+func face_of(who: String, high: int) -> Texture2D:
+	var painted := who
+	if who in ["me", look.text(me, "id", "?")]:
+		painted = look.text(me, "role")
+	else:
+		for f in look.list(view, "friends"):
+			if look.text(f, "id") == who:
+				painted = look.text(f, "role")
+	return look.face(painted, high, high) if look.FACES.has(painted) else null
 
 
 ## Names for {me} and {p1} to {p4} in texts of the story.

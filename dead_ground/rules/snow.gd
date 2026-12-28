@@ -91,8 +91,8 @@ static func _tread(w) -> void:
 		else:
 			from.erase(h.id)
 	for i in w.s.infected.values():
-		if i.state != "dead" and i.state != "lying":
-			_step(w, from, i.id, i.at, LIMPS if i.look.get("limps", false) else STEPS)
+		if not i.state in ["dead", "lying"]:
+			_step(w, from, i.id, i.at, DRAG if i.kind == "liar" else LIMPS if i.look.get("limps", false) else STEPS)
 	for g in w.guests:
 		if g.has_method("ids"):
 			for id in g.ids():

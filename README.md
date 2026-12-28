@@ -11,6 +11,9 @@ You lead one person, seen from above. You see only what this person looks at. Ev
 - `dead_ground/data/`: every number, name and scene, as `.json`.
 - `dead_ground/screen/`: the card, map, commands and voices.
 - `dead_ground/together/`: one to four players. The host runs the rules, the others get only what their own person knows.
+- `dead_ground/body_defilade/`, `main.gd`, `mod.json`: Dead Ground as a mod for Defilade, over a battle of The Scenario Box. Tried only outside the game (28 December 2026).
+- `dev/pack_mod.py` packs both mods for the `mods` folder.
+- `dead_ground_missions/`: its scenarios, a mod of its own because a pack for The Scenario Box holds nothing but data. *Try yard* is the first.
 - `dead_ground/body_yard/`: the Yard, a small town of our own in plain Godot, to try the rules without Defilade.
 - `docs/BODY.md`: how these parts talk to each other.
 
@@ -19,7 +22,9 @@ With Godot 4.7.1: `godot --path .`. F1 shows the keys, F3 the pictures a second.
 
 - `python3 dev/two.py` starts two windows side by side, already in one match. On two computers: "Play together" on the first page, by address. Over the internet the host's router has to send the port (UDP) on. Nothing is encrypted.
 - `dev/shots.gd` takes pictures of set moments in a made-up world, `dev/play.gd` plays the start with the real rules.
+- `dev/eyes.gd` takes pictures of what hired men see for a player, of grabs, tracks and the land behind the walls, and measures the eyes.
 - `dev/through.gd` lets a test player go through the whole scene in the real program and takes pictures on the way: `godot --path . --script dev/through.gd -- <folder> seed=1 habit=loud role=medic`.
+- `python3 dev/by_hand.py` lets an AI play the Yard with real mouse and keys, by nothing but pictures. Time stands still between two commands.
 - `dev/press.gd` tries mouse and keyboard, `dev/time.gd` measures how long the processor needs.
 
 `python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT`.

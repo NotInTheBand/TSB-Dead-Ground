@@ -4,40 +4,46 @@ extends RefCounted
 ##
 ## A shape is: "t" a short text, "l" a long one, "n" a number, "i" a whole one from 0 on, "b" yes or no, "p" a place, "f" a flat table of plain things, "track" a print in the snow, "*" anything,
 ## "?x" x or nothing, [x] a list of x, [x, most], {"key": x} a table with at least these, "key?" may be missing, {"*": x} any keys.
-## "role", "weapon" and "thing" are names that our own files know.
+## "role", "weapon" and "thing" are names that our own files know, "seat" is p1 to p8.
 
 const FAR := 100000.0
-const HELLO := {"game": "t", "wire": "i", "print": "t", "name": "t", "role": "t", "token": "t"}
+const HELLO := {"game": "t", "wire": "i", "print": "t"}
+const ENTER := {"match": "t", "mark": "t", "name": "t", "role": "t"}
+const MATCH := {"match": "t"}
 const SEAT := {"role?": "t", "ready?": "b"}
-const ROOM := {"seats": [{"name": "t", "role": "role", "ready": "b", "here": "b"}, 4], "seat": "i", "running": "b"}
-const WELCOME := {"token": "t", "again": "b"}
+const ROOM := {"seats": [{"id": "?seat", "name": "t", "role": "role", "ready": "b", "fixed": "b"}, 4], "seat": "i", "running": "b"}
+const WELCOME := {"again": "b"}
 const TEXT := {"text": "l"}
-const BEGIN := {"scene": "t", "players": [{"id": "t", "name": "t", "role": "role"}, 4], "you": "t", "round": "i"}
+const BEGIN := {"scene": "t", "players": [{"id": "seat", "name": "t", "role": "role"}, 4], "you": "seat", "round": "i"}
 
 const VERB := {"how": "t", "label": "l", "seconds": "n", "loud": "n", "can": "b", "why": "l"}
 const VIEW := {
-	"time": "n", "scene": "t", "place": "l", "over": {"how?": "t", "card?": "l", "sub?": "l", "came?": "l", "next?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
+	"time": "n", "scene": "t", "level?": "t", "place": "l", "over": {"how?": "t", "card?": "l", "sub?": "l", "came?": "l", "next?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
 	"me": {"id": "t", "name": "t", "role": "role", "at": "p", "facing": "n", "act": "t", "state": "t", "left": "n", "health": "n", "most": "n", "wounds": "n", "breath": "n", "stance": "t",
 		"traits": {"*": "n"}, "conditions": ["t", 20], "weapon": {"id": "weapon", "rounds": "n", "spare": "n", "ways": ["t", 8], "missing": "t", "reloading?": "b", "clip?": "n"},
 		"other": "?weapon_kept", "bag": ["?bag", 12], "tag": "b", "doing": "?doing", "sight": {"wide": "n", "far": "n", "near": "n"}, "held": "n", "free": "n",
-		"ability": {"id": "t", "label": "l", "hint": "l", "state": "t"}, "car?": "?in_car", "snow?": "n", "lamp?": "t"},
+		"ability": {"id": "t", "label": "l", "hint": "l", "state": "t"}, "car?": "?in_car", "snow?": "n", "lamp?": "t",
+		"men?": ["man", 40], "counter?": "counter", "hands?": "t", "rubles?": "i", "cloth?": "b", "lamps_out?": ["t", 40]},
 	"eyes?": [{"who": "t", "x": "n", "z": "n", "look": "n", "width": "n", "far": "n", "ear": "n"}, 8],
-	"friends": [{"id": "t", "name": "t", "role": "role", "health": "n", "most": "n", "state": "t", "left": "n", "seen": "b", "heard": "?heard", "away?": "b"}, 3],
+	"friends": [{"id": "t", "name": "t", "role": "role", "health": "n", "most": "n", "state": "t", "left": "n", "seen": "b", "heard": "?heard"}, 3],
 	"seen": {"*": {"kind": "kind", "look": "f", "at": "p", "facing": "n", "act": "t", "since": "n", "state": "t", "type?": "t", "from": "n", "speed?": "n", "sits?": ["t", 60], "name?": "t", "by?": "t", "snow?": "n"}},
 	"spots": {"*": {"kind": "t", "at": "p", "label": "l", "searched": "b"}},
 	"things": {"*": {"thing": "thing", "count": "n", "at": "p"}},
 	"doors": {"*": {"open": "b", "locked": "b", "broken": "b", "barred?": "b", "harm?": "n", "bags?": "n", "wrecked?": "b"}},
 	"at_hand": "?hand",
 	"orders": [{"id": "t", "state": "t", "why": "l"}, 24],
-	"goals": [{"id": "t", "text": "l", "done": "b"}, 60],
+	"goals": [{"id": "t", "text": "l", "done": "b", "at?": "p"}, 60],
 	"offers": [{"id": "t", "label": "l"}, 20],
 	"choice": "?choice"}
 const PARTS := {
 	"weapon_kept": {"id": "weapon", "rounds": "n"}, "bag": {"thing": "thing", "count": "n"}, "doing": {"what": "t", "label": "l", "share": "n", "target": "t"},
 	"heard": {"at": "p", "off": "n", "age": "n"}, "hand": {"target": "t", "label": "l", "verbs": [VERB, 12]},
 	"choice": {"id": "t", "text": "l", "answers": ["l", 12], "mine": "b", "left": "n"},
-	"in_car": {"id": "t", "name": "t", "drives": "b", "speed": "n", "health": "n", "state": "t", "engine": "b", "starting?": "b", "fuel?": "*", "seats": "i", "sits": ["t", 60]}}
+	"in_car": {"id": "t", "kind": "t", "loud": "b", "name": "t", "drives": "b", "speed": "n", "health": "n", "state": "t", "engine": "b", "starting?": "b", "fuel?": "*", "seats": ["t", 60], "sits": ["t", 60]},
+	"man": {"id": "t", "name": "t", "does": "t", "fire": "b", "health": "n", "is": "t", "left": "n", "rounds": "n", "most": "n", "at": "p"},
+	"counter": {"men": ["t", 40], "draft": {"*": "t"}, "price": "n", "rubles": "n", "to_place": ["t", 40], "ready": "b"}}
 const NEWS := {
+	"came": {"who": "seat"}, "left": {"who": "seat"},
 	"say": {"who": "t", "name": "t", "how": "t", "text": "l", "seconds": "n", "at": "p", "off": "n", "under?": "l"}, "noise": {"what": "t", "at": "p", "off": "n", "loud": "n"},
 	"hit": {"who": "t", "at": "p", "by": "t"}, "shot": {"from": "p", "to": "p"}, "blood": {"at": "p"}, "found": {"thing": "thing", "count": "n"}, "no": {"text": "l"},
 	"down": {"who": "t"}, "up": {"who": "t"}, "dead": {"who": "t"}, "goal": {"id": "t"}, "break": {"what": "t", "at": "p"}, "throw": {"thing": "thing", "from": "p", "to": "p"},
@@ -82,6 +88,8 @@ static func fits(v, shape, deep := 0) -> bool:
 				return true
 			"track":		# [number, x, z, way, what, left, lasts, gait, age]
 				return v is Array and v.size() == 9 and range(9).all(func(i): return fits(v[i], "t" if i in [4, 7] else "n"))
+			"seat":			# p1 to p8
+				return v is String and v.length() == 2 and v[0] == "p" and v[1] >= "1" and v[1] <= "8"
 			"kind":
 				return v is String and v in KINDS
 			"role", "weapon", "thing":
@@ -122,10 +130,10 @@ static func fits_news(v) -> bool:
 
 
 ## An id as our own files write them.
-static func is_name(t: String, may_be_empty := false) -> bool:
+static func is_name(t: String, may_be_empty := false, most := 64) -> bool:
 	if t == "":
 		return may_be_empty
-	if t.length() > 64:
+	if t.length() > most:
 		return false
 	for i in t.length():
 		var c := t.unicode_at(i)

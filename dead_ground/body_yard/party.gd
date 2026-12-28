@@ -16,6 +16,7 @@ var why := ""				# the last thing that went wrong, in words
 var port := 24610
 var address := ""
 var alone_here := false		# only this computer can join
+var mark_at := ""			# only for tries: several players on one computer need a mark each
 var _late := 0.0
 var _host_is := 0			# what the carrier calls the host
 
@@ -44,11 +45,11 @@ func open(name_: String, role: String) -> String:
 		return no
 	kind = "host"
 	side = lib.of("together/host").new()
-	side.setup(lib, name_, role)
+	side.setup(lib, name_, role, mark_at)
 	side.send = lan.send
 	side.drop = lan.drop
 	side.changed.connect(func(): changed.emit())
-	_keep("")
+	_keep()
 	changed.emit()
 	return ""
 
@@ -61,7 +62,7 @@ func join(to: String, name_: String, role: String) -> String:
 		return no
 	kind = "guest"
 	side = lib.of("together/guest").new()
-	side.setup(lib, name_, role, _token())
+	side.setup(lib, name_, role, mark_at if mark_at != "" or not _is_here(address) else lib.of("together/mark").WHERE + "_beside")
 	side.send = func(bytes, sure): lan.send(_host_is, bytes, sure)
 	side.changed.connect(_side_changed)
 	side.begins.connect(func(scene, _players): begins.emit(scene))
@@ -106,8 +107,8 @@ func stage() -> String:
 
 
 func _side_changed() -> void:
-	if side.token != "":
-		_keep(side.token)
+	if side.stage == "room":
+		_keep()
 	if side.stage == "over":
 		why = side.why
 	changed.emit()
@@ -148,19 +149,19 @@ func _gone(who) -> void:
 		side.gone()
 
 
-# ---------------------------------------------------------------- what is kept, so that somebody finds back
+# ---------------------------------------------------------------- the last address, so that nobody types it twice
 
 func _kept() -> Dictionary:
 	var got = JSON.parse_string(FileAccess.get_file_as_string(BACK)) if FileAccess.file_exists(BACK) else null
 	return got if got is Dictionary else {}
 
 
-func _keep(token: String) -> void:
+func _keep() -> void:
 	var f := FileAccess.open(BACK, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"address": address, "port": port, "token": token, "of": "%s:%d" % [address, port]}))
+		f.store_string(JSON.stringify({"address": address, "port": port}))
 
 
-func _token() -> String:
-	var kept := _kept()
-	return str(kept.get("token", "")) if kept.get("of", "") == "%s:%d" % [address, port] else ""
+## A second Yard on the host's own computer, for trying: it is another player, so it needs another mark.
+func _is_here(to: String) -> bool:
+	return to in ["", "localhost", "127.0.0.1"] or to in lan.own_addresses()

@@ -1,14 +1,14 @@
 extends SceneTree
 ## A test player (dev/tests/bot.gd) goes through the real scene in the real program, from the first page to the last, and
 ## a picture is kept every so often and whenever something happens. Says what happened, for whoever looks at them.
-##   xvfb-run -a godot --path . --resolution 1280x720 --script dev/through.gd -- <folder> [seed=1] [habit=careful] [role=driver] [every=25] [most=10] [text=100] [fall=0] [low]
+##   xvfb-run -a godot --path . --resolution 1280x720 --script dev/through.gd -- <folder> [seed=1] [habit=careful] [role=driver] [every=25] [most=10] [text=100] [fall=0] [scene=echo_eve] [low]
 
 const STEP := 0.05
 
 var yard
 var bot
 var folder := "/tmp/through"
-var how := {"seed": "1", "habit": "careful", "role": "driver", "every": "25", "most": "10", "text": "100", "fall": "0"}
+var how := {"seed": "1", "habit": "careful", "role": "driver", "every": "25", "most": "10", "text": "100", "fall": "0", "scene": "cooper_street"}
 var n := 0
 var _last := {}
 
@@ -25,6 +25,8 @@ class Eyes:
 	func wish(_id: String, w: Dictionary) -> String:
 		return yard.world.wish("p1", w)
 	var heard := []
+	var s: Dictionary:
+		get: return yard.world.s
 
 
 func _initialize() -> void:
@@ -40,7 +42,7 @@ func _initialize() -> void:
 func _go() -> void:
 	yard = load("res://dead_ground/body_yard/yard.tscn").instantiate()
 	root.add_child(yard)
-	yard.menu.set.merge({"name": "Hartley", "role": how.role, "text": int(how.text), "quality": 0 if OS.get_cmdline_user_args().has("low") else 1, "full": false}, true)
+	yard.menu.set.merge({"scene": how.scene, "name": "Hartley", "role": how.role, "text": int(how.text), "quality": 0 if OS.get_cmdline_user_args().has("low") else 1, "full": false}, true)
 	yard._settings()
 	yard.menu.start_page()
 	for i in 6:
@@ -52,7 +54,7 @@ func _go() -> void:
 	yard.world.rng.seed = int(how.seed)
 	var eyes := Eyes.new()
 	eyes.yard = yard
-	bot = load("res://dev/tests/bot.gd").new()
+	bot = load("res://dev/tests/%s.gd" % {"echo_eve": "holder", "the_van": "driver"}.get(how.scene, "bot")).new()
 	bot.setup(yard.lib, "p1", how.habit, int(how.seed) * 10, yard.ground.sees)
 	var i := 0
 	var next := 3.0
@@ -70,6 +72,7 @@ func _go() -> void:
 		yard.picture.frame(STEP, 1.0)
 		yard.picture.bottom = yard._card_top()
 		yard._put_beside(STEP)
+		yard.plates.mark(yard.picture.camera, yard.picture.view, yard._card_top())
 		if i % 4 == 0:
 			root.disable_3d = true			# only the map of what was seen, that is quick
 			await process_frame

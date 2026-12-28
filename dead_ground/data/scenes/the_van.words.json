@@ -1,0 +1,61 @@
+{
+ "title": "The van",
+ "names": {
+  "voice_1": "A voice",
+  "aska": "Aska",
+  "tied": ""
+ },
+ "goals": {
+  "battery": "Find a battery",
+  "start": "Get the van running",
+  "out": "Drive south"
+ },
+ "looked_at": {
+  "van": "No battery.",
+  "cellar_beds": "Eleven beds. Ten are empty.",
+  "tied": "He isn't looking at you. He is looking at the lamp.",
+  "battery": "The lamp hangs on it."
+ },
+ "talks": {
+  "lamp_out": [
+   [
+    "tied",
+    "shout",
+    "Light. Light. Light."
+   ]
+  ],
+  "torch_left": [
+   [
+    "text",
+    "",
+    "He has turned his face to the torch."
+   ]
+  ],
+  "double": [
+   [
+    "voice_1",
+    "radio",
+    "{me} here. Is the bridge still open?"
+   ],
+   [
+    "aska",
+    "radio",
+    "{me}, don't ask that on the net."
+   ],
+   [
+    "voice_1",
+    "radio",
+    "Sorry. We've a cart. We're slow."
+   ],
+   [
+    "aska",
+    "radio",
+    "Then be slow. But keep on."
+   ]
+  ]
+ },
+ "end": {
+  "card": "Out of town",
+  "sub": "The van runs. Nobody said a word about the man in the cellar."
+ }
+}

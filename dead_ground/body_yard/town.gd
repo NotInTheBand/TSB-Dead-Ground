@@ -14,10 +14,14 @@ var lib
 var K
 var houses := {}		# id: {rect, top, parts: [MeshInstance3D], cut, open, enter, roof}
 var doors := {}			# id: {node, open, at, wide, swing, kind, now}
+var lamps := {}			# house -> its lights
+var _houses := []
 var fires := []			# [light, strength, seed] that flicker
 var goes := {}			# spot -> what stands there until somebody takes it
 var props := {}			# id: node
 var big := []			# what hides itself: {node, at, points, most, reach}
+
+var beyond				# body_yard/beyond.gd: the land behind the last wall
 
 var _dice := RandomNumberGenerator.new()
 var _stuff
@@ -28,9 +32,14 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 	K = lib.of("body_yard/kit")
 	_stuff = lib.of("body_yard/props").new()
 	_stuff.K = K
+	_stuff.camp = lib.of("body_yard/camp").new()
+	_stuff.camp.K = K
 	_dice.seed = hash(scene.id)
 	_noise()
+	beyond = lib.of("body_yard/beyond").new()
+	beyond.make(self, scene, K, _stuff)
 	_ground(scene)
+	_houses = scene.get("buildings", [])
 	for b in scene.get("buildings", []):
 		_house(b, scene)
 	_walls(scene)
@@ -41,8 +50,8 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 	for x in scene.get("spots", []):
 		if x.get("looks", "") == "spade":
 			var k = K.new()
-			k.pole(K.PLAIN, Vector3(0, 0.25, 0), Vector3(-0.35, 1.25, 0), 0.025, 0.025, Color("#7a6248"), 6)
-			k.box(K.PLAIN, Vector3(0.06, 0.16, 0), Vector3(0.04, 0.36, 0.24), Color("#8a8d90"), Basis(Vector3.BACK, 0.34))
+			# blade down, leaning against the wall, larger than it is so that it's found
+			k.tool("spade", Transform3D(Basis(Vector3.BACK, 0.3) * Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * 1.8), Vector3(0, 0.8, 0)))
 			var m = k.build(self, {"reach": 0.4, "snow": 0.7})
 			m.position = Vector3(x.at[0], 0.03, x.at[1])
 			goes[x.id] = m
@@ -102,6 +111,8 @@ func _plate(kind: String, r: Array, y: float, inside := false) -> void:
 	paint.set_shader_parameter("kind", how[0])
 	paint.set_shader_parameter("tint", how[1])
 	paint.set_shader_parameter("inside", inside)
+	paint.set_shader_parameter("beyond", beyond.picture)
+	paint.set_shader_parameter("beyond_area", Vector4(beyond.area.position.x, beyond.area.position.y, beyond.area.size.x, beyond.area.size.y))
 	paint.set_shader_parameter("box", Vector4(r[0], r[1], r[2], r[3]))
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -320,6 +331,9 @@ func _door(d: Dictionary) -> void:
 	node.position = Vector3(a.x, 0.0, a.y)
 	node.rotation.y = -(b - a).angle()
 	add_child(node)
+	if not d.get("hides", true):
+		_wire_door(d, node, a, b)
+		return
 	var gate: bool = d.get("kind", "door") == "gate"
 	var leaves := []
 	for i in (2 if gate else 1):
@@ -350,7 +364,30 @@ func _door(d: Dictionary) -> void:
 	_swing(doors[d.id])
 
 
+## Wire in a frame: a gate of it swings, and wire across a gap lies flat once it is broken.
+func _wire_door(d: Dictionary, node: Node3D, a: Vector2, b: Vector2) -> void:
+	var wide := a.distance_to(b)
+	var gate: bool = d.get("kind", "") == "gate"
+	var leaves := []
+	for i in (2 if gate else 1):
+		var hinge := Node3D.new()
+		hinge.position.x = wide * i
+		hinge.rotation.y = PI * i
+		node.add_child(hinge)
+		var k = K.new()
+		var w := wide / (2.0 if gate else 1.0)
+		_stuff.camp.wire(k, w - 0.1, 1.15, _dice)
+		var m = k.build(hinge, {"reach": 0.6})
+		m.position.x = w * 0.5
+		leaves.append(hinge)
+	doors[d.id] = {"leaves": leaves, "open": d.get("open", false), "now": 1.0 if d.get("open", false) else 0.0, "at": (a + b) * 0.5, "gate": gate, "flat": not gate, "a": a, "b": b}
+	_swing(doors[d.id])
+
+
 func _swing(d: Dictionary) -> void:
+	if d.get("flat", false):
+		d.leaves[0].scale.y = lerpf(1.0, 0.12, d.now)
+		return
 	var most := 1.75 if not d.gate else 1.6
 	for i in d.leaves.size():
 		var t: float = d.now
@@ -398,6 +435,16 @@ func _prop(p: Dictionary, good: bool) -> void:
 		l.shadow_enabled = good
 		add_child(l)
 		fires.append([l, 2.4, _dice.randf() * 10.0])
+		for b in _houses:
+			if Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3]).has_point(_v(p.at)):
+				lamps[b.id] = lamps.get(b.id, []) + [l]
+
+
+## Whose lamps have gone out, as the view says it (`me.lamps_out`).
+func put_out(houses: Array) -> void:
+	for id in lamps:
+		for l in lamps[id]:
+			l.visible = not id in houses
 
 
 ## Bare trees behind the houses and in the gardens: only where nothing is planned, and only to look at.
@@ -436,29 +483,47 @@ func _trees(scene: Dictionary) -> void:
 # ------------------------------------------------------------------ while it runs
 
 ## Which houses have to be opened, so that nobody one follows is hidden: those they are in, and those that stand between
-## them and the camera. The camera looks north, so that is the house to their south.
-func open_for(people: Array, slope: float) -> void:
+## them and the camera: `to_camera` is the way there on the ground, south as long as nobody turns it.
+func open_for(people: Array, slope: float, to_camera := Vector2(0, 1)) -> void:
 	var all := people.duplicate()
 	for h in houses.values():		# the whole room one stands in has to be free, not only the person
 		if h.enter and not people.is_empty() and h.rect.has_point(people[0]):
-			all.append(Vector2(people[0].x, h.rect.end.y - 0.3))
+			var way: Vector2 = _through(h.rect, people[0], to_camera)
+			all.append(people[0] + to_camera * maxf(way.y - 0.3, 0.0))
 	for id in houses:
 		var h: Dictionary = houses[id]
 		var want := 0.0
 		for p in all:
-			if _hides(h, p, slope):
+			if _hides(h, p, slope, to_camera):
 				want = 1.0
 				break
 		h.want = want
 
 
-func _hides(h: Dictionary, p: Vector2, slope: float) -> bool:
-	var r: Rect2 = h.rect
-	if r.has_point(p):
+func _hides(h: Dictionary, p: Vector2, slope: float, to_camera: Vector2) -> bool:
+	if h.rect.has_point(p):
 		return h.enter
-	if p.x < r.position.x - 0.8 or p.x > r.end.x + 0.8 or p.y > r.position.y + 0.2:
-		return false
-	return 0.9 + (r.position.y - p.y) * slope < h.high + 0.6
+	for beside in [0.0, -0.8, 0.8]:		# people are wide, and one wants to see a little around them
+		var way := _through(h.rect, p + to_camera.orthogonal() * beside, to_camera)
+		if way.y > way.x and way.x > -0.2 and 0.9 + way.x * slope < h.high + 0.6:
+			return true
+	return false
+
+
+## Where a line from `p` goes into a box and out of it, in metres. The second is less than the first: it misses.
+func _through(r: Rect2, p: Vector2, way: Vector2) -> Vector2:
+	var into := -INF
+	var out := INF
+	for k in 2:
+		if absf(way[k]) < 0.0001:
+			if p[k] < r.position[k] or p[k] > r.end[k]:
+				return Vector2(1, 0)
+			continue
+		var a := (r.position[k] - p[k]) / way[k]
+		var b := (r.end[k] - p[k]) / way[k]
+		into = maxf(into, minf(a, b))
+		out = minf(out, maxf(a, b))
+	return Vector2(into, out)
 
 
 func frame(dt: float, time: float, sight) -> void:
@@ -479,7 +544,7 @@ func frame(dt: float, time: float, sight) -> void:
 	if sight != null:
 		for b in big:
 			var to := 0.3
-			if b.at.distance_to(sight.at) < sight.far + 6.0:
+			if sight.may_reach(Rect2(b.at, Vector2.ZERO).grow(6.0)):
 				for p in b.points:
 					if sight.has(p, 0.12):
 						to = b.most
@@ -497,7 +562,7 @@ func frame(dt: float, time: float, sight) -> void:
 
 
 func _was_seen(r: Rect2, sight) -> bool:
-	if r.grow(sight.far).has_point(sight.at):
+	if sight.may_reach(r):
 		for t in [0.08, 0.5, 0.92]:
 			for p in [Vector2(r.position.x, lerpf(r.position.y, r.end.y, t)), Vector2(r.end.x, lerpf(r.position.y, r.end.y, t)),
 					Vector2(lerpf(r.position.x, r.end.x, t), r.position.y), Vector2(lerpf(r.position.x, r.end.x, t), r.end.y)]:

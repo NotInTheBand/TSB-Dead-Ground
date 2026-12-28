@@ -104,10 +104,24 @@ func _go() -> void:
 	b.party.lan._peers = {}
 	b.party.stop()
 	b._stop()
-	kit.ok("the host notices", await _until(func(): return not a.party.seats()[1].here, 12.0))
+	kit.ok("the host notices", await _until(func(): return a.party.seats().size() == 1, 12.0))
 	b.lobby.ask()
 	await _press(b, "Join")
-	kit.ok("back in the same person", await _until(func(): return b.running and b.me == "p2" and b.picture.view.has("me") and a.party.seats()[1].here))
+	kit.ok("back in the same person", await _until(func(): return b.running and b.me == "p2" and b.picture.view.has("me") and a.party.seats().size() == 2))
+	# goes for good. Somebody new comes in the middle of it, while the host takes a break alone
+	b.menu.left.emit()
+	kit.ok("the host plays on alone", await _until(func(): return a.party.seats().size() == 1 and a.running))
+	a._pause(true)
+	b.party.mark_at = "user://tries/pages_new/mark"
+	b.menu.set.name = "Mila"
+	b.lobby.ask()
+	await _press(b, "Join")
+	kit.ok("a new person for somebody new", await _until(func(): return b.running and b.me == "p3" and b.picture.view.has("me") and b.picture.view.me.name == "Mila"))
+	t = a.world.time
+	await _until(func(): return false, 0.4)
+	kit.ok("and the break is none any more", a.world.time > t + 0.2 and a.menu.others)
+	a._pause(false)
+	kit.ok("each sees the other's name", await _until(func(): return a.picture.view.friends.map(func(f): return f.name) == ["Mila"] and b.picture.view.friends.map(func(f): return f.name) == ["Hartley"]))
 	a.menu.left.emit()
 	kit.ok("the host goes: the friend is told", await _until(func(): return not b.running and b.lobby.shown == "lost" and _has(b, "The host has ended")))
 	await _press(b, "Back")

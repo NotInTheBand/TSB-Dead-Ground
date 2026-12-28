@@ -1,5 +1,6 @@
 extends RefCounted
 ## Doors, gates, the bar and the chair under a handle. Shut ones hold the infected up, until they break.
+## `strength` in the scene: seconds of beating it stands, `swings`: [seconds to open, to shut]. Kind "wire" is never opened by hand, only broken.
 
 
 static func setup(w) -> void:
@@ -9,7 +10,7 @@ static func setup(w) -> void:
 		var b: Vector2 = w.from_plain(e.to)
 		w.s.doors[e.id] = {"open": e.get("open", false), "locked": e.get("locked", false), "barred": false, "broken": false, "key": e.get("key", ""),
 			"bar": e.get("bar", false), "kind": e.get("kind", "door"), "label": e.get("label", "Door"), "from": a, "to": b, "at": (a + b) / 2.0,
-			"wedged": e.get("kind", "") == "wedged", "harm": 0.0, "beat": 0.0, "noise": 0.0, "stays": e.get("stays", "")}
+			"wedged": e.get("kind", "") == "wedged", "harm": 0.0, "strength": float(e.get("strength", 0.0)), "swings": e.get("swings", []), "beat": 0.0, "noise": 0.0, "stays": e.get("stays", "")}
 		w.body.door(e.id, e.get("open", false))
 
 
@@ -67,6 +68,8 @@ static func in_the_way(w, from: Vector2, to: Vector2) -> String:
 
 static func strength(w, d: Dictionary) -> float:
 	var n: Dictionary = w.numbers.doors
+	if d.strength > 0.0:
+		return d.strength
 	return n.strength_bar if d.barred else (n.strength_locked if d.locked else n.strength)
 
 
@@ -91,7 +94,13 @@ static func tick(w, dt: float) -> void:
 			d.noise = 1.6
 			w.noise.make(w, "beat", d.at, w.numbers.loud.beat, "door")
 		if d.harm >= strength(w, d):
-			d.broken = true
-			swing(w, id, true, "", true)
-			w.noise.make(w, "break", d.at, w.numbers.loud["break"], "door")
-			w.tell_who_sees(d.at, {"kind": "break", "what": id, "at": w.plain(d.at)})
+			fall(w, id)
+
+
+## Nobody shuts it any more.
+static func fall(w, id: String) -> void:
+	var d: Dictionary = w.s.doors[id]
+	d.broken = true
+	swing(w, id, true, "", true)
+	w.noise.make(w, "break", d.at, w.numbers.loud["break"], "door")
+	w.tell_who_sees(d.at, {"kind": "break", "what": id, "at": w.plain(d.at)})
