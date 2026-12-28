@@ -1,7 +1,7 @@
 extends RefCounted
 ## A host and up to three friends in one program, with real packets between them over made-up lines. A tool for the tests.
 ##   setup(kit, scene, roles, seed, line)     line: {"delay", "jitter", "loss"}
-##   run(seconds, each)
+##   pass_time(seconds, each)      add(name, role, line, seed): somebody more, also in the middle of a match. `who`: as whom, "" somebody new
 
 var kit
 var host
@@ -18,7 +18,7 @@ func setup(kit_, scene_: Dictionary, roles: Array, seed_ := 1, line := {}) -> bo
 	kit = kit_
 	scene = scene_
 	host = kit.lib.of("together/host").new()
-	host.setup(kit.lib, "Host", roles[0])
+	host.setup(kit.lib, "Host", roles[0], mark_at("host"))
 	host.send = func(to, bytes, sure): back[to].send(bytes, sure)
 	for i in range(1, roles.size()):
 		add("Friend %d" % i, roles[i], line, seed_ + i)
@@ -34,10 +34,10 @@ func setup(kit_, scene_: Dictionary, roles: Array, seed_ := 1, line := {}) -> bo
 	return true
 
 
-func add(name_: String, role: String, line: Dictionary, seed_: int, token := "") -> int:
+func add(name_: String, role: String, line: Dictionary, seed_: int, who := "") -> int:
 	var n := guests.size()
 	var g = kit.lib.of("together/guest").new()
-	g.setup(kit.lib, name_, role, token)
+	g.setup(kit.lib, name_, role, mark_at(who if who != "" else str(n)))
 	for all in [there, back]:
 		var l = load("res://dev/tests/line.gd").new()
 		l.delay = line.get("delay", 0.0)
@@ -57,6 +57,10 @@ func add(name_: String, role: String, line: Dictionary, seed_: int, token := "")
 	g.made_up = [scene.id]
 	g.hello()
 	return n
+
+
+func mark_at(who: String) -> String:
+	return "user://tries/group_%s/mark" % who
 
 
 func _world(seed_: int):

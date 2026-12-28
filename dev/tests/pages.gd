@@ -104,10 +104,10 @@ func _go() -> void:
 	b.party.lan._peers = {}
 	b.party.stop()
 	b._stop()
-	kit.ok("the host notices", await _until(func(): return not a.party.seats()[1].here, 12.0))
+	kit.ok("the host notices", await _until(func(): return a.party.seats().size() == 1, 12.0))
 	b.lobby.ask()
 	await _press(b, "Join")
-	kit.ok("back in the same person", await _until(func(): return b.running and b.me == "p2" and b.picture.view.has("me") and a.party.seats()[1].here))
+	kit.ok("back in the same person", await _until(func(): return b.running and b.me == "p2" and b.picture.view.has("me") and a.party.seats().size() == 2))
 	a.menu.left.emit()
 	kit.ok("the host goes: the friend is told", await _until(func(): return not b.running and b.lobby.shown == "lost" and _has(b, "The host has ended")))
 	await _press(b, "Back")

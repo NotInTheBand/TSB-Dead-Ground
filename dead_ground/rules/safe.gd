@@ -18,12 +18,11 @@ static func tick(w) -> void:
 				w.s.stoves[x.id] = true
 				w.s.stove = x.id
 				_bring_back(w, x)
-				_bring_along(w, x)
 				w.tell_all({"kind": "safe", "what": x.id, "at": w.plain(x.at)})
 				keep(w, x.id)
 	var lost := true
 	for h in w.s.heroes.values():
-		if (h.state == "up" or h.state == "grabbed") and (not w.away.has(h.id) or w.away.size() == w.players.size()):
+		if h.state == "up" or h.state == "grabbed":
 			lost = false
 		elif h.state == "down" and w.things.has(h, "stim") > 0:
 			lost = false
@@ -80,27 +79,6 @@ static func _bring_back(w, x: Dictionary) -> void:
 		w.act(h.id, "stand")
 		w.tell_all({"kind": "up", "who": h.id})
 		w.course.do(w, [{"talk": "krohn"}], h.id)
-
-
-## Whoever's line is gone would stay behind for good otherwise.
-static func _bring_along(w, x: Dictionary) -> void:
-	var n := 0
-	for id in w.away:
-		var h: Dictionary = w.s.heroes[id]
-		n += 1
-		if h.state != "up" or h.get("car", "") != "" or h.at.distance_to(x.at) < 12.0:
-			continue
-		var there: Array = w.on_their_feet().filter(func(o): return not w.away.has(o.id))
-		if there.is_empty():
-			return
-		h.at = w.body.nearest(there[0].at, x.at + Vector2.from_angle(n * 1.6 + 0.8) * 1.6)
-		h.from = h.at
-		h.want = {}
-		h.doing = {}
-		h.drags = ""
-		w.body.take(id)
-		w.body.put(id, "hero", h.at, h.facing, {"role": h.role})
-		w.act(id, "stand")
 
 
 static func keep(w, id: String) -> void:

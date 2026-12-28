@@ -193,6 +193,7 @@ func _stop() -> void:
 
 ## The line to the host is gone, or the host has gone back to the room.
 func _party_changed() -> void:
+	menu.others = party.is_shared()		# a friend may come in the middle of it
 	if party.kind != "guest" or world != party.side:
 		return
 	if party.stage() != "match":

@@ -26,7 +26,7 @@ func show(fresh: bool) -> void:
 	var now := [s.asking]
 	for f in all:
 		now.append_array([look.text(f, "id"), f.get("name") if f is Dictionary else null, look.text(f, "role"), roundi(look.num(f, "health")), look.text(f, "state"),
-			ceili(look.num(f, "left")), f.get("seen") if f is Dictionary else null, f.get("away") if f is Dictionary else null])
+			ceili(look.num(f, "left")), f.get("seen") if f is Dictionary else null])
 	if not fresh and now == _last:
 		return
 	_last = now
@@ -84,9 +84,6 @@ func _one(f: Dictionary, i: int, y: int) -> int:
 		p.text(n + ".word", fx, ly, r - fx, lh, look.say("friends.dead"), m.small, {"bold": true, "c": look.DOWN})
 	elif state == "grabbed" and seen:
 		p.text(n + ".word", fx, ly, r - fx, lh, look.say("friends.grabbed"), m.small, {"bold": true, "c": look.DOWN})
-	elif f.get("away") is bool and f.away:
-		# their line is gone, and their person waits
-		p.text(n + ".word", fx, ly, r - fx, lh, look.say("friends.away"), m.small, {"c": look.SOFT})
 	else:
 		var known: bool = f.get("health") is float or f.get("health") is int
 		var nw: int = look.wide("100", m.small, true)

@@ -247,7 +247,7 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 	var idle: bool = i.state == "idle"
 	var half := deg_to_rad(kind.see_wide) / 2.0
 	for h in w.s.heroes.values():
-		if h.state != "up" and h.state != "grabbed" or h.get("car", "") != "" or w.away.has(h.id):
+		if h.state != "up" and h.state != "grabbed" or h.get("car", "") != "":
 			continue        # in a car: the car itself is what they go for
 		var d: Vector2 = h.at - i.at
 		var far := d.length()

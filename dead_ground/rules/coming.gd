@@ -14,6 +14,15 @@ static func now(w, players: Array) -> void:
 	settle(w)
 
 
+## Somebody new got this seat from one who has been away for long (together/seats.gd). They don't get that one's person, also not
+## from the last stove. Before `now`.
+static func forget(w, seat: String) -> void:
+	for s in [w.s, w.saved]:
+		s.get("away", {}).erase(seat)
+	if w.saved.heroes.size() > 1:
+		w.saved.heroes.erase(seat)
+
+
 static func tick(w) -> void:
 	if w.s.heroes.size() != w.players.size() or not w.players.all(func(p): return w.s.heroes.has(p.id)):
 		settle(w)
