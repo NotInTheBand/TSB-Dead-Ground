@@ -101,6 +101,12 @@
      "Like forest."
     ]
    ],
+   "up": [
+    [
+     "Рано мне ещё.",
+     "Thank you. Too early for me."
+    ]
+   ],
    "left": [
     [
      "Слева.",
@@ -115,7 +121,7 @@
    ],
    "ahead": [
     [
-     "Прямо.",
+     "Впереди.",
      "Front."
     ]
    ],
@@ -207,6 +213,12 @@
     [
      "Есть хочу.",
      "You have eat?"
+    ]
+   ],
+   "up": [
+    [
+     "Живой! Я живой!",
+     "I live! Where is gun?"
     ]
    ],
    "left": [
@@ -317,6 +329,12 @@
      "How do you say... water from up?"
     ]
    ],
+   "up": [
+    [
+     "Спасибо. Спасибо.",
+     "I was very afraid. Sorry."
+    ]
+   ],
    "left": [
     [
      "Слева!",
@@ -423,6 +441,12 @@
     [
      "Здесь был мой класс.",
      "My school. There."
+    ]
+   ],
+   "up": [
+    [
+     "Очки... где очки?",
+     "Glasses. Please. Glasses."
     ]
    ],
    "left": [
@@ -584,6 +608,94 @@
     "near"
    ]
   ],
+  "medic_ask": [
+   [
+    "mother",
+    "Soldier. My son, his arm. Is there a doctor? One of yours?",
+    "",
+    "near"
+   ]
+  ],
+  "watch_ask": [
+   [
+    "ru_guard",
+    "Ночь длинная. Two is better. You stand?",
+    "",
+    "near"
+   ]
+  ],
+  "watch_done": [
+   [
+    "ru_guard",
+    "Тихо. Good. Go sleep.",
+    "",
+    "near"
+   ]
+  ],
+  "medic_done": [
+   [
+    "mother",
+    "He asked me his name first. Before the arm. He asked his name.",
+    "",
+    "near"
+   ]
+  ],
+  "left_soup": [
+   [
+    "cook",
+    "Leave it there. Somebody'll get hungry enough.",
+    "",
+    "near"
+   ]
+  ],
+  "left_wire": [
+   [
+    "kostya",
+    "Ничего. I do slowly.",
+    "",
+    "near"
+   ]
+  ],
+  "left_generator": [
+   [
+    "marsh",
+    "Fine. We've sat in the dark before.",
+    "",
+    "near"
+   ]
+  ],
+  "left_medic": [
+   [
+    "mother",
+    "We'll sit here a while. It's all right.",
+    "",
+    "near"
+   ]
+  ],
+  "left_rucksack": [
+   [
+    "belova",
+    "It has waited this long.",
+    "",
+    "near"
+   ]
+  ],
+  "left_names": [
+   [
+    "belova",
+    "Another evening, then.",
+    "",
+    "near"
+   ]
+  ],
+  "left_watch": [
+   [
+    "ru_guard",
+    "Иди, иди. I look.",
+    "",
+    "near"
+   ]
+  ],
   "kostya_at_the_roll": [
    [
     "kostya",
@@ -614,13 +726,13 @@
    "lines": [
     [
      "west",
-     "Last week I'd have had to shoot him.",
+     "I know that one. I had him in my binoculars all winter.",
      ""
     ],
     [
      "ru",
-     "На той неделе он бы в меня стрелял.",
-     "Last week he'd have been shooting at me."
+     "Я его знаю. Он бреется в шесть утра.",
+     "I know him. He shaves at six in the morning."
     ]
    ]
   },
@@ -666,6 +778,226 @@
      "ru",
      "Из дома кто-нибудь слышал?",
      "Has anybody heard from home?"
+    ]
+   ]
+  },
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "west",
+     "Who fired first, do you think?",
+     ""
+    ],
+    [
+     "west_2",
+     "Not us.",
+     ""
+    ]
+   ]
+  },
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "ru",
+     "Как думаешь, кто начал?",
+     "Who started it, do you think?"
+    ],
+    [
+     "ru_2",
+     "Не мы.",
+     "Not us."
+    ]
+   ]
+  },
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "west",
+     "Do they have to stand so close?",
+     ""
+    ],
+    [
+     "ru",
+     "Почему они стоят так далеко?",
+     "Why do they stand so far away?"
+    ]
+   ]
+  },
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "ru",
+     "У них печка лучше.",
+     "They have the better stove."
+    ],
+    [
+     "ru_2",
+     "Теперь это и наша печка.",
+     "It's our stove now, too."
+    ]
+   ]
+  },
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "west",
+     "Is he counting our rifles?",
+     ""
+    ],
+    [
+     "ru",
+     "Он считает наши автоматы.",
+     "He's counting our rifles."
+    ]
+   ]
+  },
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "west",
+     "What's Russian for 'line up here'?",
+     ""
+    ],
+    [
+     "west_2",
+     "Loud, I think.",
+     ""
+    ]
+   ]
+  },
+  {
+   "when": "always",
+   "lines": [
+    [
+     "ru",
+     "Минус тридцать к ночи.",
+     "Thirty below by tonight."
+    ],
+    [
+     "west",
+     "What did he say? Is it bad?",
+     ""
+    ]
+   ]
+  },
+  {
+   "when": "always",
+   "lines": [
+    [
+     "west",
+     "My feet haven't been warm since October.",
+     ""
+    ],
+    [
+     "ru",
+     "Скажи ему, пусть газету в сапоги положит.",
+     "Tell him to put newspaper in his boots."
+    ]
+   ]
+  },
+  {
+   "when": "eased",
+   "lines": [
+    [
+     "ru",
+     "Газета. В сапоги. Boots.",
+     ""
+    ],
+    [
+     "west",
+     "Newspaper? In the... oh. Oh, that's good.",
+     ""
+    ]
+   ]
+  },
+  {
+   "when": "eased",
+   "lines": [
+    [
+     "west",
+     "That your girl?",
+     ""
+    ],
+    [
+     "ru",
+     "Дочка. Six years.",
+     ""
+    ],
+    [
+     "west",
+     "Mine's four.",
+     ""
+    ]
+   ]
+  },
+  {
+   "when": "eased",
+   "lines": [
+    [
+     "ru",
+     "Твой ход.",
+     "Your turn."
+    ],
+    [
+     "west",
+     "I don't even know what we're playing.",
+     ""
+    ]
+   ]
+  },
+  {
+   "when": "eased",
+   "lines": [
+    [
+     "west",
+     "Six in the morning, every day. Why?",
+     ""
+    ],
+    [
+     "ru",
+     "Чтобы ты видел.",
+     "So that you'd see it."
+    ]
+   ]
+  },
+  {
+   "when": "eased",
+   "lines": [
+    [
+     "ru",
+     "Соль есть? Salt?",
+     ""
+    ],
+    [
+     "west",
+     "Here. Keep it.",
+     ""
+    ]
+   ]
+  },
+  {
+   "when": "eased",
+   "lines": [
+    [
+     "west",
+     "If they'd given the order. Would you have?",
+     ""
+    ],
+    [
+     "ru",
+     "Не понимаю.",
+     "I don't understand."
+    ],
+    [
+     "ru",
+     "Да.",
+     "Yes."
     ]
    ]
   }

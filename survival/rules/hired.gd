@@ -105,21 +105,35 @@ func hurt(man: String, damage: float) -> void:
 		return
 	m[man].health = 0.0
 	m[man].is = "down"
-	m[man].left = float(kind(man).get("bleeds", 60.0))
+	m[man].left = float(kind(man).bleeds)
+	m[man].treated = 0.0
 	w.stop(man)
 	w.tell("man_down", {"who": man})
 	barks.say(man, "down", "shout")
 
 
-## Somebody got him up again.
-func up(man: String) -> bool:
-	if not m.has(man) or m[man].is != "down":
-		return false
-	m[man].is = "up"
-	m[man].health = 30.0
-	m[man].order = "come"
-	w.tell("man_up", {"who": man})
-	return true
+## Triage: a player kneels beside him and works on him, with something to do it with. `has` says whether the player has the
+## material, which is used up only when it has worked. The time he has left stands still meanwhile, so that whoever comes in the
+## last moment isn't too late. Gives back "", "no_material", "too_far", "treating" or "up".
+func triage(hero: String, man: String, has: bool, dt: float) -> String:
+	if not m.has(man) or m[man].is != "down" or not w.is_up(hero):
+		return ""
+	if w.at(hero).distance_to(w.at(man)) > 2.2:
+		return "too_far"
+	if not has:
+		return "no_material"
+	var now: Dictionary = m[man]
+	now.treated += dt
+	now.at_it = w.time
+	if now.treated < float(kind(man).triage):
+		return "treating"
+	now.is = "up"
+	now.health = 30.0
+	now.order = "come"
+	now.saved = int(now.get("saved", 0)) + 1
+	w.tell("man_up", {"who": man, "by": hero})
+	barks.say(man, "up")
+	return "up"
 
 
 func rounds(man: String, more: int) -> int:
@@ -136,6 +150,9 @@ func tick(dt: float) -> void:
 		if now.is == "dead":
 			continue
 		if now.is == "down":
+			if w.time - float(now.get("at_it", -9.0)) < 0.3:
+				continue
+			now.treated = maxf(0.0, now.treated - dt * 0.5)  # what was begun and left comes undone again
 			now.left -= dt
 			if now.left <= 0.0:
 				now.is = "dead"

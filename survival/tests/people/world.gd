@@ -17,6 +17,7 @@ var noises := []
 var trails := {}
 var grid := AStarGrid2D.new()
 var blocks := []
+var men := []  ## the hired ones
 var hears := []  ## Callables that want to know of every noise
 
 
@@ -258,6 +259,26 @@ func hit(id: String, damage: float, _by: String) -> void:
 	if who[id].health <= 0.0:
 		who[id].up = false
 		stop(id)
+
+
+## Hurts whoever it is, by the rules for them.
+func harm(id: String, damage: float, by: String) -> void:
+	tell("harm", {"who": id, "damage": damage, "by": by})
+	hit(id, damage, by)
+
+
+func carries(id: String, what: String) -> bool:
+	return what in who[id].get("bag", [])
+
+
+## Players and the men they lead.
+func party() -> Array:
+	return who.keys().filter(func(id): return who[id].side == "hero" or id in men)
+
+
+## Which army somebody is seen to belong to: "west", "ru" or "" for neither.
+func side(id: String) -> String:
+	return {"hero": "west", "west": "west", "ru": "ru"}.get(who[id].side, "")
 
 
 func board(_id: String, _hero: String) -> void:

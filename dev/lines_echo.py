@@ -29,11 +29,7 @@ def main(source):
             mine[side] = [line]
     talks = {name: [[who, text, "", how] for who, how, text in lines] for name, lines in story["talks"].items()}
     talks["kostya_at_the_roll"] = [[who, text, "", how] for who, how, text in story["kostya_at_the_roll"]]
-    # Two lines that answer each other across the yard belong together.
-    yard = story["yard"]
-    pairs = [yard[i:i + 2] for i in range(0, len(yard), 2)]
-    chatter = [{"when": "eased" if any("Спасибо" in l[1] or "Spasibo" in l[1] or "home" in l[1] for l in p) else "stiff",
-                "lines": [[l[0] if [x[0] for x in p].count(l[0]) < 2 else l[0], l[1], l[2]] for l in p]} for p in pairs]
+    chatter = story["chatter"]
     out = {"names": story["names"], "barks": barks, "talks": talks, "chatter": chatter, "counter": story["counter"],
            "roles": story["roles"], "jobs": {k: v[0] for k, v in story["jobs"].items()}}
     (HERE / "echo_words.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", "utf-8")

@@ -1,0 +1,62 @@
+{
+  "note": "Posts of both sides on the way south. Every number is a guess. trust -100 to 100: hostile below `hostile`, open from `open` on, wary between.",
+  "hostile": -40,
+  "open": 30,
+  "sees": 45,
+  "calls_at": 38,
+  "waits": 9,
+  "too_close": 14,
+  "forgets": 45,
+  "minds": {
+    "west": {
+      "west": 45,
+      "ru": -30
+    },
+    "ru": {
+      "west": -10,
+      "ru": 30
+    },
+    "mixed": {
+      "west": 40,
+      "ru": 40
+    }
+  },
+  "most_men": 2,
+  "answers": {
+    "speak": 15,
+    "cloth": 25,
+    "man_speaks": 20,
+    "stands_still": 8
+  },
+  "chased": -8,
+  "helped": 12,
+  "shot_near": -35,
+  "hit": -200,
+  "truth": 40,
+  "reach": 45,
+  "every": [
+    1.6,
+    3.2
+  ],
+  "loud": 90,
+  "damage": 14,
+  "hits": 0.45,
+  "fight_every": [
+    0.8,
+    2.6
+  ],
+  "fight_hits": 0.03,
+  "talk": {
+    "seconds": 6,
+    "with_others": 2,
+    "keeps": 25,
+    "trust": 60
+  },
+  "cloth": {
+    "seconds": 20,
+    "from_middle": 12,
+    "seen": 70
+  },
+  "shout": 60,
+  "fight_reach": 110
+}
