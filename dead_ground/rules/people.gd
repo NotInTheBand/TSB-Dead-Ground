@@ -25,6 +25,7 @@ class Person:
 	var fear := 0.0
 	var mood := 0
 	var floor_ := 0.0                  # never calmer than that again
+	var zone := ""                     # the part of the scene they are in, with a mood and words of its own
 	var nerve := 1.0                   # below 1 is easily frightened
 	var knows := false                 # has seen what they do
 	var threat := Vector2.INF
@@ -92,6 +93,8 @@ var _mood_n := [0, 0, 0, 0]
 var _alarmed := 0.0
 var _it_is_real := false               # somebody here has seen what they do
 var _taken := {}                       # place -> who
+var _zones := {}                       # name -> {at, reach, floor, words}
+var _silent := {}                      # zone -> until when nobody there says a word
 
 
 ## `kept`: what keep() gave at the end of an earlier scene.
@@ -113,6 +116,8 @@ func setup(lib, parts: Dictionary, scene: Dictionary, seed_: int, kept := {}) ->
 				"serve": q.get("serve", [8, 14]), "who": [], "next": 0.0}
 	for a in town.get("away", []):
 		_away.append(_v(a))
+	for z in town.get("zones", []):
+		_zones[z.name] = {"at": _v(z.at), "reach": float(z.reach), "floor": float(z.get("floor", 0.0)), "words": z.get("words", z.name)}
 	_days = _d.days.duplicate(true)
 	_days.merge(town.get("days", {}), true)
 	parts["people"] = self
@@ -189,7 +194,7 @@ func _new(id: String, at: Vector2, look := {}) -> Person:
 	var p := Person.new()
 	if id == "" or by_id.has(id):
 		_made += 1
-		id = "p%d" % _made
+		id = "p_%d" % _made  # never "p1": players are called that
 	p.id = id
 	p.at = at
 	p.last = at
@@ -328,9 +333,12 @@ func _live(p: Person, dt: float, looks: bool) -> void:
 		return
 	if looks and p.state != "inside":
 		_look(p)
+		p.zone = _zone(p.at)
+	var least: float = maxf(p.floor_, _zones[p.zone].floor) if p.zone != "" else p.floor_
+	p.fear = maxf(p.fear, least)
 	# Fear wears off
-	if time - p.threat_at > _d.fear.holds and p.fear > p.floor_:
-		p.fear = maxf(p.floor_, p.fear - _d.fear.wears_off * dt * (0.5 if p.bitten else 1.0))
+	if time - p.threat_at > _d.fear.holds and p.fear > least:
+		p.fear = maxf(least, p.fear - _d.fear.wears_off * dt * (0.5 if p.bitten else 1.0))
 	var mood := _mood(p)
 	if mood != p.mood:
 		_changes(p, mood)
@@ -345,6 +353,19 @@ func _live(p: Person, dt: float, looks: bool) -> void:
 		p.fallen = 0.0
 		p.goes = false
 	_think(p, dt)
+
+
+## The first zone that holds a place. Smaller ones stand before larger ones in the scene.
+func _zone(at: Vector2) -> String:
+	for n in _zones:
+		if at.distance_squared_to(_zones[n].at) < _zones[n].reach * _zones[n].reach:
+			return n
+	return ""
+
+
+## For so long nobody in that zone speaks by themselves. What the scene has them say goes on.
+func silence(zone: String, seconds: float) -> void:
+	_silent[zone] = time + seconds
 
 
 ## With a step between up and down, so that nobody flickers from one mood to the other.
@@ -646,7 +667,7 @@ func _day(p: Person) -> void:
 	if p.until <= 0.0:
 		_begin_step(p, s)
 	match s.do:
-		"queue":
+		"queue" when _queues.has(s.at):
 			_stand_in_queue(p, s)
 		"bus":
 			_wait_for_bus(p, s)
@@ -1394,7 +1415,7 @@ func make_way(at: Vector2, nose: Vector2) -> void:
 
 # --- A copy, for when a stretch begins again -------------------------------------------------------------------------
 
-const KEPT := ["time", "fates", "count", "_n", "_made", "_homes", "_queues", "_next_come", "_said", "_shown", "_next_scream", "_mood_n", "_alarmed", "_it_is_real", "_taken"]
+const KEPT := ["time", "fates", "count", "_n", "_made", "_homes", "_queues", "_next_come", "_said", "_shown", "_next_scream", "_mood_n", "_alarmed", "_it_is_real", "_taken", "_silent"]
 
 
 ## The fields of a person or a car as plain values.
@@ -1447,10 +1468,10 @@ func put_back(from: Dictionary) -> void:
 
 # --- For the scene's course ------------------------------------------------------------------------------------------
 
-## {"walk": place, "fear": 0..100, "floor": 0..100, "day": name, "says": [Russian, English], "act": movement, "falls": seconds}
-func tell(who: String, what: Dictionary) -> void:
+## `near`: [x, z, metres], only those there. {"walk": place, "fear": 0..100, "floor": 0..100, "day": name, "says": [Russian, English], "act": movement, "falls": seconds}
+func tell(who: String, what: Dictionary, near := []) -> void:
 	for p: Person in all.duplicate():
-		if who != "all" and p.id != who:
+		if who != "all" and p.id != who or not near.is_empty() and p.at.distance_to(Vector2(near[0], near[1])) > near[2]:
 			continue
 		if what.has("floor"):
 			p.floor_ = float(what.floor)
@@ -1489,7 +1510,7 @@ func bring(n: int, at, day: String, fear := 0.0) -> void:
 # --- Words above heads -----------------------------------------------------------------------------------------------
 
 func _chat(p: Person, where := "") -> void:
-	if time < p.next_say or p.speed > 0.4:
+	if time < p.next_say or p.speed > 0.4 or time < _silent.get(p.zone, 0.0):
 		return
 	p.next_say = time + _between(_d.words.again[p.mood])
 	_loud(p, _d.loud.talk, 1.5)
@@ -1497,14 +1518,18 @@ func _chat(p: Person, where := "") -> void:
 		if _heroes_near(p.at, _d.words.far):
 			_say(p, _pick(p.lines))
 		return
-	var pools: Dictionary = _words.get(["calm", "uneasy", "afraid", "panic"][p.mood], {})
+	var pools = _words.get(["calm", "uneasy", "afraid", "panic"][p.mood], {})
+	if pools is Array:
+		pools = {"any": pools}
+	if p.zone != "" and pools.has(_zones[p.zone].words) and not pools.has(where):
+		where = _zones[p.zone].words
 	_from(p, pools.get(where, pools.get("any", [])) if _dice.randf() < 0.65 else pools.get("any", []))
 
 
 ## A line for a moment: "knock", "bitten", "driver"... Only near a player, and not too many at once.
 func says(id: String, pool: String, sure := false, at := Vector2.INF) -> void:
 	var p: Person = by_id.get(id)
-	if p == null or not sure and time < p.next_say:
+	if p == null or not sure and time < p.next_say or time < _silent.get(p.zone, 0.0) and p.mood < PANIC:
 		return
 	p.next_say = time + _between(_d.words.again[p.mood])
 	var from = _words.get(pool, [])

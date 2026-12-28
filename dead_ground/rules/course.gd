@@ -201,7 +201,7 @@ static func _talk(w, dt: float) -> void:
 		var speaker: String = who.id if line[0] == "me" else line[0]
 		var called: String = who.name if line[0] == "me" else w.words.get("names", {}).get(line[0], "")
 		for h in hear:
-			w.tell(h.id, {"kind": "say", "who": speaker, "name": called, "how": line[1] if line[1] != "" else "text", "text": text, "seconds": snappedf(seconds, 0.1),
+			w.tell(h.id, {"kind": "say", "under": fill(w, line[3], who) if line.size() > 3 else "", "who": speaker, "name": called, "how": line[1] if line[1] != "" else "text", "text": text, "seconds": snappedf(seconds, 0.1),
 				"at": t.at if t.at != null else w.plain(h.at), "off": 0.0})
 
 

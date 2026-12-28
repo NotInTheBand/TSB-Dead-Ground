@@ -1,0 +1,17 @@
+{
+"talks": {
+  "radio": [["net_1", "radio", "...all stations, all stations, say again your last..."], ["net_2", "radio", "...did they cross the line? Did anybody see them cross..."], ["net_3", "radio", "...nobody crossed. It's a riot, they're saying, at the hospital..."], ["net_1", "radio", "...who is in charge of the bridge? Who is..."], ["net_4", "radio", "...they get up again, I'm telling you, they..."], ["net_3", "radio", "...get OFF this net..."]],
+  "decide": [["me", "near", "Base will know. It's straight south."]],
+  "decide_2": [["p2", "near", "North's on the way. Ask them first."]],
+  "hollis": [["hollis", "near", "If you've come for news, I was going to ask you."], ["hollis", "near", "If it's them, nobody told them either. Their post across the valley looks as lost as we do."], ["hollis", "near", "Phones went at nine. The radio's worse than nothing."], ["hollis", "near", "Echo's got the big mast. South-east, through the town. If anybody can raise the base, they can."], ["hollis", "near", "Tell Marsh he still owes me a generator."]],
+  "gate_book": [["amory", "near", "Names, please. Everybody goes in the book."], ["amory", "near", "{p1}."]],
+  "gate_book_2": [["amory", "near", "{p2}."]],
+  "gate_book_3": [["amory", "near", "{p3}."]],
+  "gate_book_4": [["amory", "near", "{p4}."]],
+  "gate_book_end": [["amory", "near", "Right. You exist."]],
+  "man": [["man", "shout", "Don't touch me. Please. Don't touch me."], ["man", "near", "They bit me. They bit me. Look."], ["crowd", "near", "Is he drunk?"], ["man", "near", "I had her by the hand."], ["man", "near", "They bit me, and I let go."], ["man", "near", "My daughter. I let go of her hand."], ["crowd", "near", "Somebody ring for somebody."], ["crowd", "near", "Ring how?"]],
+  "nina": [["nina", "near", "Дай руку. Give me your hand. I'm here."]]
+},
+"goals": {"radio": "Turn it off", "north": "Ask at OP North", "echo": "Get to OP Echo"},
+"names": {"hollis": "Hollis", "amory": "Amory", "man": "", "nina": "Nina", "crowd": ""}
+}
