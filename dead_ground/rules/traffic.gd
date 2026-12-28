@@ -30,6 +30,7 @@ class Car:
 	var cold := 0.0                    # seconds it takes to start, if not as long as others of its kind
 	var turns := 0.0                   # when the starter is heard again
 	var engine := false
+	var dark := false			# the headlights are switched off, by a player
 	var doors := false
 	var horn := 0.0                    # sounds until then
 	var alarm := false                 # has one
@@ -1150,10 +1151,14 @@ func _crash(c: Car, o: Car, speed: float) -> void:
 	_stand(c)
 	var noise: float = _d.loud.crash
 	_noise("crash", c.at + c.nose * c.half, noise, c.id)
-	c.crashed = _time
-	o.crashed = _time
-	hit(c.id, speed * _d.crash_hurt)
-	hit(o.id, speed * _d.crash_hurt)
+	for x in [c, o]:
+		# a player's car comes out of a bump with a dent. Several in one moment, while both try to get past, are one
+		var hurt: float = speed * _d.crash_hurt
+		if x.hero:
+			hurt = minf(hurt * 0.5, 18.0) if _time - x.crashed > 4.0 else 0.0
+		x.crashed = _time
+		if hurt > 0.0:
+			hit(x.id, hurt)
 	c.speed = 0.0
 	if o.mode == "drive":
 		_stand(o)
@@ -1459,7 +1464,7 @@ func seen(id: String) -> Dictionary:
 	var c: Car = cars.get(id)
 	if c == null:
 		return {}
-	return {"kind": "car", "look": c.look, "at": c.at, "facing": c.facing, "speed": c.speed, "state": c.state, "engine": c.engine,
+	return {"kind": "car", "look": c.look, "at": c.at, "facing": c.facing, "speed": c.speed, "state": c.state, "engine": c.engine, "lights": c.engine and not c.dark,
 			"doors": c.doors, "alarm": _time < c.alarm_until, "horn": _time < c.horn, "sits": _sits(c),
 			"name": _d.kinds[c.kind].label, "players": c.players, "lacks": c.needs != "", "brakes": c.mode == "drive" and c.allowed < c.speed - 0.3}
 
@@ -1538,6 +1543,8 @@ func start(who: String) -> String:
 	var c := _driven_by(who)
 	if c == null:
 		return "You aren't at the wheel."
+	if c.state == "burnt":
+		return "This car is finished. Get out and walk"
 	if c.engine and c.mode != "off" and c.mode != "parked":
 		return ""
 	if not c.fuel:

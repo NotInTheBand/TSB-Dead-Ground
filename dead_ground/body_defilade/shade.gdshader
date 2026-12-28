@@ -15,6 +15,7 @@ uniform float low = 0.0;	// height of the ground at the person
 
 uniform float strong = 1.0;
 
+const float NIGHT = 0.8;	// how light the whole is at night, whatever the game's own day is like
 const float MEAN = 0.3;		// how light the Yard's things are on average. The tones are made for that
 
 vec3 place(vec2 uv, mat4 back, mat4 to_world) {
@@ -82,8 +83,8 @@ void fragment() {
 	if (up > 2.2 && n.y > 0.3) {
 		live *= 1.0 - house.g;		// nobody looks at a roof from the street
 	}
-	if (live > 0.996) {
-		discard;		// what is looked at is the game's own picture, untouched
+	if (live > 0.996 && night_on < 0.5) {
+		discard;		// by day, what is looked at is the game's own picture, untouched
 	}
 	float known = max(sight_seen_before(at), wall ? sight_seen_before(at + n.xz * 0.45) : 0.0);
 	if (up > 2.2) {
@@ -99,6 +100,14 @@ void fragment() {
 	vec3 c = from_given(textureLod(screen, SCREEN_UV, 1.0).rgb) / much;
 	float grey = max(dot(c, vec3(0.3, 0.59, 0.11)), 0.001);
 	c *= pow(grey / MEAN, 0.72) * MEAN / grey;
-	ALBEDO = to_give(sight_shade(c, c, 0.0, known) * clamp(much, 0.4, 1.3) * strong * COOL);
-	ALPHA = 1.0 - live;
+	if (night_on > 0.5) {
+		// The game has only day. So what is looked at gets the Yard's night: dim and cool, or warm in the light of a torch
+		vec3 light = night_light(at);
+		vec3 now = night_shade(c, vec3(0.0)) * 1.15 * (1.0 - 0.7 * min(light.g, 1.0)) + c * light * 1.2 / COOL;
+		ALBEDO = to_give(sight_shade(c, now, live, known) * NIGHT * strong * COOL);
+		ALPHA = 1.0;
+	} else {
+		ALBEDO = to_give(sight_shade(c, c, 0.0, known) * clamp(much, 0.4, 1.3) * strong * COOL);
+		ALPHA = 1.0 - live;
+	}
 }

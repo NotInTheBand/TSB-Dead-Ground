@@ -50,12 +50,13 @@ func _go() -> void:
 	_press(mouse, MOUSE_BUTTON_WHEEL_UP)
 	await _frames(2)
 	_ok("wheel comes nearer", yard.picture.zoom < z)
+	var was: Vector2 = yard.picture.spot
 	_key(KEY_D, true)
 	await _secs(0.2)
 	_key(KEY_D, false, true)
 	await _secs(0.5)
 	var free: Vector2 = yard.picture.spot
-	_ok("D moves the camera", free.x - _at().x > 2.0 and yard.hand.follows == "")
+	_ok("D moves the camera", free.x - was.x > 2.0 and yard.hand.follows == "")
 	from = _at()
 	_press(_on(from + Vector2(0, 1.5)), MOUSE_BUTTON_RIGHT)
 	await _secs(1.2)
@@ -89,6 +90,30 @@ func _go() -> void:
 	_keep("nobody")
 	await _secs(0.8)
 	_ok("nobody chosen, nobody goes", _at().distance_to(from) < 0.2)
+	# a throw shows where it lands, and the pistol fills itself up while nobody is about
+	_press(_on(_at(), 0.9), MOUSE_BUTTON_LEFT)
+	var own: Dictionary = yard.world.s.heroes.p1
+	own.bag[0] = {"thing": "bottle", "count": 1}
+	own.bag[1] = {"thing": "pistol_rounds", "count": 8}
+	own.weapon = {"id": "pistol", "rounds": 3}
+	await _secs(0.3)
+	yard.screen.ask("throw", 0)
+	var to := _at() + Vector2(4.5, 1.0)
+	_move(_on(to))
+	await _secs(0.4)
+	_keep("throw")
+	var aim = yard.picture.effects._aim
+	_ok("a throw shows where it lands", aim != null and aim.visible)
+	var lands := Vector2(aim.get_child(aim.get_child_count() - 1).position.x, aim.get_child(aim.get_child_count() - 1).position.z)
+	_press(_on(to), MOUSE_BUTTON_LEFT)
+	await _secs(0.15)
+	_ok("and it lands there", not yard.world.s.flying.is_empty() and yard.world.s.flying[0].at.distance_to(lands) < 0.5)
+	await _secs(0.3)
+	_ok("then the ring is gone", not aim.visible)
+	await _secs(6.0)
+	_ok("the pistol is full again (%d)" % own.weapon.rounds, own.weapon.rounds > 3)
+	_press(Vector2(300, 120), MOUSE_BUTTON_LEFT)
+	await _frames(3)
 	# a box around them
 	var mid := _on(_at(), 0.9)
 	_button(mid - Vector2(60, 70), MOUSE_BUTTON_LEFT, true)
@@ -152,7 +177,7 @@ func _go() -> void:
 	_press(Vector2(1000, 330), MOUSE_BUTTON_RIGHT)
 	await _secs(1.0)
 	_ok("looks where it walks", absf(angle_difference(yard.world.view("p1").me.facing, -PI / 2)) > 0.6)
-	_move(Vector2(640, 40))
+	_move(Vector2(640, 200))		# not on the goals: over a plate nobody looks
 	_key(KEY_CTRL, true)
 	await _secs(1.5)
 	_ok("Ctrl looks to the pointer", absf(angle_difference(yard.world.view("p1").me.facing, -PI / 2)) < 0.9)

@@ -115,7 +115,7 @@ static func do(w, all: Array, who: String) -> void:
 		elif d.has("goal"):
 			if not w.s.goals.any(func(g): return g.id == d.goal):
 				w.s.goals.append({"id": d.goal, "text": d.get("text", w.words.get("goals", {}).get(d.goal, d.goal)), "done": false})
-				for k in ["at", "by", "spot", "spot_after"]:
+				for k in ["at", "by", "open", "spot", "spot_after"]:
 					if d.has(k):
 						w.s.goals[-1][k] = d[k]
 				w.tell_all({"kind": "goal", "id": d.goal})
@@ -226,7 +226,7 @@ static func _pass_by(w) -> void:
 				var q = g.by[n + 1] if n + 1 < g.by.size() else g.get("at")
 				if q is Array and q.size() == 2 and q.all(func(x): return x is float or x is int):
 					var on := Vector2(q[0], q[1])
-					if w.s.heroes.values().any(func(h): return h.state == "up" and h.at.distance_to(on) < at.distance_to(on) - 2.0 and h.at.distance_to(at) < 30.0 and w.body.sees(h.at, on)):
+					if w.s.heroes.values().any(func(h): return h.state == "up" and h.at.distance_to(on) < at.distance_to(on) - 2.0 and (h.at.distance_to(at) < 30.0 and w.body.sees(h.at, on) or g.get("open", false))):
 						g.passed = n + 1
 						break
 

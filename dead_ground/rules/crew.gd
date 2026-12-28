@@ -570,7 +570,7 @@ func order(_w2, h: Dictionary, what: Dictionary) -> Dictionary:
 					return {"no": "Where to?"}
 				to = hired.places(who, to)
 				what.at = to.get(h.id, what.at)
-			elif not world.is_foe(target):
+			elif not world.is_foe(target) and not (world.is_body(target) and h.seen.has(target)):
 				return {"no": "You don't see that"}
 			how = "hold" if do == "go" else do
 		"look":

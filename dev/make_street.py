@@ -269,7 +269,7 @@ lights = [{"id": f"street_{z}", "kind": "lamp", "at": [x + 1.25, z], "high": 5.3
 lights += [{"id": "window_4_light", "kind": "window", "at": [7.3, 45], "high": 4.7, "reach": 9},
     {"id": "stove_1_light", "kind": "fire", "at": [17.0, 106], "high": 0.9, "reach": 8}, {"id": "stove_2_light", "kind": "fire", "at": [-7.0, 198.6], "high": 0.9, "reach": 8}]
 
-STREET = {"goal": "street", "at": [0, 188]}
+STREET = {"goal": "street", "at": [0, 188], "by": [[-0.7, 17]]}		# out of the yard first
 inside = lambda id: {"enters": ["any", id]}
 scene = {
     "id": "cooper_street", "name": "Bondarnaya Street", "size": [-46, -22, 46, 216], "light": {"hour": 17.5, "dark": 0.45, "night": True}, "lights": lights,
@@ -306,7 +306,7 @@ scene = {
         {"id": "sheet", "when": {"flag": "sheet"}, "do": [{"rise": "number_35"}, {"talk": "sheet"}]},
         {"id": "ilka", "when": inside("under_window"), "do": [{"talk": "ilka", "at": [8, 45], "hear": 18}]},
         {"id": "ilka_heard", "when": {"talk_over": "ilka"}, "do": [{"flag": "ilka_heard"}, {"goal": "ilka", "at": [0, 198.8]}, {"talk": "ilka_offer", "at": [8, 45], "hear": 18},
-            {"offer": "jar", "label": "Ask Lidia to drop a jar", "do": [{"noise": ["glass", -6, 62]}]}]},
+            {"offer": "jar", "label": "Ask Lidia to drop a jar (the noise draws them)", "do": [{"noise": ["glass", -6, 62]}]}]},
         # Three moments that turn one round. Each is heard first, and there is time to go another way.
         # A door bangs in the west, and those from the back lane come through between No. 4 and No. 6 and go to it
         {"id": "alley", "when": inside("sees_alley"), "do": [{"sound": ["door", -19, 53.5], "loud": 90}, {"talk": "alley", "at": [8, 54.5], "hear": 45},

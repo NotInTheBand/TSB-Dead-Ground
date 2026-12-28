@@ -314,7 +314,7 @@ static func _orders(w, h: Dictionary, hand) -> Array:
 					state = "on"
 					why = ""
 			"quiet":
-				if up and h.stance == "creep":
+				if up and (h.stance == "creep" if h.get("car", "") == "" else w.guests.any(func(g): return g.has_method("lights_on") and g.lights_on(h))):
 					state = "on"
 		out.append({"id": id, "state": state, "why": why})
 	return out

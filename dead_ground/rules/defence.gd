@@ -40,7 +40,7 @@ func setup(w, town_, crew_) -> void:
 	for name in d.sides:
 		for id in d.sides[name].get("men", []):
 			rounds[id] = int(int(d.get("rounds", 14)) * _level("rounds"))
-	w.s.defence = {"sides": sides, "boxes": int(d.get("boxes", {}).get("many", 0)), "carries": {}, "doing": {}, "rounds": rounds, "hold": false, "shots": 0, "horn": false, "beep": 0.0,
+	w.s.defence = {"sides": sides, "boxes": int(d.get("boxes", {}).get("many", 0)), "carries": {}, "doing": {}, "shuts": {}, "rounds": rounds, "hold": false, "shots": 0, "horn": false, "beep": 0.0,
 		"medic": {"is": "", "to": "", "told": false, "saw": {}, "gap": 0}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}, "cranked": 0.0, "errands": {}}
 	w.saved.defence = w.s.defence.duplicate(true)      # the world made its first copy before we were there
 	crew.may_fire = _may_fire
@@ -75,6 +75,7 @@ func tick(w, dt: float) -> void:
 	var m: Dictionary = w.s.defence
 	_hands(m)
 	_horn(m, dt)
+	_come_in_and_shut(m)
 	if d.has("medic"):
 		_medic(m.medic)
 	_ram(m)
@@ -168,10 +169,51 @@ func own_goals(h: Dictionary) -> Array:
 	for name in _to_shut(m):
 		# beside it, on our side: whoever stands at the mark mustn't stand in the way
 		var door: Dictionary = _w.s.doors[d.sides[name].door]
-		out.append({"id": "shut_" + name, "text": words.get("goals", {}).get("shut", ""), "done": false, "at": _w.plain(door.at.move_toward(_w.from_plain(d.sides[name].box), 2.2))})
+		out.append({"id": "shut_" + name, "text": words.get("goals", {}).get("shut", ""), "done": false, "at": _w.plain(_shut_mark(name, door))})
 	if m.horn and words.get("goals", {}).has("horn"):
 		out.append({"id": "horn", "text": words.goals.horn, "done": false, "at": _w.plain(_w.from_plain(d.horn.at))})
 	return out + _box_goal(h, m)
+
+
+## Whoever stands before the gate comes in first and shuts it from there, or they would shut themselves out.
+func _shut(w, h: Dictionary, name: String, run: bool) -> String:
+	var id: String = d.sides[name].door
+	if not _is_before(name, h.at):
+		return w.hero.wish(w, h, {"do": "use", "target": id, "how": "close", "run": run})
+	h.doing = {}
+	h.want = {"kind": "go", "at": _shut_mark(name, w.s.doors[id]), "run": run == true}		# not as a wish, or it would mean the gate again
+	w.s.defence.shuts[h.id] = name
+	return ""
+
+
+func _come_in_and_shut(m: Dictionary) -> void:
+	for id in m.shuts.keys():
+		var h = _w.s.heroes.get(id)
+		var name: String = m.shuts[id]
+		var door = _w.s.doors.get(d.sides.get(name, {}).get("door", ""))
+		if h == null or door == null or not door.open or h.state != "up":
+			m.shuts.erase(id)
+		elif h.at.distance_to(_shut_mark(name, door)) < 1.0:
+			m.shuts.erase(id)
+			_w.hero.wish(_w, h, {"do": "use", "target": d.sides[name].door, "how": "close"})
+		elif h.want.get("kind", "") != "go":
+			m.shuts.erase(id)
+
+
+## On the side from which they come?
+func _is_before(name: String, at: Vector2) -> bool:
+	var door: Dictionary = _w.s.doors[d.sides[name].door]
+	var along: Vector2 = door.to - door.from
+	return along.cross(at - door.from) * along.cross(_w.from_plain(d.sides[name].box) - door.from) < 0.0
+
+
+## A heavy gate opens by itself only for whoever comes home (asked by things.gd).
+func opens_for(h: Dictionary, id: String) -> bool:
+	return d.sides.keys().any(func(name): return d.sides[name].get("door", "") == id and _is_before(name, h.at))
+
+
+func _shut_mark(name: String, door: Dictionary) -> Vector2:
+	return door.at.move_toward(_w.from_plain(d.sides[name].box), 2.2)
 
 
 ## The sides whose gate stands open although they are coming.
@@ -262,13 +304,21 @@ func _things(h: Dictionary) -> Array:
 
 
 func wish(w, h: Dictionary, what: Dictionary):
+	if what.get("do", "") in ["go", "hold", "attack", "use"]:
+		w.s.defence.shuts.erase(h.id)
 	if what.get("do", "") == "go" and h.state == "up" and h.get("car", "") == "":
-		# a gate of wire is thin: a click near one that has to be shut means it
+		# a gate of wire is thin: a click near one that has to be shut means it, and so does one on its mark
 		for name in _to_shut(w.s.defence):
 			var door: Dictionary = w.s.doors[d.sides[name].door]
-			var to: Vector2 = what.get("at", Vector2.INF)
-			if h.doors.has(d.sides[name].door) and to.is_finite() and to.distance_to(Geometry2D.get_closest_point_to_segment(to, door.from, door.to)) < 1.6 and h.at.distance_to(door.at) < 25.0:
-				return w.hero.wish(w, h, {"do": "use", "target": d.sides[name].door, "how": "close", "run": what.get("run", false)})
+			var at = what.get("at")		# the window sends [x, z]
+			var to: Vector2 = at if at is Vector2 else Vector2(at[0], at[1]) if at is Array and at.size() == 2 else Vector2.INF
+			if h.doors.has(d.sides[name].door) and to.is_finite() and h.at.distance_to(door.at) < 60.0 \
+					and (to.distance_to(Geometry2D.get_closest_point_to_segment(to, door.from, door.to)) < 1.6 or to.distance_to(_shut_mark(name, door)) < 1.2):
+				return _shut(w, h, name, what.get("run", false))
+	if what.get("do", "") == "use" and what.get("how", "") in ["", "close"] and h.state == "up" and h.doing.is_empty():
+		for name in _to_shut(w.s.defence):
+			if what.get("target", "") == d.sides[name].door and _is_before(name, h.at):
+				return _shut(w, h, name, what.get("run", false))
 	if what.get("do", "") == "use" and what.get("how", "") in ["", "open"] and w.s.defence.press and not w.s.flags.has("east"):
 		# a click from afar on the sign of a shut gate goes there. Only whoever stands at it opens it, while they come
 		for name in d.sides:

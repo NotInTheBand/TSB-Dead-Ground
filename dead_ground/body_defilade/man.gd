@@ -19,6 +19,7 @@ var facing := 0.0
 var goal := Vector2.INF
 var going := false
 var shown := true
+var for_dead := false         # he only lies there in place of a dead one
 var arms := false             # whether we move them now
 var act := "stand"
 var act_left := 0.0
@@ -76,7 +77,7 @@ func stand_at(where: Vector2, angle: float) -> void:
 	_turning = false
 	_push = Vector2.ZERO
 	var s = body_of()
-	if s == null:
+	if s == null or s.dead:             # dead since before the save: he stays as he fell
 		return
 	s.halt()
 	var d := Vector2.from_angle(angle)

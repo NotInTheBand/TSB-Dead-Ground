@@ -107,7 +107,7 @@
  "crew": {
   "words": "echo_words",
   "hits": 0.25,
-  "levels": {"easy": {"send": 0.45, "awake": 6, "awake_more": 3, "hits": 1.5, "hurts": 0.4}, "normal": {"send": 0.65, "awake": 10, "awake_more": 4, "hits": 1.2, "hurts": 0.7}},
+  "levels": {"easy": {"send": 0.45, "awake": 6, "awake_more": 3, "hits": 1.5, "hurts": 0.4}, "normal": {"send": 0.55, "awake": 8, "awake_more": 3, "hits": 1.2, "hurts": 0.7}},
   "points": {"gate_town": [-32, -4], "watch_post": [-28, -13], "yard": [-8, 9]},
   "folk": {"marsh": {"at": [-21, 2], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "doyle": {"at": [-35.5, -7], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier", "weapon": "hands"}}, "gate_1": {"at": [-29.5, -9], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "gate_2": {"at": [-30.5, 2.5], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "corner_1": {"at": [-26.5, -12], "side": "west", "facing": 3.6, "look": {"clothes": "soldier"}}, "corner_2": {"at": [-25, -14.5], "side": "west", "facing": 3.8, "look": {"clothes": "soldier"}}, "wire_1": {"at": [-26.5, 11], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "wire_2": {"at": [-25.5, 14], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "south_1": {"at": [28, 9.5], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}, "south_2": {"at": [26.5, 14], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}}
  },
@@ -133,6 +133,7 @@
   {"id": "one_of_ours", "when": {"after": 30, "from": "horn"}, "do": [{"come": [{"id": "near_1", "at": [-16, 21.5], "to": "player", "look": {"clothes": "coat_green"}}]}, {"noise": ["scream", -16, 21], "loud": 30}]},
   {"id": "another", "when": {"after": 64, "from": "many"}, "do": [{"come": [{"id": "near_2", "at": [-14, -21], "to": "player", "look": {"clothes": "soldier"}}]}, {"noise": ["scream", -14, -21], "loud": 30}]},
   {"id": "alone", "when": {"after": 16, "from": "pause"}, "do": [{"come": [{"id": "lone", "at": [-33, 19], "to": "player", "look": {"clothes": "coat_brown"}}]}, {"noise": ["scream", -30, 16], "loud": 40}]},
+  {"id": "alone_easy", "when": {"after": 21, "from": "pause", "level": ["easy"]}, "do": [{"come": [{"id": "lone_2", "at": [-31, 23], "to": "player", "look": {"clothes": "work_blue"}}, {"id": "lone_3", "at": [-14, 24], "to": "player", "look": {"clothes": "coat_green"}}]}, {"noise": ["scream", -16, 22], "loud": 40}]},
   {"id": "many", "when": {"after": 32, "from": "pause"}, "do": [{"goal_says": "hold", "text": "Hold Echo: many come to the gate", "at": [-28, -3]}, {"send": 10, "each_more": 3, "from": [[-74, -8], [-76, -2], [-72, -14]], "to": [-26, -4], "within": 14}]},
   {"id": "many_more", "when": {"after": 0, "from": "many", "sounds": true}, "do": [{"send": 12, "from": [[-74, -8], [-76, -2], [-72, -14], [-62, -28], [-58, -34]], "to": [-26, -4], "within": 70}]},
   {"id": "behind", "when": {"after": 40, "from": "many"}, "do": [{"send": 9, "each_more": 3, "from": [[-62, -28], [-58, -34]], "to": [-25, -13], "within": 12}, {"medic": "turns"}, {"goal_says": "hold", "text": "Hold Echo: they are at the gate and at the corner", "at": [-25, -9]}]},

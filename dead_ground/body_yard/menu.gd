@@ -27,6 +27,9 @@ const LEVELS := [
 	["hard", "Hard", "Every noise counts, and one grab too many is the end. For whoever knows the street."],
 ]
 
+## Whoever gives no name gets one, so that the radio has something to call.
+const NAMELESS := {"p1": "Tolley", "p2": "Rudd", "p3": "Keene", "p4": "Ansell"}
+
 var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "leans": false, "edge": false, "orders": false, "level": "easy", "ears": true, "scene": ""}
 
 var guest := false		# somebody else hosts, and so chooses the level
@@ -164,7 +167,7 @@ func start_page() -> void:
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var e := LineEdit.new()
 	e.text = set.name
-	e.placeholder_text = "As it stands on the card"
+	e.placeholder_text = "Empty: you are Tolley"
 	e.max_length = 24
 	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	e.add_theme_font_size_override("font_size", int(16 * _t()))
@@ -313,10 +316,10 @@ func end_page(over: Dictionary, me: String, again := "Again", next := "") -> voi
 	_say((card if through and card != "" else "You are through" if through else "Nobody answered").to_upper(), 32)
 	for t in [over.get("sub", ""), over.get("came", "")]:
 		if str(t) != "":
-			_say(str(t).replace("{me}", set.name if set.name != "" else "You"), 17, INK)
+			_say(str(t).replace("{me}", set.name if set.name != "" else str(NAMELESS.get(me, "Tolley"))), 17, INK)
 	var s: int = int(c.get("seconds", 0))
 	if next == "":
-		_say("That's all there is for now." if through else "It is over here.", 14, SOFT)
+		_say("That's all there is for now. It can go another way next time." if through else "It is over here.", 14, SOFT)
 	var lines := [["Time", "%d min %02d s" % [s / 60, s % 60]], ["Shots", _num(c, "shots")], ["Put to rest", _num(c, "ours")], ["Things found", _num(c, "found")], ["Rubles earned", _num(c, "earned")], ["Men hired", _num(c, "hired")]].filter(func(l): return l[1] != "0")
 	var down = c.get("down", {})
 	if down is Dictionary and int(down.get(me, 0)) > 0:
@@ -332,8 +335,6 @@ func end_page(over: Dictionary, me: String, again := "Again", next := "") -> voi
 		_say(l[0], 17, SOFT, row)
 		var v := _say(l[1], 17, INK, row)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if int(c.get("shots", 0)) + int(c.get("ours", 0)) > 0:
-		_say("What would you do differently next time?", 15, Color("#c9d6a0"))
 	if next != "":
 		_button("Go on: " + next, true, func(): onward.emit(), _in).grab_focus.call_deferred()
 		_button(again, false, func(): started.emit(), _in)

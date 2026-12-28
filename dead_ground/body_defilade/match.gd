@@ -46,6 +46,11 @@ func land(scene: Dictionary, data: Dictionary) -> Dictionary:
 	if _heroes.is_empty():
 		return {"no": "Nobody is there to play."}
 	_infected = _living(box.men(str(data.get("infected", ""))))
+	# it is always night in Dead Ground, unless a scenario says otherwise
+	scene = scene.duplicate(true)
+	var light: Dictionary = scene.get("light", {})
+	light.night = data.get("night", true) == true
+	scene.light = light
 	return lib.of("body_defilade/scene_from_map").fill(names, scene, _offset)
 
 
@@ -61,6 +66,7 @@ func make(scene: Dictionary, players: Array, seed_: int, level := "hard", loads 
 	for i in players.size():
 		heroes[players[i].id] = _heroes[i].man
 	body = lib.of("body_defilade/body").new()
+	body.from_save = loads
 	body.setup(lib, names, names.game(), _offset, heroes, _infected, scene)
 	var of_game: Dictionary = lib.of("body_defilade/scene_from_map").doors_of(names)
 	for id in body.doors:

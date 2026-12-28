@@ -69,7 +69,7 @@ func begin(lib_, box_, about: Dictionary) -> String:
 	if land.has("no"):
 		return land.no
 	made.first(about.seat)       # alone for now: only the one who plays
-	var got = made.make(land, [{"id": player, "name": str(about.seats.get(about.seat, "You")), "role": str(about.data.get("role", "driver"))}], int(about.data.get("seed", 1)), lib.of("together/box_link").level_of(about.data))
+	var got = made.make(land, [{"id": player, "name": str(about.seats.get(about.seat, "Tolley")), "role": str(about.data.get("role", "driver"))}], int(about.data.get("seed", 1)), lib.of("together/box_link").level_of(about.data))
 	if got is String:
 		return got
 	show_match(lib_, box_, made, about.data)
@@ -107,9 +107,12 @@ func show_match(lib_, box_, made, data_: Dictionary, shade := {}) -> void:
 	_over.add_child(voices)
 	view_part.setup(lib, names, body, scene, voices, self)
 	sight = lib.of("body_defilade/sight").new()
+	sight.night = scene.get("light", {}).get("night", false) == true
+	_dim(sight.night)
 	sight.setup(self, lib, names, body, scene.size)
 	sight.on = false
 	ghosts = lib.of("body_defilade/ghosts").new()
+	ghosts.night = sight.night
 	ghosts.setup(self, lib, names, body)
 	screen = lib.of("screen/screen").new()
 	_over.add_child(screen)
@@ -154,6 +157,7 @@ func _make_pointer() -> void:
 var _melee_was = null
 var _guards_was = null
 var _fog_was := []
+var _lights_were := []       # [light, how strong its shadows were]
 
 
 ## The game's own fog knows nothing of our rules, so it sleeps meanwhile.
@@ -200,6 +204,7 @@ func went_on() -> void:
 	if not world.over.is_empty() and not is_told:
 		is_told = true
 		running = false
+		body.up_with_the_living()
 		box.set_value(str(data.get("tells", "dead_ground_done")), true)
 
 
@@ -260,7 +265,7 @@ func _process(dt: float) -> void:
 	view_part.frame(dt)
 	screen.edge.frame(body.game.camera, view_part.way.low, body.offset, view_part.way)
 	screen.map.show_camera(view_part.in_picture())
-	sight.frame(dt, _eyes(view_part.me))
+	sight.frame(dt, _eyes(view_part.me), _torches())
 	ghosts.frame(dt, sight)
 	body.keep_doors()
 
@@ -268,10 +273,38 @@ func _process(dt: float) -> void:
 ## Whoever sees for this player, the own person first, where the picture shows them.
 func _eyes(me: Vector2) -> Array:
 	var how: Dictionary = view.me.sight
-	var out := [{"at": me, "facing": body.facing(player), "wide": how.wide, "far": how.far if view.me.state != "dead" else 1.5, "near": how.near}]
+	var out := [{"at": me, "facing": body.facing(player), "wide": how.wide, "far": how.far if view.me.state != "dead" else 1.5, "near": how.near,
+		"most": how.get("most", 0.0) if view.me.state != "dead" else 0.0}]
 	for e in view.get("eyes", []).slice(1):
 		out.append({"at": body.where(e.who) if body.men.has(e.who) else Vector2(e.x, e.z), "facing": e.look, "wide": e.width, "far": e.far, "near": e.ear})
 	return out
+
+
+## The torches that burn in sight, the own one first.
+func _torches() -> Array:
+	if not sight.night:
+		return []
+	var far := float(world.numbers.night.torch) if "numbers" in world else 40.0
+	var out := []
+	if "torch" in view.me.conditions and view.me.state != "dead":
+		out.append({"at": view_part.me, "look": body.facing(player), "far": far})
+	for id in view.seen:
+		if view.seen[id].get("look", {}).get("torch", false) and body.men.has(id):
+			out.append({"at": body.where(id), "look": body.facing(id), "far": far})
+	return out
+
+
+## By night the shadows of the game's sun are only as strong as those of a moon.
+func _dim(yes: bool) -> void:
+	for l in _lights_were:
+		if is_instance_valid(l[0]):
+			l[0].shadow_opacity = l[1]
+	_lights_were = []
+	if yes and is_instance_valid(names.game()):
+		for n in names.game().get_children():
+			if n is DirectionalLight3D and n.shadow_enabled:
+				_lights_were.append([n, n.shadow_opacity])
+				n.shadow_opacity *= 0.5
 
 
 ## The player's own man is always chosen, so that the game shows him as such.
@@ -349,6 +382,7 @@ func let_go() -> void:
 		names.script("modes/sandbox_test.gd").on = _guards_was
 		_guards_was = null
 	_rest_fog(false)
+	_dim(false)
 	if box != null:
 		box.step_aside(false)
 	if is_instance_valid(_over):

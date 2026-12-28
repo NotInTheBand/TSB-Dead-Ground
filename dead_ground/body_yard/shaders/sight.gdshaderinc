@@ -12,8 +12,13 @@ global uniform vec4 sight_how;		// far, near, how many pairs of eyes (0: everyth
 global uniform vec4 sight_area;		// the part of the world that sight_known covers: x, z, width, depth
 
 global uniform float night_on;		// 1 at night. By day nothing of what follows changes a point
+#ifndef NIGHT_BY_TORCH
 global uniform sampler2D night_map : filter_linear, repeat_disable;	// the light that falls on the ground around the camera, halved (night.gd)
 global uniform vec4 night_area;		// the part of the world that it covers
+#else
+uniform vec4 torches[5];		// in Defilade, where nothing is drawn from above: place x and z, where to, how far (0: there is none)
+uniform float torch_wide = 1.745;
+#endif
 
 // Under OpenGL a shader gets and gives colours as the screen has them. We work in linear ones everywhere.
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -34,6 +39,25 @@ vec3 to_give(vec3 c) {
 #endif
 
 // The light of torches, lamps and fires at a place. Nothing by day.
+#ifdef NIGHT_BY_TORCH
+// The same beam as in light.gdshader. It needs no shadows of its own: whoever carries it looks along it.
+vec3 night_light(vec2 p) {
+	float much = 0.0;
+	for (int n = 0; n < 5 && night_on > 0.5; n++) {
+		vec4 t = torches[n];
+		vec2 v = p - t.xy;
+		float d = length(v);
+		if (d < t.w) {
+			float off = abs(mod(atan(v.y, v.x) - t.z + 21.99114857513, 6.28318530718) - 3.14159265359);
+			off = off / (torch_wide * 0.5);
+			float one = (0.45 + 0.55 * (1.0 - smoothstep(0.0, 0.75, off))) * (1.0 - smoothstep(0.72, 1.0, off));
+			one *= 1.0 - smoothstep(t.w * 0.3, t.w, d);
+			much = max(much, max(one * smoothstep(0.1, 1.2, d), 0.4 * (1.0 - smoothstep(0.4, 2.2, d))));
+		}
+	}
+	return vec3(1.0, 0.86, 0.6) * 1.45 * much;
+}
+#else
 vec3 night_light(vec2 p) {
 	vec2 q = (p - night_area.xy) / night_area.zw;
 	if (night_on < 0.5 || q != clamp(q, vec2(0.0), vec2(1.0))) {
@@ -41,6 +65,7 @@ vec3 night_light(vec2 p) {
 	}
 	return textureLod(night_map, q, 0.0).rgb * 2.0;
 }
+#endif
 
 const float ROUND = 6.28318530718;
 const int EYES_MOST = 5;		// as in sight.gd
