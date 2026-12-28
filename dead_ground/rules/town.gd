@@ -47,6 +47,49 @@ func setup(w, seed_: int, kept := {}) -> void:
 	_gather()
 
 
+## Under this name the town's part lies in a save (rules/keeping.gd).
+func part() -> String:
+	return "town"
+
+
+func save() -> Dictionary:
+	return {"people": people.save(), "traffic": traffic.save(), "holds": _holds.duplicate(), "coming": _coming.duplicate(true), "copy": _copy.duplicate(true),
+		"infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true), "ids": _ids.duplicate()}
+
+
+## Once the world has its state back. "" or why not.
+func load_state(from: Dictionary) -> String:
+	for x in ["people", "traffic", "holds", "coming", "copy", "infected"]:
+		if not from.get(x) is Dictionary:
+			return "the town isn't in the save"
+	for x in ["heroes", "prey", "ids"]:
+		if not from.get(x) is Array:
+			return "the town isn't in the save"
+	if not ["people", "traffic"].all(func(x): return from.copy.get(x) is Dictionary):
+		return "the town of the last stove isn't in the save"
+	if not from.ids.all(func(id): return id is String) or not (from.heroes + from.prey + from.infected.values()).all(func(e): return e is Dictionary and e.get("at") is Vector2) \
+			or not from.prey.all(func(e): return e.get("id") is String and (e.get("loud") is float or e.get("loud") is int)) or not from.holds.values().all(func(id): return id is String) \
+			or not from.coming.values().all(func(e): return e is Dictionary and e.get("car") is String and e.get("how") is String):
+		return "the town can't be as the save says"
+	# the copy of the last stove first: whatever is wrong in it shows now, not when everybody has fallen
+	for x in [from.copy, from]:
+		var why: String = people.load_state(x.people)
+		if why == "":
+			why = traffic.load_state(x.traffic)
+		if why != "":
+			return why
+	_holds = from.holds.duplicate()
+	_coming = from.coming.duplicate(true)
+	_copy = from.copy.duplicate(true)
+	_infected = from.infected.duplicate(true)
+	_heroes = from.heroes.duplicate(true)
+	_prey = from.prey.duplicate(true)
+	_ids = from.ids.duplicate()
+	_kept = _w.saved
+	_state = _w.s
+	return ""
+
+
 func tick(w, dt: float) -> void:
 	# The world keeps a copy at every stove and puts it back when nobody is left. So does the town.
 	if not is_same(w.s, _state):

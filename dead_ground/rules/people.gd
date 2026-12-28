@@ -1445,6 +1445,36 @@ func put_back(from: Dictionary) -> void:
 				_body.go(p.id, p.goal, _pace(p))
 
 
+## A save in the middle (rules/keeping.gd): all of `save`, and nobody is moved, because the body brings back its own part. "" or why not.
+func load_state(from: Dictionary) -> String:
+	var back := []
+	var ids := {}
+	for e in from.get("people") if from.get("people") is Array else []:
+		var p := Person.new()
+		if not e is Dictionary or not fits(p, e) or ids.has(e.id):
+			return "one of the townspeople can't be as the save says"
+		fill(p, e)
+		ids[p.id] = p
+		back.append(p)
+	if not from.get("dice") is int or not KEPT.all(func(k): return typeof(from.get(k)) == typeof(get(k))) or not count.keys().all(func(k): return from.count.get(k) is int) or not _homes.keys().all(func(k): return from._homes.has(k)) or not _queues.keys().all(func(k): return from._queues.has(k)):
+		return "the town can't be as the save says"
+	_dice.state = from.dice
+	for k in KEPT:
+		var v = from[k]
+		set(k, v.duplicate(true) if v is Dictionary or v is Array else v)
+	all.assign(back)
+	by_id = ids
+	return ""
+
+
+## Whether each field of `o` is there, and of its own kind.
+static func fits(o: Object, from: Dictionary) -> bool:
+	for v in o.get_property_list():
+		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and typeof(from.get(v.name)) != typeof(o.get(v.name)):
+			return false
+	return true
+
+
 # --- For the scene's course ------------------------------------------------------------------------------------------
 
 ## {"walk": place, "fear": 0..100, "floor": 0..100, "day": name, "says": [Russian, English], "act": movement, "falls": seconds}

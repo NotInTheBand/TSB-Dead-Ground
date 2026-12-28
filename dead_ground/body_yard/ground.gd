@@ -788,3 +788,68 @@ func _cells_of_box(at: Vector2, half: Vector2, turn_: float, room := Vector2(PRO
 func _toward(a: float, b: float, most: float) -> float:
 	var d := angle_difference(a, b)
 	return wrapf(a + clampf(d, -most, most), -PI, PI)
+
+
+# ---------------------------------------------------------------- a save in the middle (rules/keeping.gd)
+
+## Who is where and on which way, as plain data. The land itself comes from the scene and isn't in it.
+func save() -> Dictionary:
+	# Answers kept for speed depend on who asked first. Whoever goes on playing and whoever loads begin without them, so both go the same way.
+	_near = {}
+	var list := []
+	for id in bodies:
+		var b: OurBody = bodies[id]
+		var one := _fields(b)
+		one.erase("cells")
+		one["parked"] = not b.cells.is_empty()
+		one["wheels"] = _fields(b.wheels) if b.wheels else null
+		list.append(one)
+	return {"bodies": list}
+
+
+## Puts them back on this ground, which was set up from the same scene. "" or why not. The doors have to stand right before.
+func load_state(from: Dictionary) -> String:
+	if not from.get("bodies") is Array or from.bodies.size() > 4000:
+		return "nobody stands anywhere"
+	var made := {}
+	var parked := []
+	for one in from.bodies:
+		var b := OurBody.new()
+		if not one is Dictionary or not _fill_in(b, one) or b.id == "" or made.has(b.id) or not b.path.is_empty() and b.step not in range(b.path.size() + 1) or b.going and not b.car and b.step >= b.path.size():
+			return "somebody can't stand like that"
+		if one.get("wheels") is Dictionary and wheels:
+			b.wheels = wheels.new()
+			if not _fill_in(b.wheels, one.wheels) or not b.wheels.is_whole():
+				return "a car can't drive like that"
+		if absf(b.speed) > 60.0 or not is_finite(b.facing + b.turn_to + b.turn_speed) or not Rect2(_x0, _z0, _w * CELL, _h * CELL).grow(400.0).has_point(b.at):
+			return "nobody is there, or as fast as that"
+		if one.get("parked") is bool and one.parked and b.car:
+			parked.append(b)
+		made[b.id] = b
+	for id in bodies.keys():
+		take(id)
+	bodies = made
+	for b in parked:
+		_park(b)
+	_near = {}
+	return ""
+
+
+static func _fields(o: Object) -> Dictionary:
+	var out := {}
+	for v in o.get_property_list():
+		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var x = o.get(v.name)
+			if not x is Object:
+				out[v.name] = x.duplicate(true) if x is Dictionary or x is Array else x
+	return out
+
+
+## Only what the object has, and only of the same kind.
+static func _fill_in(o: Object, from: Dictionary) -> bool:
+	for v in o.get_property_list():
+		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and v.name != "wheels" and v.name != "cells":
+			if typeof(from.get(v.name)) != typeof(o.get(v.name)):
+				return false
+			o.set(v.name, from[v.name])
+	return true

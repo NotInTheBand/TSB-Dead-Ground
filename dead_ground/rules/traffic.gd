@@ -1709,6 +1709,30 @@ func put_back(from: Dictionary) -> void:
 			_anew(c)
 
 
+## A save in the middle, as in rules/people.gd, which has to be asked first.
+func load_state(from: Dictionary) -> String:
+	var back := []
+	var ids := {}
+	for e in from.get("cars") if from.get("cars") is Array else []:
+		var c := Car.new()
+		if not e is Dictionary or not _people.fits(c, e) or ids.has(e.id) or not _d.kinds.has(e.kind):
+			return "one of the cars can't be as the save says"
+		_people.fill(c, e)
+		if not c.path.is_empty() and (c.path.size() != c.far.size() or c.path.size() != c.lim.size() or c.path.size() != c.on.size() or c.seg >= c.path.size()) or c.seg < 0 or not Array(c.on).all(func(i): return i >= -1 and i < roads.pieces.size()):
+			return "one of the cars can't drive as the save says"
+		ids[c.id] = c
+		back.append(c)
+	if not from.get("dice") is int or not KEPT.all(func(k): return typeof(from.get(k)) == typeof(get(k))) or not gone.keys().all(func(k): return from.gone.get(k) is int) or not _parking.keys().all(func(k): return from._parking.has(k)):
+		return "the traffic can't be as the save says"
+	_dice.state = from.dice
+	for k in KEPT:
+		var v = from[k]
+		set(k, v.duplicate(true) if v is Dictionary or v is Array else v)
+	all.assign(back)
+	cars = ids
+	return ""
+
+
 # --- For the scene's course ------------------------------------------------------------------------------------------
 
 func change(car: String, what: Dictionary) -> void:

@@ -4,7 +4,7 @@ import argparse, concurrent.futures, os, re, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-TOOLS = {"bot", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
+TOOLS = {"bot", "kit", "other_body", "plays", "try_out", "duels"}   # lie among the tests, but are none
 SLOW = {"bots", "leak", "speed"}
 
 p = argparse.ArgumentParser()
@@ -34,7 +34,7 @@ def run(name):
 subprocess.run([a.godot, "--headless", "--path", str(HERE), "--import"], capture_output=True, timeout=300)
 failed = []
 # What measures time runs alone at the end.
-alone = [n for n in names if n == "speed"]
+alone = [n for n in names if n in {"speed", "people"}]
 with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as pool:
     results = list(pool.map(run, [n for n in names if n not in alone])) + [run(n) for n in alone]
 for name, bad, seconds, out in results:
@@ -42,6 +42,6 @@ for name, bad, seconds, out in results:
     print(f"{'FAILED' if bad else 'ok':7}{name:12}{seconds:5.0f} s  {'' if bad else last[0][:90]}")
     if bad:
         failed.append(name)
-        lines = [l for l in out.splitlines() if re.search(r"wrong|FAIL|not ok|ERROR|Error|no:", l)][:12] or out.splitlines()[-12:]
+        lines = [l for l in out.splitlines() if re.search(r"wrong|FAIL|not ok|NOT|ERROR|Error|no:", l)][:12] or out.splitlines()[-12:]
         print("\n".join("        " + l[:200] for l in lines))
 sys.exit(1 if failed else 0)

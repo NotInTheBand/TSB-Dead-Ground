@@ -45,3 +45,23 @@ static func looks_at(at: Vector2, facing: float, sight: Dictionary, there: Vecto
 	if far < sight.near * 0.9:
 		return true
 	return far < sight.far * 0.97 and absf(angle_difference(facing, (there - at).angle())) < sight.wide / 2.0 - 0.03
+
+
+## The shade is part of a save in the middle: what this player saw and doesn't see now.
+func save() -> Dictionary:
+	return {"kept": _kept.duplicate(true), "now": _now.duplicate(true), "time": _time}
+
+
+## "" or why not. It may come from another computer, so only entries that can be drawn.
+func load_state(from: Dictionary) -> String:
+	if not from.get("kept") is Dictionary or not from.get("now") is Dictionary or not from.get("time") is float or from.kept.size() > 4000:
+		return "what was seen isn't in the save"
+	for id in from.kept:
+		var e = from.kept[id]
+		if not id is String or not e is Dictionary or not e.get("time") is float or not e.get("what") is Dictionary or not e.what.get("kind") is String \
+				or not e.what.get("look", {}) is Dictionary or not e.what.get("at") is Array or e.what.at.size() != 2 or not e.what.at.all(func(n): return n is float and is_finite(n)):
+			return "what was seen can't be read"
+	_kept = from.kept.duplicate(true)
+	_now = from.now.duplicate(true)
+	_time = from.time
+	return ""
