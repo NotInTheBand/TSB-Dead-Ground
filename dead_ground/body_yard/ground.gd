@@ -40,6 +40,7 @@ class OurBody:
 	var restless := 1.0             # seconds in which they still make room for others, though they stand
 
 
+static var library              # lib.gd, which puts itself here
 var wheels: GDScript = null     # lib.of("body_yard/wheels"), handed over before cars are put here
 var scene := {}
 var bodies := {}            # id -> OurBody
@@ -111,7 +112,7 @@ func setup(s: Dictionary) -> void:
 		var cells := _cells_of_line(_v(d.from), _v(d.to))
 		var seg := _add_line(_v(d.from), _v(d.to), 0)
 		# where a wall already stands beside the door, its cells stay shut whatever the door does
-		_doors[d.id] = {"open": true, "cells": cells, "seg": seg, "joins": [], "part": -1}
+		_doors[d.id] = {"open": true, "cells": cells, "seg": seg, "joins": [], "part": -1, "hides": d.get("hides", true)}
 	_find_parts()
 	_grid = AStarGrid2D.new()
 	_grid.region = Rect2i(0, 0, _w, _h)
@@ -136,7 +137,7 @@ func put(id: String, kind: String, at: Vector2, facing_: float, look: Dictionary
 	b.kind = kind
 	b.at = at
 	b.facing = facing_
-	b.look = look
+	b.look = look.duplicate()      # theirs may change later, and nothing here may hang on somebody else's data
 	b.car = kind == "car"
 	b.solid = kind in ["hero", "infected", "person"]
 	if b.car and wheels:
@@ -428,65 +429,66 @@ func _plan(b: OurBody, to: Vector2) -> void:
 	b.going = b.path.size() > 0 and b.at.distance_to(b.path[-1]) > 0.05
 
 
-# ---------------------------------------------------------------- saving
+# ---------------------------------------------------------------- saving in the middle (rules/keeping.gd)
 
-## Everybody as they stand and walk now, as plain values, and the doors.
 func save() -> Dictionary:
-	var all := []
-	for b: OurBody in bodies.values():
+	var out := {"doors": {}, "near": _near.duplicate(), "bodies": []}
+	for id in _doors:
+		out.doors[id] = _doors[id].open
+	for b in bodies.values():
 		var e := _fields(b)
 		e.wheels = _fields(b.wheels) if b.wheels else {}
-		all.append(e)
-	var open := {}
-	for id in _doors:
-		open[id] = _doors[id].open
-	# an answer kept by nearest() depends on who asked first, so without them somebody would walk another way later
-	return {"bodies": all, "doors": open, "near": _near.duplicate()}
+		out.bodies.append(e)
+	return out
 
 
-## Everybody who is here goes. False if it can't be right.
-func load(from: Dictionary) -> bool:
-	if not from.get("bodies") is Array or not from.get("doors") is Dictionary:
-		return false
+func unfit(from) -> String:
+	var shape = library.of("rules/shape")
+	var no: String = shape.wrong(from, save(), ["bodies"])
+	if no == "" and (from.doors.keys() != _doors.keys() or not from.doors.values().all(func(x): return x is bool) or from.bodies.size() > 3000):
+		no = "other doors"
+	var like := _fields(OurBody.new())
+	like.wheels = {}
+	var rolls := _fields(wheels.new()) if wheels else {}
+	for e in from.bodies if no == "" else []:
+		no = shape.wrong(e, like)
+		if no == "" and not e.wheels.is_empty():
+			no = shape.wrong(e.wheels, rolls)
+			if no == "" and not e.wheels._points.is_empty() and (e.wheels._points.size() != e.wheels._far.size() or e.wheels._seg < 0 or e.wheels._seg > e.wheels._points.size()):
+				no = "a way that can't be"
+		if no == "" and (e.step < 0 or e.going and not e.car and e.step >= e.path.size() or not Array(e.cells).all(func(c): return c >= 0 and c < _full.size())):
+			no = "a step that can't be"
+		if no != "":
+			break
+	return no
+
+
+func load(from: Dictionary) -> void:
 	for id in bodies.keys():
 		take(id)
 	for id in from.doors:
-		if from.doors[id] is bool:
-			door(id, from.doors[id])
-	_near = {}
-	if from.get("near") is Dictionary:
-		for k in from.near:
-			if from.near[k] is Vector2 and from.near[k].is_finite():
-				_near[k] = from.near[k]
+		door(id, from.doors[id])
 	for e in from.bodies:
-		if not e is Dictionary or not e.get("wheels") is Dictionary:
-			return false
 		var b := OurBody.new()
-		var plain: Dictionary = e.duplicate()
-		plain.erase("wheels")
-		for k in plain:
-			b.set(k, plain[k])
+		for k in e:
+			if k != "wheels" and k in b:
+				b.set(k, e[k])
 		if not e.wheels.is_empty() and wheels:
 			b.wheels = wheels.new()
 			for k in e.wheels:
-				b.wheels.set(k, e.wheels[k])
-			if b.wheels._points.size() > 1 and (b.wheels._far.size() != b.wheels._points.size() or b.wheels._seg < 0 or b.wheels._seg > b.wheels._points.size() - 2):
-				return false
-		if b.id == "" or bodies.has(b.id) or not b.at.is_finite() or not b.car and b.going and (b.step < 0 or b.step >= b.path.size()):
-			return false
-		for c in b.cells:
-			if c < 0 or c >= _full.size():
-				return false
+				if k in b.wheels:
+					b.wheels.set(k, e.wheels[k])
 		_fill(b.cells, 1)
 		bodies[b.id] = b
-	return true
+	_near = from.near
 
 
-static func _fields(o: Object) -> Dictionary:
+func _fields(o: Object) -> Dictionary:
 	var out := {}
 	for v in o.get_property_list():
-		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not o.get(v.name) is Object:
-			out[v.name] = o.get(v.name)
+		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var x = o.get(v.name)
+			out[v.name] = x.duplicate(true) if x is Dictionary or x is Array else x
 	return out
 
 
@@ -667,7 +669,7 @@ func door(id: String, open: bool) -> void:
 		return
 	d.open = open
 	_fill(d.cells, -1 if open else 1)
-	_does[d.seg] = 0 if open else HIDES | STOPS
+	_does[d.seg] = 0 if open or not d.hides else HIDES | STOPS
 	_join()
 	# whoever is on the way may have to go round now, or can go through
 	for b: OurBody in bodies.values():

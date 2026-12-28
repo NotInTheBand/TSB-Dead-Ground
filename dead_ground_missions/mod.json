@@ -1,0 +1,11 @@
+{
+	"id": "dead_ground_missions",
+	"name": "Dead Ground - Missions",
+	"version": "0.1.0",
+	"author": "NotInTheBand",
+	"description": "Scenarios for Dead Ground. They stand on the Scenarios page of The Scenario Box.",
+	"depends": [
+		"scenario_box",
+		"dead_ground"
+	]
+}

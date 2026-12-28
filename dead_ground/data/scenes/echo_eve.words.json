@@ -1,0 +1,30 @@
+{
+"talks": {
+  "marsh": [["marsh", "near", "From North? Good. How many of you can shoot?"], ["marsh", "near", "I had the base for ten seconds an hour ago. They said stay inside. Then they said it again."], ["marsh", "near", "Something's coming up the road. Pick a side."]],
+  "marsh_calls": [["marsh", "shout", "Стой! Stop there!"], ["marsh", "shout", "Stop. Please."]],
+  "inside": [["marsh", "shout", "Behind you! Behind you, it's Doyle!"]],
+  "prep": [["marsh", "near", "Pistols and torches are on the table by the mast. Take one of each."], ["marsh", "near", "Boxes to the wire, frames at the gate. Or stand and catch your breath, you've earned that too."]],
+  "doyle_goes": [["doyle", "near", "They're hurt. Look at them. Hey! Hey, sit down, I'm coming!"]],
+  "doyle_back": [["doyle", "near", "It's nothing. He was out of his mind. It's nothing."]],
+  "tell_marsh": [["marsh", "near", "His hand. Right. Doyle? Go and sit by the generator for me. Take your time."], ["doyle", "near", "Yes, sir."]],
+  "horn": [["marsh", "shout", "That horn's calling the whole town. Can anybody reach it?"]],
+  "horn_off": [["marsh", "near", "Good. God, that's good."]],
+  "base_once": [["base", "radio", "Echo, stay inside."], ["base", "radio", "Echo, stay inside."]],
+  "car": [["marsh", "shout", "Car! Off the wire! Off the wire!"]],
+  "russians": [["belova", "shout", "Не стреляйте! Don't shoot! They are behind us!"], ["marsh", "shout", "Hold it! Hold your fire!"], ["marsh", "shout", "Open the gate. Open it!"]],
+  "town_dark": [["marsh", "near", "There goes the town."]],
+  "lights_out": [["marsh", "shout", "That's the generator! Torches!"]],
+  "held": [["marsh", "shout", "That's it, that's the last box!"], ["marsh", "near", "It's quiet. Count your people. Then close that gap."]]
+},
+"goals": {"hold": "Hold Echo", "south": "Go south, to the base"},
+"names": {"marsh": "Marsh", "doyle": "Doyle", "base": "", "belova": "Belova", "zakhar": "Захар", "timur": "Тимур", "lyosha": "Лёша", "kostya": "Костя", "lapin": "Lapin"},
+"defence": {
+  "do": {"box": "Take a box", "leave": "Leave the box here", "rounds": "Take rounds", "horn": "Pull the driver off the wheel", "tell": "Tell Marsh about Doyle's hand", "crank": "Turn the crank"},
+  "at": {"box": "Ammunition", "leave": "Ammunition", "rounds": "Ammunition", "horn": "The bus", "crank": "The generator", "tell": "Marsh"},
+  "sides": {"gate": "The gate", "corner": "The corner", "wire": "The gap", "south": "The south gate"}
+},
+"end": {
+  "card": "Echo still stands",
+  "sub": "You held it together, and nobody shut the other gate."
+}
+}

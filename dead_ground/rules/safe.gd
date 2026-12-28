@@ -17,22 +17,84 @@ static func tick(w) -> void:
 			elif x.kind == "stove" and _reached(w, x):
 				w.s.stoves[x.id] = true
 				w.s.stove = x.id
+				w.s.ups = 0
 				_bring_back(w, x)
-				_bring_along(w, x)
 				w.tell_all({"kind": "safe", "what": x.id, "at": w.plain(x.at)})
 				keep(w, x.id)
+		_note_place(w)
+	var again := comes_round(w)
 	var lost := true
 	for h in w.s.heroes.values():
-		if (h.state == "up" or h.state == "grabbed") and (not w.away.has(h.id) or w.away.size() == w.players.size()):
+		if h.state == "up" or h.state == "grabbed":
 			lost = false
-		elif h.state == "down" and w.things.has(h, "stim") > 0:
+		elif h.state == "down" and w.things.has(h, "stim") > 0 and not again:
 			lost = false
 	if lost:
 		w.s.lost = w.s.get("lost", 0.0) + 0.05
-		if w.s.lost > 4.0:
+		if again:
+			if w.s.lost > w.numbers.up_again.after:
+				up_again(w)
+		elif w.s.lost > 4.0:
 			back(w)
 	else:
 		w.s.lost = 0.0
+
+
+## The last place with a name that somebody came to in peace. From there one goes on after a new beginning on the lower levels.
+static func _note_place(w) -> void:
+	for h in w.on_their_feet():
+		if h.state != "up" or h.calm < 3.0:
+			continue
+		var place: String = w.sight._place(w, h.at)
+		if place != "" and place != w.s.reached_name:
+			if not w.s.infected.values().any(func(i): return i.state != "dead" and i.state != "lying" and i.at.distance_to(h.at) < 12.0):
+				w.s.reached_name = place
+				w.s.reached = h.at
+		return
+
+
+static func comes_round(w) -> bool:
+	return w.lv("ups") < 0 or w.s.ups < w.lv("ups") or w.lv("from_here")
+
+
+## Nobody is on their feet, but the level says that this isn't the end: they come round where they lie, and those around them
+## have lost interest. If that has happened too often since the last stove, they come round at the last place they reached.
+static func up_again(w) -> void:
+	var here: bool = w.lv("ups") < 0 or w.s.ups < w.lv("ups")
+	w.s.ups = w.s.ups + 1 if here else 0
+	w.s.lost = 0.0
+	if not here:
+		w.count.back += 1
+	var n := 0
+	for h in w.s.heroes.values():
+		if h.state != "down" and not (h.state == "dead" and not here):
+			continue
+		var wounds: int = h.wounds
+		if not here:
+			var to: Vector2 = w.s.reached if w.s.reached is Vector2 else Vector2(w.scene.start[0][0], w.scene.start[0][1])
+			h.at = w.body.nearest(to, to + Vector2.from_angle(n * 1.6) * (0.0 if n == 0 else 1.6))
+			h.from = h.at
+			w.body.take(h.id)
+			w.body.put(h.id, "hero", h.at, h.facing, {"role": h.role})
+			w._all_tracks[h.id] = true
+		n += 1
+		w.hero.get_up(w, h, 100.0 * w.numbers.up_again.with, h.id)
+		h.wounds = wounds
+		h.unseen = w.numbers.up_again.unseen
+		h.rest = w.numbers.up_again.unseen
+		for i in w.s.infected.values():
+			if not w.infected.is_awake(i):
+				continue
+			i.target = ""
+			i.sure = 0.0
+			i.strong = 0.0
+			i.reel = 0.0
+			i.tried = 0.0
+			var off: Vector2 = i.at - h.at
+			i.state = "come"
+			i.place = i.home if i.home.distance_to(h.at) > 8.0 else w.body.nearest(i.at, h.at + (off.normalized() if off.length() > 0.1 else Vector2.RIGHT) * 12.0)
+	if not here:
+		w.tell_all({"kind": "back", "what": "place", "text": w.words.get("back", {}).get("place", "You come round further back. What you carry is still there.")})
 
 
 static func _reached(w, x: Dictionary) -> bool:
@@ -80,27 +142,6 @@ static func _bring_back(w, x: Dictionary) -> void:
 		w.act(h.id, "stand")
 		w.tell_all({"kind": "up", "who": h.id})
 		w.course.do(w, [{"talk": "krohn"}], h.id)
-
-
-## Whoever's line is gone would stay behind for good otherwise.
-static func _bring_along(w, x: Dictionary) -> void:
-	var n := 0
-	for id in w.away:
-		var h: Dictionary = w.s.heroes[id]
-		n += 1
-		if h.state != "up" or h.get("car", "") != "" or h.at.distance_to(x.at) < 12.0:
-			continue
-		var there: Array = w.on_their_feet().filter(func(o): return not w.away.has(o.id))
-		if there.is_empty():
-			return
-		h.at = w.body.nearest(there[0].at, x.at + Vector2.from_angle(n * 1.6 + 0.8) * 1.6)
-		h.from = h.at
-		h.want = {}
-		h.doing = {}
-		h.drags = ""
-		w.body.take(id)
-		w.body.put(id, "hero", h.at, h.facing, {"role": h.role})
-		w.act(id, "stand")
 
 
 static func keep(w, id: String) -> void:

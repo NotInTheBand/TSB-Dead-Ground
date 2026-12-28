@@ -8,27 +8,55 @@ Window stays black or closes at once? Start "If nothing shows, start this.bat". 
 Slow? Settings, Picture: for a weak PC.
 
 WHAT IT IS ABOUT
-Winter, Bondarnaya Street, somewhere cold. You start in a laundry yard and have to get through to the post at the end.
+Winter, somewhere cold. You lead one person, seen from above.
 You see only what your person looks at. The rest stays as you last saw it, in shade, and may be wrong by now.
 Noise wakes them. The living breathe in the cold, and the dead don't.
-Our test player, who never stops to think, takes 5 minutes for it.
+The first page has four scenes. Begin with "The street": you start in a laundry yard and have to get through to the post office.
+The van is about something heavy to carry, The post is a place to hold, and in the Safehouse nobody has to do anything.
 
-KEYS (F1 shows them in the program, too)
+THE FIRST MINUTE
+1. Move the pointer. Your person looks there.
+2. Right click on the ground: walk. Twice: run.
+3. Right click on something with an edge and a sign, such as the spade: your person walks there and takes it.
+4. Right click on one of them: your person goes there and hits.
+The yellow sign shows the way to what you have to do next.
+
+EASY, NORMAL, HARD
+On the first page. Later in a break (Esc), if you play alone or host. Begin with Easy.
+Easy     They notice you late and hurt less. Your person hits back by itself, heals a little, and always gets up again.
+Normal   They come faster and hurt more. Your person still hits back by itself, and gets up again
+         twice between two stoves. After that you begin again a little further back.
+Hard     Your person does only what you say. Every noise counts. If everybody is down, you begin again at the last
+         stove you came to.
+
+MOUSE
 Pointer            your person looks there
-Right click        walk, hit, search, open, take: whatever you click
+Right click        walk, hit, shoot, search, open, take: whatever you click. Held: walk after the pointer
 Twice, or Shift    run. It is loud
-F                  hit or shoot. Held: again and again, to get free
+Left click         choose who gets your orders: your person, or somebody you hired. Your person is chosen when you start
+                   Draw a box to choose several. Shift: one more, or one less. On bare ground: nobody
+Double left click  on one of them: the camera follows them
+Wheel              nearer, farther
+
+CAMERA
+It follows your person until you move it. Then it stays where you leave it, whatever your person does.
+W A S D            move it. The arrow keys and a click on the small map do the same
+Q, E               turn it left and right
+Space              it follows whoever is chosen again. If nobody is, your person is chosen again
+
+OTHER KEYS (F1 shows all in the program)
+F                  hit or shoot, then click whom. While something holds you: press it again and again, to get free
 Tab                the other weapon
-E, T, X            take or search, use, help up. It stands beside the thing
-J, Enter           call out, say something
-Z                  quiet: slow, and hardly anybody hears you
+Z                  quiet, and back: slow, and hardly anybody hears you. Your person hits nobody by itself then
+C, T, X            take or search, use, help up. A right click does the same
+L                  your torch, if you have one
 N                  what only your person can do
 1 to 6             use what is in that pocket
-H, R               stay, and look somewhere until you say otherwise
-W A S D, wheel     the camera: move, nearer, farther
-Space              back to your person
-F11, Esc           whole screen, a break
-F3                 pictures a second
+M, H, R            move, stay, look. M and R wait for a click on the place
+J, Enter           call out, say something
+O, I               what to do, and how good your person is at things
+Esc, F11           a break, whole screen
+F3                 held: pictures a second
 
 THE RING AROUND YOU
 Short arcs show from where a noise came that you can't see: longer is louder, wider is less sure.
@@ -50,7 +78,7 @@ THREE QUESTIONS, WHEN YOU ARE THROUGH OR DEAD
 3. Did you want to open the next door?
 
 WHAT ISN'T THERE YET
-There is no sound yet, and it can't be saved. People and houses are simple shapes.
+There is no sound yet, and you can't save. People and houses are simple shapes.
 It was tried on Linux and in Wine, without a graphics card. Nobody has started it on a real Windows PC yet.
 
 Your name is not kept, it only stands there while the program runs. Settings are kept in %APPDATA%\Godot\app_userdata\Dead Ground - The Yard.

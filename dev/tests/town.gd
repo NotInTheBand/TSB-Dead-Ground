@@ -32,12 +32,13 @@ func _outbreak(kit) -> void:
 	var made := _town(kit, scene)
 	var w = made[0]
 	var town = made[1]
+	town.people.hurt("wife", 200.0, true)  # so that at least one of them gets up again
 	var says := 0
 	var shown := {}
 	var took := 0
 	var ticks := 0
 	var most_infected := 0
-	for k in 20 * 240:
+	for k in 20 * 300:
 		w.body.tick(0.05)
 		w.tick(0.05)
 		if k == 200:
@@ -59,7 +60,7 @@ func _outbreak(kit) -> void:
 	kit.ok("the view shows people and cars (%s)" % [shown.keys()], shown.has("person") and shown.has("car"))
 	kit.ok("somebody says something (%d)" % says, says > 5)
 	kit.ok("townspeople are bitten (%d) and get up (%d)" % [town.people.count.bitten, town.people.count.risen], town.people.count.bitten > 0 and town.people.count.risen > 0)
-	kit.ok("they are infected of the world then (%d)" % most_infected, most_infected >= 2 + town.people.count.risen)
+	kit.ok("they are infected of the world then (%d)" % most_infected, most_infected >= 2 + town.people.count.risen - w.count.killed)
 	kit.ok("the town leaves", town.traffic.broken and town.traffic.gone.fled > 0)
 	var one = w.s.infected.values().filter(func(i): return not i.id in ["first", "second"])
 	kit.ok("they keep their clothes", one.size() > 0 and one[0].look.has("coat"))

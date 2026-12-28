@@ -1,54 +1,69 @@
 extends RefCounted
 ## The side that decides. It knows friends only as `from`, whatever the carrier calls them, and gives them nothing but the
-## view and the news of their own person. All that comes from them is checked here before anybody uses it.
+## view and the news of their own person. All that comes from them is checked here before anybody uses it. Who has which
+## person says seats.gd, what happens to somebody whose player goes or comes rules/coming.gd (docs/TOGETHER.md).
 ##
-##   setup(lib, name, role)
+##   setup(lib, name, role, mark_at)   # mark_at: where this computer keeps its mark, only for tries
 ##   send = func(to, bytes, sure)      # sure: has to arrive, in order. The others may be lost or late
 ##   drop = func(from)                 # hang up, after what was sent has arrived
-##   came(from, bytes)   gone(from)    # from the carrier
+##   joined(from)   came(from, bytes)   gone(from)    # from the carrier, never in the middle of a step of the world
 ##   tick(dt)                          # always, 20 times a second, during a match after world.tick
-##   players() -> Array                # for world.setup, once everybody is ready
-##   begin(world, scene)               # the match runs from now on
+##   players() -> Array                # a new match: for world.setup, once everybody is ready
+##   begin(world, scene)               # the match runs from now on. Who comes or goes now does so in the world, too
 ##   finish()                          # back to the room   |   leave(): the host goes, everybody hears it
-##   seats, changed()                  # for the page
-## The first in `seats` is the host.
+##   seats, changed()                  # for the page: who is there, the host first
+##   save(shades), go_on(saved), begin_saved(make)      # see "a save"
 
 signal changed				# the seats have changed
 
 const MOST := 4
-const SEAT := {"id": "", "name": "", "role": "", "ready": false, "here": true, "token": "", "from": null, "quiet": 0.0, "loaded": false,
-	"n": 0, "base": 0, "sent": {}, "whole_at": -99.0, "looked": 0, "done": 0, "wishes": 0.0, "says": 0.0, "looks": 0.0, "packets": 150.0, "bad": 0, "tracks": {}, "all_tracks": false}
+const SEAT := {"id": "", "name": "", "role": "", "ready": false, "fixed": false, "mark": "", "from": null, "quiet": 0.0, "loaded": false,
+	"n": 0, "base": 0, "sent": {}, "whole_at": -99.0, "looked": 0, "done": 0, "wishes": 4.0, "says": 4.0, "looks": 0.0, "packets": 150.0, "bad": 0, "tracks": {}, "all_tracks": false}
 const BIG := 2048			# nobody has more to say to the host
 const KEPT := 60			# views that may be under way before one waits for an answer
 const TRACKS := 25			# prints in the snow in one packet: after coming back there can be thousands
 const QUIET := 8.0			# seconds without a word after which somebody counts as gone
+const LONG := 2000			# news that wait for somebody who still loads
+const NEW_EVERY := 20.0		# seconds after which one more stranger may walk into a running match, four at once. Otherwise somebody
+							# with ever new marks would push out the persons of friends who are only away
 
 ## What a wish may hold. Everything else is left out.
 const WISHES := {"go": ["at", "run"], "attack": ["target", "at"], "hold": [], "stance": ["to"], "use": ["target", "how", "run"], "pocket": ["n", "target", "at"], "drop": ["n"],
-	"swap": [], "help": ["target"], "ability": ["at", "target"], "call": [], "say": ["text"], "choose": ["id", "n"]}
+	"swap": [], "level": ["to"], "help": ["target"], "look": ["at"], "follow": [], "fire": [], "hold_fire": [], "counter": ["how", "target", "to"], "ability": ["at", "target"], "call": [], "say": ["text"], "choose": ["id", "n"], "men": ["who", "how", "at"]}
 
 var send: Callable
 var drop := Callable()
-var seats: Array = []
+var seats: Array = []		# the lines, one for each player who is there. `who` has the seats of the match
+var who						# together/seats.gd
+var match_id := ""
 var world = null
 var scene := ""
 var running := false
 var told := {"packets": 0, "bytes": 0, "refused": 0}		# for measuring
 
+var world_of := {}			# a scene that isn't a file, for tests
+
 var _lib
 var _wire
 var _wire_scene				# the same, but knows the words of the scene
 var _shape
+var _mark
+var _mark_at := ""
 var _print := ""
 var _roles: Array = []
 var _round := 0
 var _time := 0.0
 var _turn := 0
 var _room_in := 0.0
-var _strangers := {}		# from -> since when somebody is there who hasn't said who they are
+var _strangers := {}		# from -> {"since", "said": packets, "fits": the same version}, until they have a seat
+var _out := {}				# marks of those whom the host took out, for this match
+var _used := false			# this match has begun once, so the next one is another
+var _saved := {}			# goes on from this save
+var _new := 4.0
+var _fresh := {}			# seats that went to somebody new, before the world has heard of it
 
 
-func setup(lib, name_: String, role: String) -> void:
+func setup(lib, name_: String, role: String, mark_at := "") -> void:
 	_lib = lib
 	_wire = lib.of("together/wire").new()
 	_wire_scene = lib.of("together/wire").new()
@@ -56,57 +71,83 @@ func setup(lib, name_: String, role: String) -> void:
 	_shape.learn(lib)
 	_print = lib.of("together/same").print_of(lib)
 	_roles = lib.json("data/roles").keys()
+	_mark = lib.of("together/mark")
+	_mark_at = mark_at if mark_at != "" else _mark.WHERE
+	match_id = _mark.new_match()
+	who = lib.of("together/seats").new()
 	var s := SEAT.duplicate(true)
 	s.name = _shape.name_of(name_, "Host")
-	s.role = role if role in _roles else _roles[0]
 	s.ready = true
-	s.id = "p1"
+	s.mark = _mark.of(match_id, _mark_at)
 	seats = [s]
+	_sit(s, role)
 
 
 # ---------------------------------------------------------------- the room
 
+## A new match with those who are there: {"id", "name", "role"} each, for world.setup. Everybody's person is a new one, and after
+## the first match everybody gets asked for a new mark. Until it is here a made-up one stands in for it.
 func players() -> Array:
-	var out := []
-	for i in seats.size():
-		seats[i].id = "p%d" % (i + 1)
-		out.append({"id": seats[i].id, "name": seats[i].name, "role": seats[i].role})
-	return out
+	if _used or not _saved.is_empty():
+		_used = false
+		match_id = _mark.new_match()
+		_out = {}
+		for s in seats:
+			s.mark = _mark.of(match_id, _mark_at) if s.from == null else _mark.new_match()
+			_ask(s.from)
+	_sit_anew()
+	return who.players(_names())
 
 
-## A place that waits for somebody from a kept match keeps nobody from beginning.
+## Only those who are there have a seat, from p1 on, and may be what they like.
+func _sit_anew() -> void:
+	_saved = {}
+	_fresh = {}
+	who = _lib.of("together/seats").new()
+	for s in seats:
+		var got: Dictionary = who.enter(s.mark, s.role, s == seats[0])
+		s.id = got.seat
+		s.role = got.role
+		s.fixed = false
+
+
 func all_ready() -> bool:
-	return seats.all(func(s): return s.ready or not s.here)
+	return seats.all(func(s): return s.ready and s.id != "")
 
 
 func set_me(role: String) -> void:
-	if not running and role in _roles and not seats.slice(1).any(func(s): return s.role == role):
-		seats[0].role = role
-		_tell_room()
+	_choose(seats[0], role)
+	_tell_room()
 
 
-## Out of the room. During a match their person stays, and they may not come back.
+## Whoever goes on as somebody from a save stays who they were.
+func _choose(s: Dictionary, role: String) -> void:
+	if not running and not s.fixed and role in _roles and not seats.any(func(o): return o != s and o.role == role) and who.choose(s.id, role):
+		s.role = role
+
+
+## Out of the group, and not back into this match.
 func remove(n: int) -> void:
 	if n < 1 or n >= seats.size():
 		return
 	var s: Dictionary = seats[n]
-	if s.from != null:
-		_no(s.from, "The host took you out of the group.")
+	_out[s.mark] = true
+	_no(s.from, "The host took you out of the group.")
 	s.from = null
-	s.token = ""
-	_fell_out(s)
+	_left(s, true)
 
 
 func begin(world_, scene_: String) -> void:
 	world = world_
 	scene = scene_
 	running = true
+	_used = true
+	_new = 4.0
 	_round = _round % 200 + 1
 	_wire_scene.know([world.scene, _lib.json("data/scenes/%s.words" % scene)])
+	_come_and_go()
 	for s in seats:
 		_afresh(s)
-		if not s.here:
-			world.set_away(s.id, true)
 		_send_begin(s)
 	_tell_room()
 
@@ -114,9 +155,11 @@ func begin(world_, scene_: String) -> void:
 func finish() -> void:
 	running = false
 	world = null
-	seats = seats.filter(func(s): return s.here)
 	for s in seats.slice(1):
 		s.ready = false
+		if s.mark == "":
+			s.mark = _mark.new_match()
+	_sit_anew()
 	_tell_room()
 
 
@@ -129,31 +172,27 @@ func leave() -> void:
 	seats = seats.slice(0, 1)
 
 
-## So that friends find their own person again after the host has loaded a kept match: person -> token.
-func keep() -> Dictionary:
+func _names() -> Dictionary:
 	var out := {}
-	for s in seats.slice(1):
-		if s.token != "":
-			out[s.id] = {"token": s.token, "name": s.name, "role": s.role}
+	for s in seats:
+		out[s.id] = s.name
 	return out
 
 
-## The other way round, before begin(): their places wait for them.
-func put_back(kept: Dictionary) -> void:
-	for i in range(2, MOST + 1):
-		var k = kept.get("p%d" % i)
-		if k is Dictionary and seats.size() == i - 1 and k.get("role", "") in _roles:
-			var s := SEAT.duplicate(true)
-			s.merge({"id": "p%d" % i, "name": _shape.name_of(str(k.get("name", "")), "Friend"), "role": k.role, "token": str(k.get("token", "")), "here": false}, true)
-			seats.append(s)
-	changed.emit()
+## The world hears who plays now.
+func _come_and_go() -> void:
+	var coming = _lib.of("rules/coming")
+	for id in _fresh:
+		coming.forget(world, id)
+	_fresh = {}
+	coming.now(world, who.players(_names()))
 
 
 func _tell_room() -> void:
 	_room_in = 1.0
 	var list := []
 	for s in seats:
-		list.append({"name": s.name, "role": s.role, "ready": s.ready, "here": s.here})
+		list.append({"id": s.id if s.id != "" else null, "name": s.name, "role": s.role, "ready": s.ready, "fixed": s.fixed})
 	for i in seats.size():
 		if seats[i].from != null:
 			_to(seats[i], _head("r") + _wire.pack({"seats": list, "seat": i, "running": running}), true)
@@ -173,12 +212,68 @@ func _afresh(s: Dictionary) -> void:
 
 
 func _send_begin(s: Dictionary) -> void:
-	if s.from == null:
+	if s.from == null or s.id == "":
 		return
 	var list := []
 	for p in world.players:
 		list.append({"id": p.id, "name": p.name, "role": p.role})
 	_to(s, _head("b") + _wire.pack({"scene": scene, "players": list, "you": s.id, "round": _round}), true)
+
+
+# ---------------------------------------------------------------- a save
+
+## The whole match, between two steps: plain data without a name, for keep.gd's `to_text`. `shades`: {seat: memory.save()} of the
+## screens here. {} if none runs. A friend's grey copies are only on their own computer, so they aren't in it.
+func save(shades := {}) -> Dictionary:
+	if not running or world == null:
+		return {}
+	return {"match": match_id, "seats": who.save(), "world": _lib.of("rules/keeping").save(world, shades)}
+
+
+## In the room: the next match goes on from this. "" or why not, and then nothing has changed. Friends may be there already or come
+## later, also once it runs. Whoever was in it gets their own person, the others a new one.
+func go_on(saved: Dictionary) -> String:
+	if running:
+		return "A match is under way."
+	var no := "This save can't be read."
+	if not saved.get("match") is String or not saved.get("world") is Dictionary or not saved.world.get("scene") is String or not _shape.is_name(saved.world.scene):
+		return no
+	var of: String = _mark.of(saved["match"], _mark_at)
+	var them = _lib.of("together/seats").new()
+	if of == "" or not them.load_state(saved.get("seats")):
+		return no
+	var why: String = _lib.of("rules/keeping").why_not(saved.world, _lib.json("data/scenes/" + saved.world.scene) if world_of.is_empty() else world_of)
+	if why != "":
+		return why
+	_saved = saved
+	_out = {}
+	_fresh = {}
+	match_id = saved["match"]
+	who = them
+	seats[0].mark = of
+	_sit(seats[0], seats[0].role)
+	for s in seats.slice(1):
+		s.id = ""					# until their computer has said its mark for this match
+		s.mark = ""
+		_ask(s.from)
+	_tell_room()
+	return ""
+
+
+## Instead of players() and begin(). `make(scene, players, seed) -> world` sets up the world with its body and every guest. "" or
+## why not: then that world is of no use, the room stays as it was, and `world` isn't touched.
+func begin_saved(make: Callable) -> String:
+	if _saved.is_empty() or running:
+		return "There is nothing to go on with."
+	var keeping = _lib.of("rules/keeping")
+	var place: Dictionary = _lib.json("data/scenes/" + _saved.world.scene) if world_of.is_empty() else world_of
+	var w = make.call(place, keeping.seats(_saved.world), 1)
+	var why: String = keeping.load_state(w, _saved.world)
+	if why != "":
+		return why
+	_saved = {}
+	begin(w, place.id)
+	return ""
 
 
 # ---------------------------------------------------------------- what comes in
@@ -190,14 +285,7 @@ func came(from, bytes: PackedByteArray) -> void:
 		return
 	var kind := char(bytes[0]) if bytes[0] < 128 else "?"
 	if s == null:
-		if kind != "H":
-			_nonsense(from, s)
-			return
-		var h = _wire.read(bytes, 1)
-		if not _shape.fits(h, _shape.HELLO):
-			_nonsense(from, s)
-			return
-		_hello(from, h)
+		_stranger(from, kind, bytes)
 		return
 	s.quiet = 0.0
 	# nobody has more than some 25 a second to say. The rest isn't even read, or reading it would hold up the host
@@ -212,15 +300,15 @@ func came(from, bytes: PackedByteArray) -> void:
 				_nonsense(from, s)
 			elif not running and s.says >= 1.0:
 				s.says -= 1.0
-				if v.has("role") and v.role in _roles and not seats.any(func(o): return o != s and o.role == v.role):
-					s.role = v.role
+				if v.has("role"):
+					_choose(s, v.role)
 				if v.has("ready"):
 					s.ready = v.ready
 				_tell_room()
 		"L":
 			var v = _wire.read(bytes, 1)
 			if v is int and running and v == _round:
-				s.loaded = true
+				s.loaded = s.id != ""
 				if "_all_tracks" in world:
 					world._all_tracks[s.id] = true		# their screen begins anew
 			elif not v is int:
@@ -231,6 +319,12 @@ func came(from, bytes: PackedByteArray) -> void:
 			if not running or bytes.size() < 2 or bytes[1] != _round:
 				return
 			_wish(from, s, _wire_scene.read(bytes, 2))
+		"E":
+			var h = _wire.read(bytes, 1)
+			if not _shape.fits(h, _shape.ENTER) or not who.is_mark(h.mark):
+				_nonsense(from, s)
+			elif h["match"] == match_id:
+				_new_mark(s, h.mark, h.role)
 		"Q":
 			_left(s, true)
 		"P":
@@ -254,7 +348,7 @@ func _nonsense(from, s) -> void:
 		return
 	s.bad += 1
 	if s.bad > 40:
-		s.token = ""
+		_out[s.mark] = true
 		_no(from, "What your computer sent made no sense here.")
 		_left(s, true)
 
@@ -269,46 +363,110 @@ func _no(to, why: String) -> void:
 	_hang_up(to)
 
 
-func _hello(from, h: Dictionary) -> void:
-	_strangers.erase(from)
-	if h.game != "dead_ground" or h.wire != _lib.of("together/same").WIRE or h.print != _print:
-		_no(from, "You and the host have different versions of Dead Ground. Everybody needs the same download.")
+## Whoever has no seat yet says two things: which version they have, and once they know which match this is, by what it knows them.
+func _stranger(from, kind: String, bytes: PackedByteArray) -> void:
+	if not _strangers.has(from):
+		joined(from)
+		if not _strangers.has(from):
+			return						# too many at the door
+	var x: Dictionary = _strangers[from]
+	x.said += 1
+	var h = _wire.read(bytes, 1) if kind in ["H", "E"] and x.said <= 8 else null
+	if kind == "H" and _shape.fits(h, _shape.HELLO):
+		if h.game != "dead_ground" or h.wire != _lib.of("together/same").WIRE or h.print != _print:
+			_strangers.erase(from)
+			_no(from, "You and the host have different versions of Dead Ground. Everybody needs the same download.")
+			return
+		x.fits = true
+		_ask(from)
+	elif kind == "E" and x.fits and _shape.fits(h, _shape.ENTER) and who.is_mark(h.mark):
+		if h["match"] != match_id:
+			_ask(from)					# another match has begun meanwhile
+			return
+		_strangers.erase(from)
+		_enter(from, h)
+	else:
+		_nonsense(from, null)
+
+
+## Which match this is. Their own computer makes the mark for it.
+func _ask(from) -> void:
+	if from != null:
+		_raw(from, _head("m") + _wire.pack({"match": match_id}), true)
+
+
+func _enter(from, h: Dictionary) -> void:
+	if _out.has(h.mark):
+		_no(from, "The host took you out of the group.")
 		return
-	# somebody who was here before gets their own person back
-	if h.token.length() >= 16:
-		for s in seats.slice(1):
-			if s.token == h.token:
-				if s.from != null:
-					_hang_up(s.from)
-				s.from = from
-				s.here = true
-				s.quiet = 0.0
-				s.bad = 0
-				_welcome(s, true)
-				if running:
-					_afresh(s)
-					world.set_away(s.id, false)
-					_news_all("%s is back." % s.name, s)
-					_send_begin(s)
-				_tell_room()
-				return
-	if running:
-		_no(from, "The match is under way. Only somebody who was in it can come back.")
+	if h.mark == seats[0].mark:
+		_no(from, "This computer hosts the match already. Two players need two computers.")
 		return
+	for s in seats.slice(1):
+		if s.mark == h.mark:
+			# the old line isn't noticed to be gone yet
+			_hang_up(s.from)
+			s.from = from
+			s.quiet = 0.0
+			s.bad = 0
+			_welcome(s, true)
+			if running:
+				_afresh(s)
+				_send_begin(s)
+			_tell_room()
+			return
 	if seats.size() >= MOST:
 		_no(from, "The group is full.")
 		return
+	if running and who.seat_of(h.mark) == "" and _new < 1.0:
+		_no(from, "Too many strangers have come and gone. Try again in half a minute.")
+		return
 	var s := SEAT.duplicate(true)
 	s.from = from
+	s.mark = h.mark
 	s.name = _own_name(_shape.name_of(h.name, "Friend"))
-	var free := _roles.filter(func(r): return not seats.any(func(o): return o.role == r))
-	s.role = h.role if h.role in free else free[0]
-	s.token = Crypto.new().generate_random_bytes(16).hex_encode()
-	s.wishes = 4.0
-	s.says = 4.0
 	seats.append(s)
-	_welcome(s, false)
+	_sit(s, h.role)
+
+
+## Gives them a seat by their mark, and while a match runs their person.
+func _sit(s: Dictionary, role: String) -> void:
+	var got: Dictionary = who.enter(s.mark, role, s == seats[0])
+	if got.has("no"):
+		_no(s.from, got.no)
+		seats.erase(s)
+		return
+	s.id = got.seat
+	s.role = got.role
+	s.fixed = got.how == "back" and not _saved.is_empty()
+	if got.how == "new":
+		_fresh[s.id] = true
+	if s.from == null:
+		return
+	_welcome(s, got.how == "back")
+	if running:
+		if got.how == "new":
+			_new -= 1.0
+		_come_and_go()
+		_news_all(("%s is back." if got.how == "back" else "%s has joined you.") % s.name, s)
+		_afresh(s)
+		_send_begin(s)
 	_tell_room()
+
+
+## Somebody who is here already, for another match: a new one, or one from a save.
+func _new_mark(s: Dictionary, mark: String, role: String) -> void:
+	if mark == s.mark:
+		return
+	if _out.has(mark) or seats.any(func(o): return o.mark == mark):
+		_no(s.from, "Somebody with your mark is here already. Two players need two computers.")
+		_left(s, true)
+		return
+	if s.id == "":
+		s.mark = mark
+		_sit(s, role)
+	elif who.know(s.id, mark):
+		s.mark = mark
 
 
 func _own_name(n: String) -> String:
@@ -321,7 +479,7 @@ func _own_name(n: String) -> String:
 
 
 func _welcome(s: Dictionary, again: bool) -> void:
-	_to(s, _head("h") + _wire.pack({"token": s.token, "again": again}), true)
+	_to(s, _head("h") + _wire.pack({"again": again}), true)
 
 
 func gone(from) -> void:
@@ -331,28 +489,28 @@ func gone(from) -> void:
 		_left(s, false)
 
 
+## Their name goes with them. Their seat stays theirs while a match runs or waits in a save.
 func _left(s: Dictionary, on_purpose: bool) -> void:
 	if s.from != null and on_purpose:
 		_hang_up(s.from)
 	s.from = null
-	_fell_out(s, on_purpose)
-
-
-func _fell_out(s: Dictionary, on_purpose := true) -> void:
-	if running:
-		if s.here:
-			s.here = false
-			world.set_away(s.id, true)
-			_news_all("%s has left. Their person waits." % s.name if on_purpose else "The line to %s is gone. Their person waits until they come back." % s.name, s)
+	if s not in seats:
+		return
+	seats.erase(s)
+	if running or s.fixed:
+		who.leave(s.mark)
 	else:
-		seats.erase(s)
+		who.forget(s.mark)
+	if running:
+		_come_and_go()
+		_news_all(("%s has left." if on_purpose else "The line to %s is gone. If they come back, they are who they were.") % s.name, s)
 	_tell_room()
 
 
 ## A line for everybody else, the host too, told by nobody.
 func _news_all(text: String, but: Dictionary) -> void:
 	for s in seats:
-		if s != but:
+		if s != but and world.s.heroes.has(s.id):
 			world.tell(s.id, {"kind": "say", "who": "text", "name": "", "how": "text", "text": text, "seconds": 5.0, "at": world.plain(world.s.heroes[s.id].at), "off": 0.0})
 
 
@@ -405,13 +563,16 @@ static func clean_wish(shape, v: Dictionary) -> Dictionary:
 	if not do is String or not WISHES.has(do):
 		return {}
 	var out := {"do": do}
-	for k in WISHES[do]:
+	for k in WISHES[do] + (["who"] if v.has("who") else []):
 		if not v.has(k) or v[k] == null:
 			continue
 		var x = v[k]
 		match k:
 			"at":
 				if not shape.fits(x, "p"):
+					return {}
+			"who":
+				if not x is String or x.length() > 200 or not Array(x.split(",")).all(func(id): return shape.is_name(id, true)):
 					return {}
 			"n":
 				if not (x is int or x is float) or x < -1 or x > 99:
@@ -424,6 +585,9 @@ static func clean_wish(shape, v: Dictionary) -> Dictionary:
 				if not x is String:
 					return {}
 				x = shape.line_of(x, 160)
+			"how", "who":			# "post raise bridge", "yakov,misha"
+				if not x is String or x.length() > 200 or not shape.is_name(x.replace(" " if k == "how" else ",", "_"), true, 200):
+					return {}
 			_:
 				if not x is String or not shape.is_name(x, true):
 					return {}
@@ -438,9 +602,10 @@ func tick(dt: float) -> void:
 	_turn += 1
 	_room_in -= dt
 	for from in _strangers.keys():
-		if _time - _strangers[from] > 5.0:
+		if _time - _strangers[from].since > 5.0:
 			_strangers.erase(from)
 			_hang_up(from)
+	_new = minf(_new + dt / NEW_EVERY, 4.0)
 	for i in range(seats.size() - 1, 0, -1):
 		var s: Dictionary = seats[i]
 		s.packets = minf(s.packets + dt * 60.0, 150.0)
@@ -449,26 +614,25 @@ func tick(dt: float) -> void:
 		s.looks = minf(s.looks + dt * 15.0, 15.0)
 		if _turn % 100 == 0:
 			s.bad = maxi(0, s.bad - 1)
-		if s.from == null:
-			if running:
-				world.news(s.id)			# nobody wants to hear all of it on coming back
-			continue
 		s.quiet += dt
 		if s.quiet > QUIET:
 			var from = s.from
 			_left(s, false)
 			_hang_up(from)
-		elif running and s.loaded and (_turn + i) % 2 == 0:
-			_show(s)
+		elif running and s.loaded:
+			if (_turn + i) % 2 == 0:
+				_show(s)
+		elif running and world._news.get(s.id, []).size() > LONG:
+			world.news(s.id)
 	if _room_in <= 0.0:
 		# also says that the line still stands
 		_tell_room()
 
 
-## Whoever is connected but hasn't said hello. They have 5 seconds.
+## Whoever is connected but has no seat yet. They have 5 seconds.
 func joined(from) -> void:
 	if _strangers.size() < 8:
-		_strangers[from] = _time
+		_strangers[from] = {"since": _time, "said": 0, "fits": false}
 	else:
 		_hang_up(from)
 
@@ -486,6 +650,8 @@ func _show(s: Dictionary) -> void:
 		s.sent = {}
 		return
 	var v: Dictionary = _wire_scene.plain(world.view(s.id))
+	if v.is_empty():
+		return						# back at a stove from before they came. In the next step they are there again
 	v.done = s.done
 	s.n += 1
 	var head := _head("v") + PackedByteArray([_round]) + _four(s.n) + _four(0 if whole else s.base)

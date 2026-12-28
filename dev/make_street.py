@@ -4,85 +4,7 @@ forty walls, so the walls are worked out here. Change the street here, not in th
 
     python3 dev/make_street.py
 """
-import json, os
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "dead_ground", "data", "scenes", "cooper_street.json")
-E, S, W, N = 0.0, 1.571, 3.142, -1.571
-walls, windows, buildings, doors, props, spots, infected, ground = [], [], [], [], [], [], [], []
-
-
-def r(v):
-    v = round(float(v), 3)
-    return int(v) if v == int(v) else v
-
-
-def line(x0, z0, x1, z1, kind="house", height=2.8, gaps=(), hides=True, stops=True):
-    """A straight wall along x or z, left open at gaps [(from, to)] along its direction."""
-    along_x = z0 == z1
-    a, b = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
-    for g0, g1 in sorted(gaps) + [(b, b)]:
-        if g0 - a > 0.01:
-            p = [[r(a), r(z0)], [r(g0), r(z0)]] if along_x else [[r(x0), r(a)], [r(x0), r(g0)]]
-            walls.append({"from": p[0], "to": p[1], "height": height, "kind": kind, "hides": hides, "stops": stops})
-        a = g1
-
-
-def door(id, x, z, wide, along, **more):
-    h = wide / 2
-    d = {"id": id, "from": [r(x - h), r(z)] if along == "x" else [r(x), r(z - h)],
-         "to": [r(x + h), r(z)] if along == "x" else [r(x), r(z + h)],
-         "open": False, "locked": False, "key": "", "bar": False, "kind": "door"}
-    d.update(more)
-    doors.append(d)
-
-
-def house(id, name, x0, z0, x1, z1, enter=False, height=6.5, gaps=None, rooms=None, look="brick", front=None, floors=2):
-    """gaps: {"n"|"s"|"w"|"e": [(from, to, "door"|"window")]}. A house nobody enters gets painted windows."""
-    gaps = gaps or {}
-    for side, l in (("n", (x0, z0, x1, z0)), ("s", (x0, z1, x1, z1)), ("w", (x0, z0, x0, z1)), ("e", (x1, z0, x1, z1))):
-        gs = gaps.get(side, [])
-        line(*l, kind="house", height=2.8 if enter else height, gaps=[(g[0], g[1]) for g in gs])
-        for g in gs:
-            if g[2] == "window":
-                a, b = ([g[0], l[1]], [g[1], l[1]]) if side in "ns" else ([l[0], g[0]], [l[0], g[1]])
-                windows.append({"from": [r(v) for v in a], "to": [r(v) for v in b], "building": id, "lamp": False, "floor": 0, "shut": False})
-    b = {"id": id, "name": name, "rect": [r(x0), r(z0), r(x1 - x0), r(z1 - z0)], "enter": enter, "height": height, "look": look, "floors": floors,
-         "rooms": rooms or []}
-    buildings.append(b)
-    if front:
-        x = x1 if front == "e" else x0
-        z = z0 + 1.6
-        while z + 1.2 < z1 - 0.6:
-            for f in range(0 if not enter else 1, floors):
-                windows.append({"from": [r(x), r(z)], "to": [r(x), r(z + 1.2)], "building": id, "lamp": False, "floor": f, "shut": True})
-            z += 3.4
-
-
-n_prop = [0]
-
-
-def prop(kind, x, z, w, d, height, turn=0.0, blocks="walk", id=None, **more):
-    n_prop[0] += 1
-    p = {"id": id or "%s_%d" % (kind, n_prop[0]), "kind": kind, "at": [r(x), r(z)], "size": [r(w), r(d)], "height": height, "turn": r(turn), "blocks": blocks}
-    p.update(more)
-    props.append(p)
-
-
-def spot(id, kind, x, z, label, seconds=3, holds=(), **more):
-    s = {"id": id, "kind": kind, "at": [r(x), r(z)], "label": label, "seconds": seconds,
-         "holds": [{"thing": t, "count": c} for t, c in holds], "for_each_two": False}
-    s.update(more)
-    spots.append(s)
-
-
-def dead(id, x, z, facing, kind="stander", players=1, lying=False, **look):
-    infected.append({"id": id, "kind": kind, "at": [r(x), r(z)], "facing": facing, "lying": lying, "players": players, "look": look})
-
-
-def floor(kind, x0, z0, x1, z1):
-    ground.append({"kind": kind, "rect": [r(x0), r(z0), r(x1 - x0), r(z1 - z0)]})
-
+from houses import *
 
 # ---------------------------------------------------------------- the ground
 floor("grass", -46, -22, 46, 216)
@@ -127,7 +49,8 @@ prop("table", 9, 6, 2.4, 1.0, 0.9, id="pocket_table")
 prop("bench", 13.9, 8, 0.7, 2.2, 0.5)
 prop("bins", 5.5, 14.0, 2.4, 1.0, 1.2)
 spot("spade_wall", "search", -14.2, 2, "Trench spade", 1, [("spade", 1)], for_each=True, looks="spade")
-spot("belts", "search", 13.6, 8, "Belts on the bench", 3, [("pistol", 1)], for_each_two=True)
+spot("belts", "search", 13.6, 8, "Belts on the bench", 3, [("pistol", 1)], for_each_two=True,
+     by_level={"easy": [{"thing": "pistol_rounds", "count": 16}], "normal": [{"thing": "pistol_rounds", "count": 4}]})
 spot("pockets", "search", 9, 6, "What was in their pockets", 3,
      [("torch", 1), ("overshoes", 1), ("dressing", 1), ("bottle", 2), ("tin", 1)], choose=2)
 spot("swept", "read", -7.5, -10.5, "Swept places", 1, reads="swept")
@@ -333,6 +256,7 @@ line(9, 200, 9, 213, "yard", 2.4)
 line(-9, 213, 9, 213, "yard", 2.4)
 prop("post_van", 0, 206, 2.0, 4.4, 2.2, turn=1.571, blocks="both", id="post_van", state="whole")
 
+STREET = {"goal": "street", "at": [0, 186]}
 inside = lambda id: {"enters": ["any", id]}
 scene = {
     "id": "cooper_street", "name": "Bondarnaya Street", "size": [-46, -22, 46, 216], "light": {"hour": 17.5, "dark": 0.45},
@@ -356,21 +280,24 @@ scene = {
         "post_office": {"rect": [-9, 184.4, 18, 15.6], "name": "Post office"}},
     "tide": {"budget": 0},
     "course": [
-        {"id": "begin", "when": {"start": True}, "do": [{"talk": "wake"}, {"goal": "get_up"}]},
-        {"id": "armed", "when": {"has": "spade"}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, {"goal": "street"}]},
-        {"id": "table", "when": {"done": "pockets"}, "do": [{"goal_done": "get_up"}, {"goal": "street"}]},
-        {"id": "walked_out", "when": inside("cooper_street"), "do": [{"goal": "street"}, {"goal_done": "get_up"}]},
-        {"id": "waited", "when": {"after": 40}, "do": [{"flag": "sheet"}]},
+        {"id": "begin", "when": {"start": True}, "do": [{"talk": "wake"}, {"goal": "get_up", "spot": "spade_wall", "spot_after": "spade_told"}]},
+        {"id": "armed", "when": {"armed": True}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, STREET]},
+        # whoever finds nothing remembers it, and later the marks point there
+        {"id": "no_weapon", "when": {"after": 60, "armed": False}, "do": [{"talk": "spade"}]},
+        {"id": "still_none", "when": {"after": 120, "armed": False}, "do": [{"flag": "spade_told"}, {"talk": "spade_again"}]},
+        {"id": "table", "when": {"done": "pockets"}, "do": [STREET]},
+        {"id": "walked_out", "when": inside("cooper_street"), "do": [STREET]},
+        {"id": "waited", "when": {"after": 40, "level": ["hard"]}, "do": [{"flag": "sheet"}]},
         {"id": "sheet", "when": {"flag": "sheet"}, "do": [{"rise": "number_35"}, {"talk": "sheet"}]},
         {"id": "ilka", "when": inside("under_window"), "do": [{"talk": "ilka", "at": [8, 45], "hear": 18}]},
-        {"id": "ilka_heard", "when": {"talk_over": "ilka"}, "do": [{"flag": "ilka_heard"}, {"goal": "ilka"}, {"talk": "ilka_offer", "at": [8, 45], "hear": 18},
+        {"id": "ilka_heard", "when": {"talk_over": "ilka"}, "do": [{"flag": "ilka_heard"}, {"goal": "ilka", "at": [0, 198.8]}, {"talk": "ilka_offer", "at": [8, 45], "hear": 18},
             {"offer": "jar", "label": "Ask Lidia to drop a jar", "do": [{"noise": ["glass", -6, 62]}]}]},
         # Karpovich is out here, too, and nobody meets him
         {"id": "cart_lane", "when": inside("lane_south"), "do": [{"sound": ["cart", 27, 180], "loud": 75}]},
         {"id": "cart_street", "when": inside("sees_queue"), "do": [{"sound": ["cart", -26, 150], "loud": 60}]},
         {"id": "krohn", "when": {"flag": "came_back"}, "do": []},
-        {"id": "first_in", "when": inside("post_office"), "do": [{"goal_done": "street"}, {"goal": "all_in"}]},
-        {"id": "all_in", "when": {"enters": ["all_up", "post_office"]}, "do": [{"flag": "roll"}, {"goal_done": "all_in"}]},
+        {"id": "first_in", "when": inside("post_office"), "do": [{"goal_done": "street"}, {"goal": "all_in", "at": [0, 190]}]},
+        {"id": "all_in", "when": {"enters": ["all_up", "post_office"]}, "do": [{"flag": "roll"}, {"goal_done": "all_in"}, {"goal": "listen", "at": [0, 196]}]},
         {"id": "too_long", "when": {"after": 45, "from": "first_in"}, "do": [{"flag": "roll"}]},
         {"id": "roll", "when": {"flag": "roll"}, "do": [{"talk": "roll_open", "at": [0, 199], "hear": 20}] +
             [{"talk": "roll_p%d" % n, "at": [0, 199], "hear": 20, "players": n} for n in (1, 2, 3, 4)] +
@@ -379,8 +306,8 @@ scene = {
         # The queue at the kitchen is too far away for it
         {"id": "radio_2", "when": {"after": 10, "from": "roll"}, "do": [{"noise": ["radio", 0, 199]}]},
         {"id": "radio_3", "when": {"after": 22, "from": "roll"}, "do": [{"noise": ["radio", 0, 199]}]},
-        {"id": "roll_over", "when": {"talk_over": "roll_close"}, "do": [{"flag": "roll_over"}]},
-        {"id": "handset", "when": {"done": "handset"}, "do": [{"choice": "question", "for": "whoever", "seconds": 25, "nobody": 2, "answers": [
+        {"id": "roll_over", "when": {"talk_over": "roll_close"}, "do": [{"flag": "roll_over"}, {"goal_done": "listen"}, {"goal": "handset", "spot": "handset", "at": [0, 198.8]}]},
+        {"id": "handset", "when": {"done": "handset"}, "do": [{"goal_done": "handset"}, {"goal": "answer", "at": [0, 198.8]}, {"choice": "question", "for": "whoever", "seconds": 25, "nobody": 2, "answers": [
             {"text": "Say your name", "do": [{"talk": "say_name", "at": [0, 199], "hear": 20}, {"flag": "answered"}]},
             {"text": "Say Lidia's name", "if": "ilka_heard", "do": [{"talk": "say_ilka", "at": [0, 199], "hear": 20}, {"goal_done": "ilka"}, {"flag": "answered"}]},
             {"text": "Say nothing", "do": [{"talk": "say_nothing", "at": [0, 199], "hear": 20}, {"flag": "answered"}]}]}]},
@@ -388,15 +315,4 @@ scene = {
         {"id": "end_ilka", "when": {"talk_over": "say_ilka"}, "do": [{"end": "through"}]},
         {"id": "end_nothing", "when": {"talk_over": "say_nothing"}, "do": [{"end": "through"}]}]}
 
-ids = [x["id"] for l in (buildings, doors, props, infected) for x in l]
-assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
-with open(OUT, "w") as f:
-    f.write("{\n")
-    for i, (k, v) in enumerate(scene.items()):
-        end = "\n" if i == len(scene) - 1 else ",\n"
-        if isinstance(v, list) and v and isinstance(v[0], dict):
-            f.write(json.dumps(k) + ": [\n" + ",\n".join("  " + json.dumps(e) for e in v) + "]" + end)
-        else:
-            f.write(json.dumps(k) + ": " + json.dumps(v) + end)
-    f.write("}\n")
-print(len(walls), "walls", len(props), "props", len(spots), "spots", len([i for i in infected if i["players"] == 1]), "infected alone")
+write(scene)

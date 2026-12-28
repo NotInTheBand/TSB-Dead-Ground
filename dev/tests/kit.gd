@@ -42,6 +42,26 @@ func world(scene: Dictionary, roles := ["driver"], seed_ := 1):
 	return w
 
 
+## A whole scene with every guest that it asks for: [world, town, crew, refugees]. Close them afterwards, the last one first.
+func scene_with_all(id: String, players := 1, seed_ := 1, kept := {}, change := {}) -> Array:
+	var scene: Dictionary = lib.json("data/scenes/" + id)
+	scene.merge(change, true)
+	var body = lib.of("body_yard/ground").new()
+	body.wheels = lib.of("body_yard/wheels")
+	body.setup(scene)
+	var all := []
+	for i in players:
+		all.append({"id": "p%d" % (i + 1), "name": "Player %d" % (i + 1), "role": ["medic", "driver", "scout", "signaller"][i]})
+	var w = lib.of("rules/world").new()
+	w.setup(lib, body, scene, all, seed_)
+	var guests: Dictionary = lib.of("rules/guests").add(w, seed_, kept)
+	var out := [w, guests.get("town"), guests.get("crew"), guests.get("refugees")]
+	for name in ["defence", "tied"]:
+		if guests.has(name):
+			out.append(guests[name])
+	return out
+
+
 func run(w, seconds: float, each := Callable()) -> void:
 	for k in roundi(seconds / 0.05):
 		w.body.tick(0.05)

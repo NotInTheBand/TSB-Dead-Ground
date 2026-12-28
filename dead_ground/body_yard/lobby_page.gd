@@ -104,7 +104,7 @@ func _name(otherwise: String) -> String:
 
 func room() -> void:
 	var seats: Array = party.seats()
-	var now := JSON.stringify([party.kind, party.stage(), party.mine(), menu.set.text, seats.map(func(s): return [s.name, s.role, s.ready, s.here])])
+	var now := JSON.stringify([party.kind, party.stage(), party.mine(), menu.set.text, seats.map(func(s): return [s.name, s.role, s.ready, s.fixed])])
 	if shown == "room" and now == _last:
 		return
 	_last = now
@@ -131,7 +131,7 @@ func room() -> void:
 		var s = seats[i] if i < seats.size() else null
 		menu._say((s.name + (" (you)" if i == party.mine() else "")) if s != null else "Free place", 17, menu.INK if s != null else Color("#6d7270"), grid)
 		menu._say(_role_name(s.role) if s != null else "", 15, menu.SOFT, grid)
-		menu._say("" if s == null else ("hosts" if i == 0 else ("not there" if not s.here else ("ready" if s.ready else "not ready yet"))), 15, Color("#a5b36f") if s != null and s.ready and s.here else menu.SOFT, grid)
+		menu._say("" if s == null else ("hosts" if i == 0 else ("ready" if s.ready else "not ready yet")), 15, Color("#a5b36f") if s != null and s.ready else menu.SOFT, grid)
 		if host:
 			if s != null and i > 0:
 				menu._button("Take out", false, party.side.remove.bind(i), grid)
@@ -154,22 +154,23 @@ func room() -> void:
 				party.side.set_me(r[0])
 			else:
 				party.side.seat(r[0], me.ready), row)
-		b.disabled = taken
-		if taken:
+		var stays: bool = me.fixed and me.role != r[0]
+		b.disabled = taken or stays
+		if b.disabled:
 			b.modulate.a = 0.45
-			b.tooltip_text = "Somebody else is that already"
+			b.tooltip_text = "Somebody else is that already" if taken else "You go on as who you were"
 	for r in menu.ROLES:
 		if r[0] == me.role:
 			menu._say(r[2], 15, menu.INK)
 	var first: Button
 	if host:
-		var waits := seats.filter(func(s): return not s.ready and s.here).map(func(s): return s.name)
+		var waits := seats.filter(func(s): return not s.ready).map(func(s): return s.name)
 		first = menu._button("Begin" if waits.is_empty() else "Waiting for " + ", ".join(waits), waits.is_empty(), func():
 			if party.side.all_ready():
 				begin.emit(), menu._in)
 		first.disabled = not waits.is_empty()
 		if seats.size() == 1:
-			menu._say("You can begin alone, too. Nobody can join once it runs, only come back.", 13, menu.SOFT)
+			menu._say("You can begin alone, too. Friends can also join while it runs.", 13, menu.SOFT)
 	else:
 		first = menu._button("I'm ready" if not me.ready else "Ready. The host begins. Press again to wait", not me.ready, func(): party.side.seat(me.role, not me.ready), menu._in)
 	menu._button("Leave", false, _leave, menu._in)

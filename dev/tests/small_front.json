@@ -1,0 +1,7 @@
+{
+  "note": "Three posts for the tests of posts.gd. The story lead's scene replaces the words.",
+  "west_post": {"side": "west", "at": [0, 0], "men": ["w1", "w2", "w3"], "begins": 0, "lines": {
+    "call": ["Halt! Who's there?", ""], "friend": ["Friendlies! Hold fire!", ""], "pass": ["Come on in. Slowly.", ""], "warn": ["Next one's not in the air!", ""], "speak": ["We're from Echo!", ""], "cloth": ["Don't shoot!", ""], "truth": ["They think you started it.", ""], "peace": ["Cease fire. Cease fire!", ""]}},
+  "east_post": {"side": "ru", "at": [120, 0], "men": ["e1", "e2", "e3"], "begins": 0, "lines": {
+    "call": ["Стой! Кто идёт?", "Halt! Who goes there?"], "friend": ["Свои! Не стрелять!", "Ours! Don't shoot!"], "pass": ["Проходи. Медленно.", "Go through. Slowly."], "warn": ["Стрелять буду!", "I will shoot!"], "speak": ["We're from Echo!", ""], "cloth": ["Don't shoot!", ""], "man_speaks": ["Свои, браток. Не стреляй.", "We're with you, brother. Don't shoot."], "truth": ["Они думают, это вы начали.", "They think you started it."], "peace": ["Прекратить огонь!", "Cease fire!"]}}
+}

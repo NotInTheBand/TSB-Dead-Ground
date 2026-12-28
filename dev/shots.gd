@@ -47,7 +47,7 @@ func _go() -> void:
 			yard._over.add_child(yard.screen)
 			yard.screen.setup(lib)
 			yard.screen.set_scene(yard.scene())
-	for m in ["town", "yard", "street", "stale", "night_window", "house", "kitchen", "chemist", "workshop", "post", "voices", "shot", "crowd", "roles", "behind", "gait", "cars"]:
+	for m in ["town", "yard", "street", "stale", "night_window", "house", "kitchen", "chemist", "workshop", "post", "voices", "shot", "crowd", "roles", "behind", "gait", "cars", "sounds", "weapons"]:
 		if _wants(m):
 			await call("_" + m)
 			_keep(m)
@@ -93,6 +93,46 @@ func _stand(at: Vector2, look: Vector2, seconds := 1.5) -> void:
 	world.place(at, (look - at).angle())
 	yard.picture._first = true
 	await _run(seconds)
+
+
+## Every mark for something heard, and the line of one's own noise.
+func _sounds() -> void:
+	await _street()
+	var me := Vector2(yard.picture.view.me.at[0], yard.picture.view.me.at[1])
+	for h in [["shot", -2.2, 40.0, 14.0, 1.0], ["groan", 3.0, 9.0, 2.0, 0.6], ["engine", 1.9, 60.0, 40.0, 0.5], ["step", 1.0, 6.0, 1.0, 0.2], ["voice", 0.1, 12.0, 4.0, 0.6], ["knock", -0.9, 14.0, 5.0, 0.7]]:
+		yard.marks.heard(h[0], me + Vector2.from_angle(h[1]) * h[2], h[3], h[4])
+	yard.marks.own("shot", me, 9.0)
+	yard.picture.frame(0.3, 1.0)
+	await _wait(2)
+
+
+## The five weapons in the hand, low and aimed, and on the ground, from near and from as far as in play.
+func _weapons() -> void:
+	var i := 0
+	for id in ["pistol", "pistol_quiet", "pistol_long", "spade", "crowbar"]:
+		for n in 2:
+			world.others["%s%d" % [id, n]] = {"kind": "hero", "at": Vector2(-1.4 + i * 1.2, 23.6 + n * 1.7), "facing": PI if n == 1 else 1.1, "act": ["stand", "shoot" if id.begins_with("pistol") else "blow"][n], "look": {"role": "medic", "weapon": id}, "state": "up"}
+		world.lying[id] = {"thing": id, "count": 1, "at": [-1.4 + i * 1.2, 26.2]}
+		i += 1
+	await _stand(Vector2(0, 21.0), Vector2(0, 30), 1.2)
+	for zoom in [34.0, 9.0]:
+		yard.picture.zoom = zoom
+		yard.picture.pan = Vector2(1, -0.2) if zoom < 20.0 else Vector2.ZERO
+		await _run(0.9)
+		if zoom > 20.0:
+			_keep("weapons_play")
+	# the one that leans in the yard of the first scene
+	await _stand(Vector2(-13, 4.2), Vector2(-14.2, 2), 1.2)
+	yard.picture.zoom = 9.0
+	yard.picture.pan = Vector2.ZERO
+	await _run(0.9)
+	_keep("weapons_wall")
+	await _stand(Vector2(0, 21.0), Vector2(0, 30), 1.2)
+	yard.picture.pan = Vector2(1, -0.2)
+	await _run(0.9)
+	yard.picture.zoom = 34.0
+	yard.picture.pan = Vector2.ZERO
+	await _wait(1)
 
 
 func _town() -> void:

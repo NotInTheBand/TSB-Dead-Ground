@@ -1,0 +1,20 @@
+{
+"talks": {
+  "mixed_call": [["nance", "shout", "Walk slow! Are you breathing?"], ["gurin", "shout", "Дышат. Пусти.", "They're breathing. Let them in."]],
+  "mixed": [["nance", "near", "Don't ask me who's in command. Whoever's awake."], ["gurin", "near", "Я сплю. Она командует.", "I'm asleep. She's in command."], ["nance", "near", "The next post shoots at anything that walks. Go through the birches if you can."], ["nance", "near", "And at the river they're shooting at each other. All day. I can hear them from here, so everything else can too."]],
+  "mixed_leave": [["gurin", "near", "Белое возьми. White. Take."]],
+  "lone_warning": [["lone", "shout", "Not one step! I've seen your uniform on them! I've seen it!"]],
+  "lone_russians": [["lone", "shout", "You brought them here. You brought them here!"]],
+  "lone_answer": [["lone", "shout", "Say something. Something they couldn't say."]],
+  "lone_open": [["lone", "near", "There were nine of us. Somebody knocked, and it was Harris. So I opened."]],
+  "bridge_west": [["pryce", "near", "They fired first. Yesterday, about four."], ["pryce", "near", "We heard a shot and Wills went down. What would you have done?"]],
+  "bridge_east": [["sadov", "near", "Они начали. Вчера, в четыре.", "They started it. Yesterday, at four."], ["sadov", "near", "Был выстрел, и Ваня упал.", "There was a shot, and Vanya fell."]],
+  "bridge_people": [["polina", "shout", "Не стреляйте! Please! Don't shoot!"]],
+  "cloth": [["west_1", "shout", "Hold it! Hold fire! What are they doing?"], ["ru_1", "shout", "Не стрелять! Там кто-то идёт!", "Don't shoot! Somebody's walking there!"]],
+  "kostya_shouts": [["kostya", "shout", "Свои! Почти! Не стреляйте!", "Friends! Almost! Don't shoot!"], ["kostya", "near", "I said, friends. Almost."]],
+  "both_quiet": [["pryce", "shout", "How many have you got left?"], ["sadov", "shout", "Four."], ["pryce", "shout", "Same."]],
+  "both_turn": [["sadov", "shout", "Лёд! Смотри на лёд!", "The ice! Look at the ice!"]]
+},
+"goals": {"front": "Cross the river", "signs": "Look before you walk up"},
+"names": {"nance": "Cpl. Nance", "gurin": "Sgt. Gurin", "pryce": "Lt. Pryce", "sadov": "Lt. Sadovsky", "polina": "Polina", "kostya": "Kostya", "lone": "", "west_1": "", "ru_1": ""}
+}

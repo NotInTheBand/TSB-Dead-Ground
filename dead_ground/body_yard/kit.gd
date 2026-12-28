@@ -16,6 +16,8 @@ const PAPER := 9
 static var _paints := {}
 static var _plain := 0
 static var _shaders := {}
+static var _tools := {}
+static var _hulls := {}		# mesh -> its smooth copy
 
 var _parts := {}		# pattern: [points, normals, colours]
 
@@ -143,6 +145,23 @@ func blob(pattern: int, middle: Vector3, half: Vector3, colour: Color, turn := B
 				into[2].append(c)
 
 
+## A weapon or tool out of art/tools (see dev/take_tool.py). The hand is at (0, 0, 0), barrel or blade along -Z, up is +Y.
+## False if there is none of that name.
+func tool(id: String, turn := Transform3D()) -> bool:
+	if not _tools.has(id):
+		var path := "res://dead_ground/art/tools/%s.json" % id
+		var got = JSON.parse_string(FileAccess.get_file_as_string(path)) if id.is_valid_identifier() and FileAccess.file_exists(path) else null
+		_tools[id] = got if got is Dictionary else {}
+	var t: Dictionary = _tools[id]
+	if t.is_empty():
+		return false
+	var at := func(n: float) -> Vector3:
+		return turn * (Vector3(t.points[n * 3], t.points[n * 3 + 1], t.points[n * 3 + 2]) * 0.0001)
+	for i in range(0, t.faces.size(), 4):
+		face(PLAIN, [at.call(t.faces[i]), at.call(t.faces[i + 1]), at.call(t.faces[i + 2])], Color(t.colours[t.faces[i + 3]]))
+	return true
+
+
 ## A roof with two slopes over a box, and its two gables.
 func gable(pattern: int, r: Rect2, low: float, rise: float, out: float, colour: Color, gable_pattern: int, gable_colour: Color) -> void:
 	var along_x := r.size.x >= r.size.y
@@ -193,3 +212,38 @@ func build(under: Node, how := {}) -> MeshInstance3D:
 		put(i, k, how[k])
 	under.add_child(i)
 	return i
+
+
+## The same shape with one direction for each corner, or the edge would break open there.
+static func hull(of: Mesh) -> ArrayMesh:
+	if _hulls.has(of):
+		return _hulls[of]
+	var points := PackedVector3Array()
+	var ways := {}
+	for i in of.get_surface_count():
+		var a := of.surface_get_arrays(i)
+		var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for j in p.size():
+			var key := p[j].snappedf(0.002)
+			if not ways.has(key):
+				ways[key] = {}
+			ways[key][n[j].snappedf(0.05)] = true
+		points.append_array(p)
+	var out := PackedVector3Array()
+	out.resize(points.size())
+	for key in ways:
+		var sum := Vector3.ZERO
+		for n in ways[key]:
+			sum += n
+		ways[key] = sum.normalized() * (1.25 if ways[key].size() > 2 else 1.0)
+	for j in points.size():
+		out[j] = ways[points[j].snappedf(0.002)]
+	var m := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = out
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_hulls[of] = m
+	return m
