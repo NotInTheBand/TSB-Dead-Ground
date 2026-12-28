@@ -1,8 +1,8 @@
 # TSB - Dead Ground
 
-A cooperative survival scenario for one to four players, for the Steam game Defilade and its mod The Scenario Box. A patrol has to get through a town in which the dead get up again.
+A cooperative survival scenario for one to four players, for the Steam game Defilade, made with [The Scenario Box](https://github.com/NotInTheBand/The-Scenario-Box). A patrol has to get through a town in which the dead get up again.
 
-**State: being built. Nothing of it has been tried in the real game, and there is no download yet.**
+**State (December 2026): being built. Nothing of it has been tried in the real game, and there is no download yet.** What can be tried is the Yard, a test bench of our own in simple shapes, without Defilade.
 
 You lead one person, seen from above. You see only what this person looks at. Everything else stays as you last saw it, in shade, your friends included. Everything useful costs you sight or silence.
 
@@ -25,5 +25,7 @@ With Godot 4.7.1: `godot --path .`. F1 shows the keys, F3 the pictures a second.
 - `dev/through.gd` lets a test player go through the whole scene in the real program and takes pictures on the way: `godot --path . --script dev/through.gd -- <folder> seed=1 habit=loud role=medic`.
 - `dev/press.gd` tries mouse and keyboard, `dev/time.gd` measures how long the processor needs.
 
+`python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT`.
+
 ## Licence
-GPL 3.0 only, see `LICENSE`. Not made by us: see `CREDITS.md`.
+[GPL 3.0 only](LICENSE). This is a fan project and isn't made by Defilade's developer. Not made by us: see [CREDITS.md](CREDITS.md).

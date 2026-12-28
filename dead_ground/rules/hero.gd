@@ -207,7 +207,7 @@ static func _follow(w, h: Dictionary, dt: float) -> void:
 	var want: Dictionary = h.want
 	match want.kind:
 		"go":
-			if not walk_to(w, h, want.at, want.run):
+			if not walk_to(w, h, want.at, want.get("run", false) == true):
 				h.want = {}
 		"use":
 			var no: String = w.things.why_not(w, h, want.target, want.how, true)
