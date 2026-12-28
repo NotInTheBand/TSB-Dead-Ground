@@ -89,6 +89,14 @@ func is_there(id: String) -> bool:
 	return who.has(id)
 
 
+func can_speak(id: String) -> bool:
+	return is_up(id)
+
+
+func needs_help(_id: String) -> bool:
+	return false
+
+
 func is_up(id: String) -> bool:
 	return who.has(id) and who[id].up
 

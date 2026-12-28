@@ -31,7 +31,7 @@ func save() -> Dictionary:
 
 
 func unfit(_from: Dictionary, s: Dictionary) -> String:
-	return load("res://dead_ground/rules/shape.gd").wrong(s.get("refugees"), _w.s.refugees)
+	return _w.lib.of("rules/shape").wrong(s.get("refugees"), _w.s.refugees)
 
 
 func load(_from: Dictionary, _whole: bool) -> void:

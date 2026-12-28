@@ -112,6 +112,17 @@ func close() -> void:
 		part.w = null
 
 
+## Somebody's player is gone (rules/coming.gd): what they carried for a job lies there, their men follow whoever is nearest.
+func left(w, h: Dictionary) -> void:
+	if not is_same(w.s, _state):
+		take_up()
+	jobs.gone(h.id)
+	hiring.left(h.id)
+	for list in [w.s.crew.treats, w.s.crew.trails, w.s.crew.ways]:
+		list.erase(h.id)
+	w.s.crew.at_counter.erase(h.id)
+
+
 ## The world was put back to the last stove, or loaded: the rules go on with what lies in it now, and everybody stands there again.
 func take_up() -> void:
 	_link()
@@ -138,7 +149,7 @@ func save() -> Dictionary:
 
 
 func unfit(from: Dictionary, s: Dictionary) -> String:
-	var shape = load("res://dead_ground/rules/shape.gd")
+	var shape = _w.lib.of("rules/shape")
 	var no: String = shape.wrong(from, save())
 	if no == "":
 		no = shape.wrong(s.get("crew"), _w.s.crew)
@@ -153,6 +164,10 @@ func unfit(from: Dictionary, s: Dictionary) -> String:
 		for id in s.crew.hired:
 			if not men_data().has(id) or not s.crew.men.has(id):
 				return "somebody hired whom nobody knows"
+			if not s.crew.hired[id] is Dictionary or not s.crew.hired[id].get("order") in hired.ORDERS or not s.crew.hired[id].get("is") in ["up", "down", "dead"]:
+				return "an order that nobody knows"
+		if not s.crew.hired.is_empty():
+			no = shape.each(s.crew.hired, hired.fresh(s.crew.hired.keys()[0]))
 	return no
 
 
@@ -415,12 +430,54 @@ func _says(o: Dictionary) -> String:
 		"giver": world.name_of(jobs.jobs[o.job].giver)})
 
 
+## An order for several (`who`: ids with commas between). Hired men get theirs here. The first one of all gets the place that was
+## named, and `what.at` becomes the place of the player's own person. {"no": ""} if one of the men heard it, {} without any men.
+func order(_w2, h: Dictionary, what: Dictionary) -> Dictionary:
+	var mine: Array = hiring.men_of(h.id).filter(func(id): return hired.m.has(id) and hired.m[id].is == "up")
+	var who: Array = Array(str(what.who).split(",", false)).filter(func(id): return id == h.id or id in mine)
+	var men := who.filter(func(id): return id != h.id)
+	if men.is_empty():
+		return {}
+	var do := str(what.get("do", ""))
+	var target := str(what.get("target", ""))
+	var to: Variant = what.get("at", Vector2.INF)
+	var how := ""
+	match do:
+		"follow":
+			how = "come"
+		"fire", "hold_fire", "hold":
+			how = do
+			to = Vector2.INF
+		"go", "attack":
+			if target == "" or do == "go":
+				if not to.is_finite():
+					return {"no": "Where to?"}
+				to = hired.places(who, to)
+				what.at = to.get(h.id, what.at)
+			elif not world.is_foe(target):
+				return {"no": "You don't see that"}
+			how = "hold" if do == "go" else do
+		"look":
+			if not to.is_finite():
+				return {"no": "Where to?"}
+			how = "watch"
+		"help":
+			if not world.needs_help(target):
+				return {"no": "Do that yourself"}
+			men.sort_custom(func(a, b): return world.at(a).distance_squared_to(world.at(target)) < world.at(b).distance_squared_to(world.at(target)))
+			men = [men[0]]
+			how = "help"
+		"counter":
+			return {}
+		_:
+			return {"no": "Do that yourself"}
+	return {"no": "" if not hired.order(h.id, men, how, to, target, what.get("run")).is_empty() else "Too far to hear you"}
+
+
 ## null: isn't about the crew, the world goes on with it.
 func wish(w, h: Dictionary, what: Dictionary):
 	var how: String = what.get("how", "")
 	match str(what.get("do", "")):
-		"men":
-			return _order(h, str(what.get("who", "")).split(",", false), how, what.get("at", Vector2.INF))
 		"counter":
 			return _counter(h, how, str(what.get("target", "")), str(what.get("to", "")))
 		"use":
@@ -450,15 +507,6 @@ func wish(w, h: Dictionary, what: Dictionary):
 		"go", "attack", "help":
 			w.s.crew.treats.erase(h.id)
 	return null
-
-
-func _order(h: Dictionary, who: Array, how: String, at: Vector2) -> String:
-	if how not in hired.ORDERS:
-		return "Nobody knows that order"
-	if how == "watch" and not at.is_finite():
-		return "Where to?"
-	hired.order(h.id, hiring.men_of(h.id) if who.is_empty() else who, how, at)
-	return ""
 
 
 func _counter(h: Dictionary, how: String, man: String, hero: String) -> String:
@@ -493,7 +541,8 @@ func me(w, h: Dictionary) -> Dictionary:
 		if hired.m.has(id) and hired.m[id].is != "dead":
 			var now: Dictionary = hired.m[id]
 			men.append({"id": id, "name": world.name_of(id), "does": "watch" if now.get("watch", false) else now.order, "fire": now.fire, "health": roundi(now.health), "is": now.is,
-				"left": snappedf(now.left, 0.1), "rounds": int(now.rounds), "most": int(hired.kind(id).rounds), "at": w.plain(world.at(id))})
+				"left": snappedf(now.left, 0.1), "rounds": int(now.rounds), "most": int(hired.kind(id).rounds), "at": w.plain(world.at(id)),
+				"target": now.target, "to": w.plain(now.at) if now.order in ["hold", "attack"] and world.at(id).distance_to(now.at) > 1.0 else null})
 	if not men.is_empty():
 		out.men = men
 	if jobs.m.earned > 0:
@@ -509,7 +558,10 @@ func me(w, h: Dictionary) -> Dictionary:
 
 ## The eyes of one's men: [{who, x, z, look, width, far, ear, owner, sight, can_see}].
 func eyes(player: String) -> Array:
-	return hired.eyes(player)
+	var out: Array = hired.eyes(player)
+	for e in out:
+		e.width = deg_to_rad(e.width)     # the rules count in radians
+	return out
 
 
 ## ---- The scene's course

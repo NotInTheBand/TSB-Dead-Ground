@@ -43,9 +43,10 @@ func _init() -> void:
 				break
 		for h in w.s.heroes.values():
 			kit.ok("still a number", is_finite(h.at.x) and is_finite(h.health))
-		var other = kit.world(kit.street(), w.players.map(func(p): return p.role))
 		var keeping = kit.lib.of("rules/keeping")
-		var no: String = keeping.load_state(other, keeping.from_text(keeping.to_text(keeping.save(w))))
+		var saved: Dictionary = keeping.from_text(keeping.to_text(keeping.save(w)))
+		var other = kit.world(kit.street(), keeping.seats(saved).map(func(x): return x.role))
+		var no: String = keeping.load_state(other, saved)
 		kit.ok("can be saved and loaded after all that: %s" % no, no == "")
 		if w.over.is_empty():
 			w.safe.back(w)

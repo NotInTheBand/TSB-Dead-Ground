@@ -253,6 +253,33 @@ Lines of `how` = `near` and `typed` hang above heads, so whoever draws the groun
 - **Beside** (`beside.gd`) finds a place for the window of verbs next to the thing, away from people.
 - **Sounds:** every moment that wants one goes through `body_yard/sounds.gd`, which does nothing yet.
 
+## Playing together: `together/`
+The host runs `rules/world.gd` for everybody. A friend's computer runs no rules: it sends wishes and gets `view()` and `news()` of its own person, nothing else. So nobody can look up what their person doesn't know, not even with a changed program.
+```
+host.setup(lib, name, role)            host.send = func(to, bytes, sure)     host.drop = func(from)
+host.joined(from)  host.came(from, bytes)  host.gone(from)                   # `from` is whatever the carrier calls somebody
+host.players() -> Array                # for world.setup
+host.begin(world, scene_id)            # then host.tick(0.05) after every world.tick, and also while no match runs
+host.finish()  host.leave()  host.remove(seat)  host.seats  host.all_ready()  signal changed
+
+guest.setup(lib, name, role, token)    guest.send = func(bytes, sure)        guest.came(bytes)  guest.gone()  guest.hello()
+guest.seat(role, ready)  guest.leave()  guest.stage = "" | "room" | "match" | "over"  guest.why  signal changed
+signal begins(scene, players)          # give guest.ground, if there is one, then call guest.loaded(scene)
+guest.tick  guest.wish  guest.view  guest.news  guest.over          # as in rules/world.gd. view() is {} until the first has come
+```
+- **Carriers** move packets of bytes and know nothing of them. `sure`: has to arrive, in order. The others may be lost, late or, if a carrier can't do that, sure as well. `together/lan.gd` is the one of the Yard. What a new one has to do: `joined` and `gone`, and `drop` only after what was sent has arrived.
+- **Packets** begin with one letter. To the host: `H` hello (version, name, token), `S` role and ready, `L` scene loaded, `W` a wish with its number, `A` which view arrived last and where the person looks, `P` still here, `Q` goes. To a friend: `h` welcome with a token, `n` no, and why, `r` the room, `b` begin, `v` a view, `e` news, `q` the host has ended it.
+- **Views** go out 10 times a second as the difference to the last one that arrived, places in centimetres. Every word in the files of the scene travels as a number, so both sides need the same files: `same.gd` compares a print of rules, data and this folder at the start.
+- **A new field in a view or in news** needs nothing if it is plain data. If the screen would break on a wrong kind of value, give it a line in `shape.gd`. A field that has a line there and changes its kind is refused until the line is changed: `dev/tests/together.gd` notices.
+- **A new question to `w` in `hero._speed`** needs its answer in `_like_w` in `guest.gd`: a friend's own person is walked by that function without a world. Without it nobody who joined can walk.
+- **`view.eyes`** goes with the picture; `eyes_really` is where the host had them, for `memory.gd`. **`tracks`** come 25 prints at a time, and all of them once more after coming back.
+- **A new wish** needs its line in `WISHES` in `host.gd`, or the host throws it away.
+- **Everything from another computer is hostile.** `wire.gd` reads it with an end to every size, `shape.gd` says how it has to look, the host lets nobody send more than 12 wishes a second. Whoever sends nonsense again and again is thrown out.
+- **What the friend sees** runs 0.15 s behind, evenly between two views. The own person walks at once on `guest.ground`, and what the host says pulls it right. `view.me.really` is where the eyes were that saw `seen`; `rules/memory.gd` uses it.
+- **Somebody whose line is gone** stays as a person: `world.set_away(player, true)`. Nobody goes for them, nobody has to wait for them (`all_up`), and they come along to the next stove. With the token from the welcome they get their own person back. `friends[].away` says it to the others. It isn't in `w.s`, because it has nothing to do with a kept match. `host.keep()` gives the tokens for a kept match, `host.put_back(kept)` before `begin` holds those places.
+- With others the match doesn't stop for a break.
+
+Tests: `together` (packets, room, bytes, smoothness, what two do for each other, nonsense from both sides), `lan`, `programs` (two whole programs in one match, without windows), `together_bots` (test players through the whole street over a made-up bad line). `dev/tests/group.gd` and `line.gd` are their tools.
 Further for `town`: `"zones": [{"name", "at", "reach", "floor", "words"}]`, parts of a scene with a mood of their own (`floor`: never calmer than that) and words of their own (a pool of `data/people_words.json`). Course, `do`: `{"tell": id or "all", "what": {"walk", "fear", "floor", "calm", "act", "falls", "day", "says"}, "near": [x, z, metres]}`, `{"silence": zone, "seconds"}`, `{"hush": true}` (ends every talk that goes on, such as the radio). Course, `when`: `"fled"`, `"afraid": share`, `"fate": [id, how]`, `"in_car": id or "any"`, `"person_at": [id, [x, z], metres]`. A line of a talk may have a fourth part, the small English under it: `[who, how, text, under]`, in the news as `under`.
 
 A town, crew or refugees that aren't needed any more: `close()`, the last one first. They and the world hold on to each other.
@@ -269,7 +296,22 @@ crew.setup(w, kept = {})                       # after w.setup. kept: what crew.
   "posts": {id: {...}}, "ice": [x, z, wide, deep], "deck": [...] }                # as in data/scenes/front.json
 ```
 - **At hand:** target `crew`, with the verbs that fit (`how` is a key such as `take soup`, `counter`, `post raise`). A man who is down: his id, verb `triage`, needs a `triage_kit`.
-- **Wishes:** `{"do": "men", "who": "a,b", "how": order, "at"}` for one's own hired men. `{"do": "counter", "how": "pick|drop|give|buy|close", "target": man, "to": player}`; only the host picks and buys.
+- **Wishes:** `{"do": "counter", "how": "pick|drop|give|buy|close", "target": man, "to": player}`; only the host picks and buys.
+- **Several units, one wish:** every order takes `who`, the ids of the chosen ones with commas between: `{"do": "go", "at", "run", "who": "p1,timur,yegor"}`. Without `who`, or with one's own id alone, it is for one's own person as ever. Ids that aren't one's own are left out without a word. Their order counts: the first one gets the place that was clicked, the others places beside and behind, and nobody has to cross over.
+
+| `do` | Hired men |
+|---|---|
+| `go` `at` `run` | Each to his place, and he stays there. |
+| `follow` (only with `who`) | Behind one's own person again. A right click on that person, too: `{"do": "follow", "who"}`. |
+| `attack` `target` | Goes near enough, shoots until it falls, or strikes it if he was told not to shoot. |
+| `attack` `at` | Goes there and fights whatever comes in sight on the way. |
+| `hold` | Stops where he is. |
+| `look` `at` | Looks there from where he stands, until he gets another order. This is the order Look, sent once. What the pointer sends all the time goes without `who`, only while one's own person is chosen; when they are chosen no more, send `{"do": "look"}` once without `at`, and they look where they go. |
+| `help` `target` | The nearest one gets a player up. For a hired man who is down it takes one's own person and a triage kit. |
+| `use` `target` (a car), `how: "ride"` | Gets in with his player. |
+| `fire`, `hold_fire` (only with `who`) | May shoot, or not. |
+
+  The answer is "" if anybody can do it. Whoever is more than 40 m away doesn't hear it: news `not_heard`. Choosing, the box and the camera belong to the window, the rules know nothing of them.
 - **`me`:** `men` [{id, name, does, fire, health, is, ...}], `rubles`, `hands` (what one carries), `counter` (null: not there), `cloth`.
 - **`eyes(player)`:** [{at, facing, ...}] of the men whose eyes this player gets.
 - **Course, `when`:** `"job": id`, `"hired": n`, `"post": [post, "may_pass|truce|post_fell|warning_shot|called_out"]`, `"peace": true`. **`do`:** `{"happened": event}`, `{"give": thing, "near": [x, z, metres]}`, `{"send": n, "each_more", "from": [[x, z]], "to", "within": seconds}` for infected who come.
@@ -301,30 +343,23 @@ Scene `the_van` (`dev/make_van.py`), after town: `rules/tied.gd` (`setup(w)`, sc
 ## Saving in the middle
 `docs/SAVING.md` has all of it, also what a body and a guest have to do for it.
 
-## Playing together: `together/`
-The host runs `rules/world.gd` for everybody. A friend's computer runs no rules: it sends wishes and gets `view()` and `news()` of its own person, nothing else. So nobody can look up what their person doesn't know, not even with a changed program.
-```
-host.setup(lib, name, role)            host.send = func(to, bytes, sure)     host.drop = func(from)
-host.joined(from)  host.came(from, bytes)  host.gone(from)                   # `from` is whatever the carrier calls somebody
-host.players() -> Array                # for world.setup
-host.begin(world, scene_id)            # then host.tick(0.05) after every world.tick, and also while no match runs
-host.finish()  host.leave()  host.remove(seat)  host.seats  host.all_ready()  signal changed
+## In a battle of Defilade: `body_defilade/`
+State of 28 December 2026: tried only outside the game, in a made-up stand-in. One player, no cars, no townspeople, no saving yet.
 
-guest.setup(lib, name, role, token)    guest.send = func(bytes, sure)        guest.came(bytes)  guest.gone()  guest.hello()
-guest.seat(role, ready)  guest.leave()  guest.stage = "" | "room" | "match" | "over"  guest.why  signal changed
-signal begins(scene, players)          # give guest.ground, if there is one, then call guest.loaded(scene)
-guest.tick  guest.wish  guest.view  guest.news  guest.over          # as in rules/world.gd. view() is {} until the first has come
+`main.gd` waits for The Scenario Box. A scenario that has the part below gets a stage over its battle, on every way out it goes again and gives back what it borrowed.
 ```
-- **Carriers** move packets of bytes and know nothing of them. `sure`: has to arrive, in order. The others may be lost, late or, if a carrier can't do that, sure as well. `together/lan.gd` is the one of the Yard. What a new one has to do: `joined` and `gone`, and `drop` only after what was sent has arrived.
-- **Packets** begin with one letter. To the host: `H` hello (version, name, token), `S` role and ready, `L` scene loaded, `W` a wish with its number, `A` which view arrived last and where the person looks, `P` still here, `Q` goes. To a friend: `h` welcome with a token, `n` no, and why, `r` the room, `b` begin, `v` a view, `e` news, `q` the host has ended it.
-- **Views** go out 10 times a second as the difference to the last one that arrived, places in centimetres. Every word in the files of the scene travels as a number, so both sides need the same files: `same.gd` compares a print of rules, data and this folder at the start.
-- **A new field in a view or in news** needs nothing if it is plain data. If the screen would break on a wrong kind of value, give it a line in `shape.gd`. A field that has a line there and changes its kind is refused until the line is changed: `dev/tests/together.gd` notices.
-- **A new question to `w` in `hero._speed`** needs its answer in `_like_w` in `guest.gd`: a friend's own person is walked by that function without a world. Without it nobody who joined can walk.
-- **`view.eyes`** goes with the picture; `eyes_really` is where the host had them, for `memory.gd`. **`tracks`** come 25 prints at a time, and all of them once more after coming back.
-- **A new wish** needs its line in `WISHES` in `host.gd`, or the host throws it away.
-- **Everything from another computer is hostile.** `wire.gd` reads it with an end to every size, `shape.gd` says how it has to look, the host lets nobody send more than 12 wishes a second. Whoever sends nonsense again and again is thrown out.
-- **What the friend sees** runs 0.15 s behind, evenly between two views. The own person walks at once on `guest.ground`, and what the host says pulls it right. `view.me.really` is where the eyes were that saw `seen`; `rules/memory.gd` uses it.
-- **Somebody whose line is gone** stays as a person: `world.set_away(player, true)`. Nobody goes for them, nobody has to wait for them (`all_up`), and they come along to the next stove. With the token from the welcome they get their own person back. `friends[].away` says it to the others. It isn't in `w.s`, because it has nothing to do with a kept match. `host.keep()` gives the tokens for a kept match, `host.put_back(kept)` before `begin` holds those places.
-- With others the match doesn't stop for a break.
+"dead_ground": {"scene": "try_yard",          # data/scenes/<it>.json
+                "at": "yard",                 # a place of the scenario: where the scene's 0, 0 lies on the map
+                "heroes": {"<seat>": "<group>"},      # the first soldier of that group
+                "infected": "<group>",        # enough soldiers for all of them, and a few spare for a new beginning
+                "role": "driver", "seed": 1,
+                "tells": "dead_ground_done"}  # a switch of the scenario, set when the scene is over
+```
+A switch `dead_ground_runs`, if there is one, is set once the stage stands. The scenario needs `"wiped_out": "goes_on"` and `"ends_by": "events"`.
 
-Tests: `together` (packets, room, bytes, smoothness, what two do for each other, nonsense from both sides), `lan`, `programs` (two whole programs in one match, without windows), `together_bots` (test players through the whole street over a made-up bad line). `dev/tests/group.gd` and `line.gd` are their tools.
+- `box.gd` is the only file that reaches into The Scenario Box, `names.gd` lists every name of the game that is called. A new call goes in there first. Without one of `MUST` nothing starts, without one of `PARTS` only that part stays off (`names.can`).
+- `stage.gd` joins the parts, as `body_yard/yard.gd` does. `body.gd` is the body, `man.gd` one soldier under our rules, with `hero.gd` or `infected.gd` for what is different. `view.gd` has camera, marks and what the pointer is at, `sight.gd` the shade, `ghosts.gd` the grey copies.
+- `scene_from_map.gd` adds the houses and shut doors that stand on the map inside the scene's `size`, as `map_<n>` and `map_door_<n>`. Walls and windows needn't be written down: sight and rounds ask the game.
+- Somebody deleted: ask `man.body_of()`, never keep a soldier. The order is `is_instance_valid` first, then everything else.
+- Scripts are compiled one by one from text. So a script can't `extends` another one of ours, and what an art or shader file is needed for is read as text from `lib.folder`.
+- `dev/tests/battle.gd` tries what works without the game.

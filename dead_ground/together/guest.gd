@@ -328,13 +328,15 @@ func wish(_player: String, what: Dictionary) -> String:
 	if w.get("at") is Vector2:
 		w.at = [w.at.x, w.at.y]
 	var do := str(w.get("do", ""))
-	if do == "look":
+	if do == "look" and not w.has("who"):
 		_look = w.get("at")
 		_h.look = null if _look == null else Vector2(_look[0], _look[1])
 		_look_n += 1
 		return ""					# goes along with the next answer
 	_wishes += 1
 	_raw(_head("W") + PackedByteArray([_round]) + _wire_scene.pack([_wishes, _wire_scene.plain(w)]), true)
+	if w.has("who") and not me in str(w.who).split(","):
+		return ""					# for others than the own person
 	if do == "stance":
 		_h.stance = "creep" if w.get("to", "") == "creep" else "walk"
 	if do in ORDERS and has_view():

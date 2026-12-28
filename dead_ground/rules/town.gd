@@ -7,7 +7,7 @@ extends RefCounted
 const KIND := "town"
 const HEAR := ["engine"]         # too many for the players' news. They see and hear the car itself
 
-var Shape = load("res://dead_ground/rules/shape.gd")
+var Shape
 var people
 var traffic
 
@@ -26,6 +26,7 @@ var _state                       # the world's state itself, to notice when it w
 
 func setup(w, seed_: int, kept := {}) -> void:
 	_w = w
+	Shape = w.lib.of("rules/shape")
 	_parts = {
 		"body": w.body,
 		"noise": func(kind, at, loud, by): w.noise.make(w, kind, at, loud, by, not kind in HEAR),
@@ -353,6 +354,18 @@ func get_out(h: Dictionary) -> bool:
 	if _w.body.has_method("seat"):
 		_w.body.seat(h.id, "", at)
 	return true
+
+
+## Somebody's player is gone (rules/coming.gd). A car they drove stops.
+func left(w, h: Dictionary) -> void:
+	if not is_same(w.s, _state):
+		_state = w.s
+		_back()
+	_coming.erase(h.id)
+	if h.get("car", "") != "":
+		traffic.cars[h.car].speed = 0.0
+		get_out(h)
+	_look()
 
 
 ## Those on the way to a car get in once they are there. Those in one are where it is.

@@ -10,11 +10,26 @@ var text: String = keeping.to_text(d)                        # one line, 8,000 t
 Going on:
 
 1. `keeping.why_not(d, scene)`: "" or the reason why this save can't go on, before anything is built.
-2. Set the world up as for a new match, with the same scene, `keeping.seats(d)` as its players, and every guest (`rules/town.gd` and others).
+2. Set the world up as for a new match, with the same scene, `keeping.seats(d)` as its players, and every guest (`rules/town.gd` and others). Who plays now, and who is missing or new, comes after 3: [TOGETHER.md](TOGETHER.md).
 3. `keeping.load_state(w, d)`: "" or the reason. Everybody looks through their own part first, so a refused save changes nothing.
 4. `memory.load_state(keeping.shade(d, player))` for each screen: what that player has seen so far.
 
 A match that goes on from a save runs exactly like the one that was never interrupted, tick by tick. `dev/tests/whole.gd` compares them in five scenes, `dev/tests/keeping.gd` in a small street and town.
+
+## In The Scenario Box
+
+`together/box_link.gd` joins us to a scenario of the Box and hands over our part of its saves, so "Continue" on the scenario's page and "Your saves" work for Dead Ground too. The scenario says:
+
+```json
+"with_mods": { "dead_ground": { "scene": "cooper_street", "role": "medic" } },
+"saved_as": "notes"
+```
+
+`"notes"` means that the game itself saves nothing: the Box keeps its story, and we keep everything of ours. Whoever builds the match gives `setup` a function that makes the world with its body and all guests, one that gives what each player has seen, and one with the names shown now. It hears `began(world, shades)` and `over(world)`. In the save lie the match's number, `seats.save()` and `keeping.to_text(...)`. It needs a Box with `docs/companions.md`.
+
+A script that has functions without an object and needs another script has `static var library`. `lib.gd` puts itself there. Never use a path with `res://` in the rules: in the game there is none.
+
+Saving with others waits for the Box, which can't open a lobby from a save yet.
 
 ## What is in it
 

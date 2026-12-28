@@ -23,6 +23,21 @@ static func add(w, player: Dictionary, start: Array) -> void:
 # ---------------------------------------------------------------- wishes
 
 static func wish(w, h: Dictionary, what: Dictionary) -> String:
+	if what.has("who"):
+		what = what.duplicate()
+		var others := {}
+		for g in w.guests:
+			if g.has_method("order"):
+				others = g.order(w, h, what)
+		var me: bool = h.id in str(what.who).split(",")
+		what.erase("who")
+		if not me:
+			return others.get("no", "Nobody hears that")
+		if what.do in ["follow", "fire", "hold_fire"]:
+			return others.get("no", "")
+		# the others are on their way. If one's own person can't do it, that is no reason to say no
+		var no := wish(w, h, what)
+		return "" if others.get("no", "-") == "" else no
 	for g in w.guests:
 		if g.has_method("wish"):
 			var no = g.wish(w, h, what)
@@ -207,7 +222,7 @@ static func _follow(w, h: Dictionary, dt: float) -> void:
 	var want: Dictionary = h.want
 	match want.kind:
 		"go":
-			if not walk_to(w, h, want.at, want.run):
+			if not walk_to(w, h, want.at, want.get("run", false) == true):
 				h.want = {}
 		"use":
 			var no: String = w.things.why_not(w, h, want.target, want.how, true)
@@ -370,7 +385,7 @@ static func get_up(w, h: Dictionary, health: float, by: String) -> void:
 	w.body.stop(h.id)
 	w.act(h.id, "rise", 1.0)
 	if by != "" and by != h.id:
-		w.count.ups[by] += 1
+		w.count.ups[by] = w.count.ups.get(by, 0) + 1
 	w.tell_all({"kind": "up", "who": h.id})
 
 

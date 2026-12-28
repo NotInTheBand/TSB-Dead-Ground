@@ -2,7 +2,7 @@ extends RefCounted
 ## A match saved in the middle: everything that is true, as plain data, and back again. docs/SAVING.md says how it is used.
 ##   save(w, shades) -> Dictionary                 numbers, texts, lists, places. No name of a player and no node
 ##   why_not(d, scene) -> String                   "" or why this save can't go on with this scene, before anything is built
-##   seats(d) -> [{"id", "role"}]                  whose persons are in it
+##   seats(d) -> [{"id", "role"}]                  whose persons were playing. Who waits in `away` isn't among them
 ##   load_state(w, d) -> String                    into a world that was just set up with the same scene, all of its guests and
 ##                                                 the seats of the save. "" or why not: then throw that world away
 ##   shade(d, player) -> Dictionary                for rules/memory.gd of that player's screen
@@ -21,11 +21,14 @@ const HUGE := 1000000.0         # no number of ours comes near it. One that does
 const MOST_EACH := {"infected": 1500, "things": 4000, "talks": 200, "goals": 200, "offers": 100, "flying": 200}
 
 
+static var library              # lib.gd, which puts itself here
+
+
 static func save(w, shades := {}) -> Dictionary:
 	var out := {"what": "dead_ground", "version": VERSION, "scene": w.scene.id, "print": print_of(w.scene), "time": w.time, "turn": w.turn,
 		"dice": w.rng.state, "seats": [], "now": _without_names(w.s), "stove": _without_names(w.saved), "over": w.over.duplicate(true), "count": w.count.duplicate(true),
 		"acts": w._acts.duplicate(), "guests": {}, "shades": shades.duplicate(true)}
-	for h in w.s.heroes.values() + w.s.get("away", {}).values():
+	for h in w.s.heroes.values():
 		out.seats.append({"id": h.id, "role": h.role})
 	if w.body.has_method("save"):
 		out["body"] = w.body.save()
@@ -121,7 +124,7 @@ static func load_state(w, d: Dictionary) -> String:
 	w._acts = d.acts.duplicate()
 	for p in w._news:
 		w._news[p] = []
-		w._all_tracks[p] = true
+		w._all_tracks[p] = true         # their screen begins anew
 	for g in w.guests:
 		if g.has_method("load"):
 			g.load(d.guests[g.KIND], whole)
@@ -143,7 +146,7 @@ static func from_text(text: String) -> Dictionary:
 
 
 static func _keep():
-	return load("res://dead_ground/rules/keep.gd").new()
+	return library.of("rules/keep").new()
 
 
 static func shade(d: Dictionary, player: String) -> Dictionary:
@@ -179,7 +182,8 @@ static func _pattern(w) -> Dictionary:
 	w.hero.add(w, {"id": id, "role": w.players[0].role}, [0, 0, 0])
 	out["_hero"] = w.s.heroes[id]
 	w.s.heroes.erase(id)
-	w.s.snow.on.erase(id)
+	for all in [w.s.snow.on, w.s.snow.was, w.s.tracks.from]:
+		all.erase(id)
 	w.body.take(id)
 	w._acts.erase(id)
 	w.s.next = kept[0]
@@ -201,12 +205,15 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit", "snow", "tracks"])
 	if s == null or not s.get("course") is Dictionary or not s.course.keys().all(func(id): return id is String):
 		return null
+	if not s.goals.all(func(g): return g is Dictionary and g.get("id") is String and g.get("text") is String and g.get("done") is bool):
+		return null
 	if not s.get("lit") is Dictionary or not s.lit.keys().all(func(id): return id is String and s.lit[id] is bool) or s.lit.size() > w.scene.get("buildings", []).size():
 		return null
+	# snow and tracks: a save from before there were any begins with those of the scene
 	for n in ["snow", "tracks"]:
-		s[n] = pattern[n].duplicate(true) if not from.has(n) else from[n].duplicate(true) if from[n] is Dictionary else null
-	if not _is_snow(w, s):
-		return null
+		s[n] = pattern[n].duplicate(true) if not from.has(n) else from[n].duplicate(true) if _is_snow(n, from[n], w) else null
+		if s[n] == null:
+			return null
 	# what guests keep in the state they look through themselves (`unfit`). A part that is newer than the save begins as in a new match
 	for n in ["crew", "refugees", "defence", "tied"]:
 		if pattern.has(n):
@@ -215,13 +222,20 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 			s[n] = from.get(n, {}).duplicate(true)
 			s[n].merge(pattern[n].duplicate(true))
 	for list in ["heroes", "away"]:
-		if not from.get(list, {}) is Dictionary or from.get(list, {}).size() > 4:
+		if not from.get(list, {}) is Dictionary or from.get(list, {}).size() > (4 if list == "heroes" else 8):
 			return null
 		var all := {}
 		for id in from.get(list, {}):
 			var h = _hero(w, from[list][id], pattern._hero)
 			if h == null or h.id != id:
 				return null
+			# prints that are gone, and whoever sees for them, are only for the eyes, too
+			for serial in h.tracks.keys():
+				if not serial is int or not h.tracks[serial] is int or serial < 0 or serial >= s.tracks.n or serial < s.tracks.n - int(w.numbers.snow.most):
+					h.tracks.erase(serial)
+			for one in h.by.keys():
+				if not one is String or not h.by[one] is String:
+					h.by.erase(one)
 			all[id] = h
 		if list == "heroes" or from.has(list):
 			s[list] = all
@@ -250,11 +264,28 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 		if not t is Dictionary or not _is_thing(w, t) or not t.get("at") is Vector2:
 			return null
 		s.things[id] = t.duplicate(true)
-	if not s.goals.all(func(g): return g is Dictionary and g.get("id") is String and g.get("text") is String and g.get("done") is bool):
-		return null
 	if not s.talks.all(func(t): return t is Dictionary and w.words.talks.has(t.get("id")) and t.get("n") is int and t.n >= 0 and _is_number(t.get("left")) and t.get("who") is String and t.has("at")):
 		return null
 	return s
+
+
+static func _is_snow(what: String, x, w) -> bool:
+	if not x is Dictionary:
+		return false
+	if what == "snow":
+		return _is_number(x.get("falls")) and _is_table(x.get("on"), TYPE_FLOAT) and _is_table(x.get("was"), TYPE_VECTOR2)
+	var most := int(w.numbers.snow.most)
+	if not x.get("n") is int or x.n < 0 or not _is_table(x.get("from"), TYPE_VECTOR2) or not x.get("at") is PackedVector2Array or x.at.size() > most or x.at.size() != mini(x.n, most):
+		return false
+	for list in ["way", "born", "lasts"]:
+		if not x.get(list) is PackedFloat32Array or x[list].size() != x.at.size():
+			return false
+	return x.get("what") is PackedInt32Array and x.what.size() == x.at.size() and not Array(x.what).any(func(k): return k < 0 or k > 3) and not Array(x.lasts).any(func(k): return k <= 0.0)
+
+
+## Ids, each with a value of this kind.
+static func _is_table(x, kind: int) -> bool:
+	return x is Dictionary and x.size() < 5000 and x.keys().all(func(k): return k is String and typeof(x[k]) == kind)
 
 
 static func _hero(w, from, pattern: Dictionary):
@@ -314,27 +345,6 @@ static func _hero(w, from, pattern: Dictionary):
 	if from.get("told") is Dictionary and from.told.size() < 100:
 		h.told = from.told.duplicate(true)
 	return h
-
-
-## Snow and prints: their rows belong together, and `n` counts on from them.
-static func _is_snow(w, s: Dictionary) -> bool:
-	if not s.snow is Dictionary or not s.tracks is Dictionary or not _is_number(s.snow.get("falls")):
-		return false
-	for all in [s.snow.get("on"), s.snow.get("was"), s.tracks.get("from")]:
-		if not all is Dictionary:
-			return false
-	if not s.snow.on.values().all(_is_number) or not (s.snow.was.values() + s.tracks.from.values()).all(func(x): return x is Vector2):
-		return false
-	var t: Dictionary = s.tracks
-	if not t.get("n") is int or not t.get("at") is PackedVector2Array or not t.get("what") is PackedInt32Array:
-		return false
-	for n in ["way", "born", "lasts"]:
-		if not t.get(n) is PackedFloat32Array or t[n].size() != t.at.size():
-			return false
-	for x in t.what:
-		if x < 0 or x > w.snow.DRAG:
-			return false
-	return t.what.size() == t.at.size() and t.at.size() == mini(t.n, int(w.numbers.snow.most))
 
 
 static func _is_number(x) -> bool:

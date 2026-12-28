@@ -88,6 +88,29 @@ func is_up(id: String) -> bool:
 	return h != null and h.state == "up"
 
 
+## Whether somebody can still tell others what to do.
+func can_speak(id: String) -> bool:
+	var h = _hero(id)
+	return h != null and h.state != "dead"
+
+
+func needs_help(id: String) -> bool:
+	var h = _hero(id)
+	return h != null and h.state == "down"
+
+
+## Somebody kneels beside a player who is down, for so long already. True once the player is up.
+func help(by: String, id: String, seconds: float) -> bool:
+	var h = _hero(id)
+	h.left = maxf(h.left, 0.5)  # nobody bleeds away under his hands
+	w.act(by, "kneel")
+	if seconds < w.numbers.down.help_hired:
+		return false
+	w.act(by, "stand")
+	w.hero.get_up(w, h, 100.0 * w.numbers.down.back_with, by)
+	return true
+
+
 func at(id: String) -> Vector2:
 	for part in [men, w.s.heroes, w.s.infected]:
 		if part.has(id):

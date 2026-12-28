@@ -1,0 +1,42 @@
+{
+ "talks": {
+  "begin": [
+   [
+    "krohn",
+    "radio",
+    "Radio check. There is a crate beside you."
+   ]
+  ],
+  "armed": [
+   [
+    "krohn",
+    "radio",
+    "The far end is ninety steps north. They hear you run."
+   ]
+  ],
+  "half": [
+   [
+    "krohn",
+    "radio",
+    "Two of those on the ground were not dead."
+   ]
+  ],
+  "there": [
+   [
+    "krohn",
+    "radio",
+    "That's far enough. Well done."
+   ]
+  ]
+ },
+ "goals": {
+  "armed": "Search the crate",
+  "across": "Reach the far end of the yard"
+ },
+ "names": {
+  "krohn": "Krohn"
+ },
+ "back": {
+  "all": "Everybody fell. It begins again."
+ }
+}

@@ -1,0 +1,7 @@
+# The same files on every computer, so that a download made anywhere is the same.
+* text=auto eol=lf
+*.png binary
+*.glb binary
+*.ttf binary
+*.otf binary
+*.woff2 binary

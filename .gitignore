@@ -1,11 +1,16 @@
-.godot/
-build/
-<<<<<<< HEAD
-*.uid
 __pycache__/
-=======
-*.import
+.godot/
+/build/
 *.uid
+*.import
 # These say "keep": Godot leaves our pictures and letters as plain files, also in an exported project
 !dead_ground/art/**/*.import
->>>>>>> origin/main
+# Never commit anything from the game, or a program
+*.pck
+*.exe
+*.dll
+*.dylib
+*.so
+*.zip
+*.7z
+*.rar

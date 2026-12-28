@@ -93,19 +93,70 @@ func _try_orders_and_fight() -> void:
 	kit.ok("both come (%.1f, %.1f)" % [crew.world.at("timur").distance_to(w.s.heroes.p1.at), crew.world.at("zakhar").distance_to(w.s.heroes.p2.at)],
 		crew.world.at("timur").distance_to(w.s.heroes.p1.at) < 6.0 and crew.world.at("zakhar").distance_to(w.s.heroes.p2.at) < 6.0)
 	kit.ok("eyes only for their own player", crew.eyes("p1").map(func(e): return e.who) == ["timur"] and crew.eyes("p2").map(func(e): return e.who) == ["zakhar"])
-	kit.ok("an order", w.wish("p1", {"do": "men", "who": "timur", "how": "hold", "at": Vector2(-6, 8)}) == "")
+	kit.ok("an order", w.wish("p1", {"do": "go", "who": "timur", "at": Vector2(-6, 8)}) == "")
 	kit.run(w, 8.0)
 	kit.ok("he holds there", crew.world.at("timur").distance_to(Vector2(-6, 8)) < 1.5)
-	w.wish("p1", {"do": "men", "who": "", "how": "watch", "at": Vector2(-30, 8)})
+	w.wish("p1", {"do": "look", "who": "timur", "at": Vector2(-30, 8)})
 	kit.run(w, 2.0)
 	kit.ok("and watches", absf(angle_difference(crew.world.look("timur"), PI)) < 0.2)
-	w.wish("p2", {"do": "men", "who": "timur", "how": "come"})
+	w.wish("p2", {"do": "follow", "who": "timur"})
 	kit.ok("nobody else orders him", crew.hired.m.timur.order == "hold")
 	for i in 3:
 		w.infected.add(w, {"id": "x%d" % i, "kind": "stander", "at": [-26, 4 + 2 * i], "facing": 0.0})
 		w.infected.wake(w, w.s.infected["x%d" % i])
 	kit.run(w, 25.0)
 	kit.ok("the gun stops them (%s)" % [w.s.infected.values().map(func(i): return i.state)], w.s.infected.values().filter(func(i): return i.state == "dead").size() >= 2)
+
+
+## One order for several, as the window sends it for everybody who was chosen.
+func _try_orders_for_several() -> void:
+	_start(2)
+	_hire(["timur", "kostya", "zakhar"], {"timur": "p1", "kostya": "p1", "zakhar": "p2"})
+	kit.run(w, 15.0)
+	var to: Vector2 = w.s.heroes.p1.at + Vector2(-9, 0)
+	var at := func(id): return w.s.heroes[id].at if w.s.heroes.has(id) else crew.world.at(id)
+	kit.ok("one order for three", w.wish("p1", {"do": "go", "at": to, "run": true, "who": "p1,timur,kostya,zakhar"}) == "")
+	kit.ok("the view says where to", w.view("p1").me.men.filter(func(x): return x.to != null).size() == 2)
+	kit.run(w, 9.0)
+	var there := ["p1", "timur", "kostya"].map(at)
+	kit.ok("the first one stands where the click was (%.1f m)" % there[0].distance_to(to), there[0].distance_to(to) < 0.8)
+	kit.ok("the others beside (%.1f, %.1f m)" % [there[1].distance_to(to), there[2].distance_to(to)], there[1].distance_to(to) < 3.6 and there[2].distance_to(to) < 3.6)
+	kit.ok("nobody on the place of another", there[1].distance_to(there[0]) > 0.8 and there[2].distance_to(there[0]) > 0.8 and there[1].distance_to(there[2]) > 0.8)
+	kit.ok("another one's man doesn't listen", crew.hired.m.zakhar.order == "come")
+	var stays: Vector2 = w.s.heroes.p1.at
+	kit.ok("two men without one's own person", w.wish("p1", {"do": "go", "at": to + Vector2(0, -7), "who": "kostya,timur"}) == "")
+	kit.run(w, 8.0)
+	kit.ok("the first of them stands there, oneself stays (%.1f m)" % crew.world.at("kostya").distance_to(to + Vector2(0, -7)), crew.world.at("kostya").distance_to(to + Vector2(0, -7)) < 1.1 and w.s.heroes.p1.at.distance_to(stays) < 0.5)
+	kit.ok("they look where Look sends them", w.wish("p1", {"do": "look", "at": to + Vector2(30, -7), "who": "timur"}) == "")
+	kit.run(w, 2.0)
+	kit.ok("so he does, and oneself doesn't", absf(crew.world.look("timur")) < 0.3 and w.s.heroes.p1.look == null)
+	kit.ok("no shooting", w.wish("p1", {"do": "hold_fire", "who": "timur,kostya"}) == "" and not crew.hired.m.timur.fire)
+	kit.ok("back to me", w.wish("p1", {"do": "follow", "who": "timur,kostya"}) == "" and crew.hired.m.kostya.order == "come")
+	kit.ok("nobody else's", w.wish("p1", {"do": "follow", "who": "zakhar,somebody,"}) != "")
+	kit.run(w, 6.0)
+	# a target, first with the butt
+	w.infected.add(w, {"id": "x", "kind": "stander", "at": [to.x - 12, to.y], "facing": PI})
+	kit.run(w, 1.0)
+	kit.ok("attacks one of them", w.wish("p1", {"do": "attack", "target": "x", "who": "kostya"}) == "")
+	kit.until(w, 20.0, func(): return w.s.infected.x.state == "dead")
+	kit.ok("without a shot (%d rounds)" % crew.hired.m.kostya.rounds, w.s.infected.x.state == "dead" and crew.hired.m.kostya.rounds == 60)
+	kit.run(w, 0.3)
+	kit.ok("and stays there", crew.hired.m.kostya.order == "hold")
+	w.wish("p1", {"do": "fire", "who": "kostya,timur"})
+	w.wish("p1", {"do": "follow", "who": "kostya,timur"})
+	kit.run(w, 8.0)
+	# somebody who is down is helped up by his men
+	w.hero.hurt(w, w.s.heroes.p1, 500.0, "")
+	kit.ok("down", w.s.heroes.p1.state == "down")
+	kit.ok("up again through one of them", kit.until(w, 20.0, func(): return w.s.heroes.p1.state == "up") < INF)
+	w.hero.hurt(w, w.s.heroes.p2, 500.0, "")
+	w.wish("p2", {"do": "hold", "who": "zakhar"})
+	w.wish("p1", {"do": "help", "target": "p2", "who": "timur,kostya"})
+	kit.ok("one of them goes to a friend, too", ["timur", "kostya"].filter(func(id): return crew.hired.m[id].order == "help").size() == 1)
+	kit.ok("the friend is up", kit.until(w, 40.0, func(): return w.s.heroes.p2.state == "up") < INF)
+	kit.run(w, 0.3)
+	w.wish("p1", {"do": "attack", "at": to, "who": "timur,p1"})
+	kit.ok("all of it can be kept", w.lib.of("rules/keeping").save(w) is Dictionary)
 
 
 func _try_down_and_up() -> void:
@@ -164,7 +215,7 @@ func _try_rough() -> void:
 	_hire(["kostya", "lyosha"])
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 5
-	var words := ["use", "men", "counter", "go", "hold", "attack", ""]
+	var words := ["use", "counter", "follow", "look", "fire", "help", "go", "hold", "attack", ""]
 	var hows := ["", "ask soup", "take soup", "lift soup", "counter", "pick", "buy", "give", "watch", "come", "hold", "post raise", "nonsense"]
 	var ids := ["crew", "kostya", "p1", "p2", "", "x", "zakhar", "kostya,lyosha"]
 	for i in 3000:

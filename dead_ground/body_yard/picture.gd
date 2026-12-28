@@ -205,13 +205,13 @@ func _show(id: String, e: Dictionary) -> void:
 	f.kind = e.kind
 	f.fig.act(e.get("act", "stand"))
 	f.state = e.get("state", "")
-	f.doubt = e.get("doubt", false)
 	if e.kind != "car":
 		# until the rules say how much lies on somebody: all of it on whoever has not moved, and it falls off with the first steps
 		var still: bool = e.kind == "infected" and f.state in ["stand", "lying", ""]
 		var most: float = e.get("snow", 0.9 if still and not _is_in(at) else 0.0)
 		f.snow = most if e.has("snow") or not f.has("snow") else move_toward(f.snow, most, 0.02)
 		f.fig.snowed(f.snow)
+	f.doubt = e.get("doubt", false)
 	if e.kind == "car":
 		f.fig.show_state(e)
 	if e.kind == "hero":
