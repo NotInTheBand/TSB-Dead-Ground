@@ -67,6 +67,23 @@ func _go() -> void:
 	_key(KEY_ESCAPE)
 	await _frames(3)
 	_ok("Esc goes on", not yard.paused and not yard.menu.visible)
+	_key(KEY_F1)
+	await _frames(3)
+	_ok("F1 shows the keys", yard.paused and yard.menu.visible)
+	_keep("keys")
+	_key(KEY_F1)
+	await _frames(3)
+	_ok("F1 again goes on", not yard.paused and not yard.menu.visible)
+	yard.marks.heard("groan", Vector2(_at().x - 9, _at().y), 2.0, 0.6)
+	await _frames(3)
+	_keep("mark")
+	yard.menu.set.ears = false
+	yard._settings()
+	_ok("the switch turns marks off", not yard.marks.on)
+	await _frames(2)
+	_keep("no_mark")
+	yard.menu.set.ears = true
+	yard._settings()
 	yard.menu.set.steer = "walk"
 	_move(Vector2(640, 100))
 	await _frames(3)

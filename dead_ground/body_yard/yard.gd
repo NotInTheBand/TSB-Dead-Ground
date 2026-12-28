@@ -208,6 +208,8 @@ func _process(dt: float) -> void:
 		_steer(dt)
 	if world != null and picture != null:
 		picture.bottom = _card_top()
+		var goals = screen.talk.g if screen != null else null
+		voices.keep_off = goals.solid[0] if goals != null and goals.visible and not goals.solid.is_empty() else Rect2()
 		picture.frame(dt if not paused else 0.0, clampf(_late / TICK, 0.0, 1.0))
 		_put_beside(dt)
 
@@ -345,7 +347,9 @@ func _input(event: InputEvent) -> void:
 			menu._again.call()
 	elif event.keycode == KEY_F1:
 		if menu.visible:
-			if not menu._again.get_method() == "keys_page":
+			if menu._again.get_method() == "keys_page":
+				menu.escape()
+			else:
 				menu.keys_page(menu._again)
 		elif running:
 			_pause(true)

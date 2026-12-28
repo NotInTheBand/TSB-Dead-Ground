@@ -35,6 +35,7 @@ func _init() -> void:
 func heard(what: String, at: Vector2, off: float, loud: float) -> void:
 	if not on or off <= 0.0 or at.distance_to(_me) < 0.5:
 		return
+	loud = clampf(loud, 0.0, 1.0)
 	var kind: String = KINDS.get(what, "")
 	var way := (at - _me).angle()
 	var far := at.distance_to(_me)
