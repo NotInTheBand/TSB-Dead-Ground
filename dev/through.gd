@@ -1,14 +1,14 @@
 extends SceneTree
 ## A test player (dev/tests/bot.gd) goes through the real scene in the real program, from the first page to the last, and
 ## a picture is kept every so often and whenever something happens. Says what happened, for whoever looks at them.
-##   xvfb-run -a godot --path . --resolution 1280x720 --script dev/through.gd -- <folder> [seed=1] [habit=careful] [role=driver] [every=25] [most=10] [text=100] [low]
+##   xvfb-run -a godot --path . --resolution 1280x720 --script dev/through.gd -- <folder> [seed=1] [habit=careful] [role=driver] [every=25] [most=10] [text=100] [fall=0] [low]
 
 const STEP := 0.05
 
 var yard
 var bot
 var folder := "/tmp/through"
-var how := {"seed": "1", "habit": "careful", "role": "driver", "every": "25", "most": "10", "text": "100"}
+var how := {"seed": "1", "habit": "careful", "role": "driver", "every": "25", "most": "10", "text": "100", "fall": "0"}
 var n := 0
 var _last := {}
 
@@ -59,6 +59,9 @@ func _go() -> void:
 	while yard.running and yard.world.time < float(how.most) * 60.0:
 		yard._step()
 		i += 1
+		if float(how.fall) > 0.0 and yard.world.time > float(how.fall):		# to see what it is like, without waiting for bad luck
+			how.fall = "0"
+			yard.lib.of("rules/hero").hurt(yard.world, yard.world.s.heroes.p1, 500.0, "")
 		if not yard.running:
 			break
 		eyes.heard.append_array(yard.last_news)
