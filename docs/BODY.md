@@ -257,5 +257,23 @@ crew.setup(w, kept = {})                       # after w.setup. kept: what crew.
 
 Scenes: `dev/make_day.py`, `dev/make_echo.py` and `dev/make_front.py` write `day_before`, `echo_home`, `echo_eve` and `front`. Change them there. `scene_with_all` in `dev/tests/kit.gd` sets up a scene with everything it asks for.
 
+## A place that is held
+
+`rules/defence.gd` (`setup(w, town, crew)`, scene part `defence`, see its top), after town, crew and refugees: sides with something in front of them, soldiers with so many rounds, ammunition boxes that somebody carries, a horn that calls more, a medic who is bitten and hides it, a car that goes through the wire, and those who come running.
+- **Doors** may have `"hides": false` (wire: one sees and shoots through it, shut or not), `"strength"` (seconds of beating, at most four beat at once) and `"swings": [seconds to open, to shut]`. Kind `wire` is a door that nobody opens by hand, only the infected break it.
+- **What a player does there** comes like a thing within reach: `at_hand` with target `defence` and the verbs `box`, `leave <side>`, `rounds <side>`, `horn`, `tell`. Whoever carries a box has `"hands": "rounds"` in the view and doesn't run.
+- **Course:** `do` and `when` are listed above the functions `do` and `when` in the file. `{"keep": true}` lets everybody begin again here after they all fell.
+- `dev/tests/waves.gd` plays Echo's evening with test players. `-- runner 1 2` (habit, players, seed) tells what happened when; the habits are in `dev/tests/holder.gd`.
+
+## The van
+
+Scene `the_van` (`dev/make_van.py`), after town: `rules/tied.gd` (`setup(w)`, scene part `tied`, see its top).
+- **Whoever is tied** looks at the only lamp of a house. The course's `{"lamp_out": true}` puts it out. From then on he calls, each call wakes whoever hears it and gives the Tide one more, until a blow ends it or somebody leaves him a torch (verb `leave_torch`). `when`: `{"tied": "calls" | "torch" | "ended"}`. The view's `me.lamps_out` names the house, for the picture.
+- **A car that lacks something:** `"needs": "battery"` (a thing) and `"cold": 20` (seconds to start, heard again and again) in `cars`. Beside it, the verb `fit` puts the thing in. `when`: `{"fitted": car}`, `{"runs": car}`. A player's car with some way on it breaks a shut gate.
+- **Heavy things:** `"places": 2` in `things.json`. The bag shows the thing twice, the second time with a count of 0. Whoever carries the battery walks at `walk.heavy`.
+- **The Liar** (`rules/liar.gd`, kind `liar` in `infected.json`): the view shows him as a dead `stander` with the movement `fall` until he crawls beside somebody. `"dead": true` puts real dead ones into a scene. They can be struck once, to be sure, so whoever may be one or not has `"doubt": true` in `seen`, and the screen allows an attack on them.
+- `"kit": [things]` in a scene is what everybody has at the beginning.
+- `dev/tests/van.gd` plays it, `-- strikes 1 2` (habit, players, seed) tells what happened when. The habits are in `dev/tests/driver.gd`.
+
 ## Saving in the middle
 `docs/SAVING.md` has all of it, also what a body and a guest have to do for it.

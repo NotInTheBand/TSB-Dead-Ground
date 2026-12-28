@@ -75,9 +75,23 @@ func tick(w, dt: float) -> void:
 	_hold_on()
 	people.tick(dt)
 	traffic.tick(dt)
+	_break_through()
 	_ride()
 	if w.turn % 4 == 0:
 		_gather()
+
+
+## A shut gate doesn't stop a player's car that has some way on it. The car isn't better for it.
+func _break_through() -> void:
+	for c in traffic.all:
+		if not c.hero or absf(c.speed) < 2.0:
+			continue
+		var front: Vector2 = c.at + c.nose * (c.half if c.speed > 0.0 else -c.half)
+		for id in _w.s.doors:
+			var d: Dictionary = _w.s.doors[id]
+			if not d.open and d.from.distance_to(d.to) > c.wide * 2.0 and front.distance_to(Geometry2D.get_closest_point_to_segment(front, d.from, d.to)) < 1.0:
+				_w.doors.fall(_w, id)
+				traffic.hit(c.id, 12.0)
 
 
 ## The world as people and drivers see it.
@@ -282,6 +296,17 @@ func wish(w, h: Dictionary, what: Dictionary):
 		var how: String = "drive" if what.get("how", "") == "drive" else "in"
 		if not h.seen.has(c.id):
 			return "You don't see that"
+		if what.get("how", "") == "fit":
+			var hand = at_hand(w, h)
+			if hand == null or hand.target != c.id or c.needs == "":
+				return "Not here"
+			if w.things.has(h, c.needs) == 0:
+				return traffic.lacks(h.id, c.id)
+			_coming.erase(h.id)
+			h.want = {}
+			w.body.stop(h.id)
+			w.things._do(w, h, "fit", hand.verbs[0].label, hand.verbs[0].seconds, c.id, h.at)
+			return ""
 		_coming[h.id] = {"car": c.id, "how": how}
 		h.doing = {}
 		h.want = {"kind": "go", "at": traffic.door(c.id), "run": bool(what.get("run", false))}
@@ -376,7 +401,7 @@ func at_hand(_w2, h: Dictionary):
 		var verbs := [_verb("out", "Get out", 0.5, 4.0, absf(c.speed) < 2.0, "It is moving too fast")]
 		if c.driver == h.id:
 			if not c.engine:
-				verbs.push_front(_verb("start", "Start it", traffic.start_seconds(inside), traffic._d.loud.start, c.fuel and c.needs == "", "The tank is empty" if not c.fuel else "It lacks something"))
+				verbs.push_front(_verb("start", "Start it", traffic.start_seconds(inside), traffic._d.loud.start, c.fuel and c.needs == "", "The tank is empty" if not c.fuel else traffic.lacks(h.id, inside)))
 			verbs.append(_verb("horn", "Horn", 0.0, traffic._d.loud.horn, true, ""))
 			if c.engine:
 				verbs.append(_verb("off", "Turn it off", 0.0, 0.0, true, ""))
@@ -393,9 +418,24 @@ func at_hand(_w2, h: Dictionary):
 	if best == null:
 		return null
 	var full: bool = best.riders.size() >= best.seats - 1
+	if best.needs != "":
+		return {"target": best.id, "label": traffic._d.kinds[best.kind].label, "verbs": [
+			_verb("fit", "Put the %s in" % str(_w.things_data.get(best.needs, {}).get("name", best.needs)).to_lower(), 4.0, 6.0, _w.things.has(h, best.needs) > 0, traffic.lacks(h.id, best.id)),
+			_verb("in", "Get in", 0.5, 4.0, not full, "It is full")]}
 	return {"target": best.id, "label": traffic._d.kinds[best.kind].label, "verbs": [
 		_verb("drive", "Drive", traffic.start_seconds(best.id), 0.0 if best.engine else traffic._d.loud.start, best.driver == "", "Somebody sits at the wheel"),
 		_verb("in", "Get in", 0.5, 4.0, not full, "It is full")]}
+
+
+## Somebody has put into a car what it lacked.
+func done(w, h: Dictionary, what: Dictionary) -> bool:
+	var c = traffic.cars.get(what.target)
+	if what.how != "fit" or c == null:
+		return false
+	if c.needs != "" and w.things.has(h, c.needs) > 0:
+		w.things.spend(h, c.needs, 1)
+		c.needs = ""
+	return true
 
 
 func _verb(how: String, label: String, seconds: float, loud: float, can: bool, why: String) -> Dictionary:
@@ -436,7 +476,7 @@ func do(_w2, d: Dictionary, _who: String) -> bool:
 
 
 ## `when`: "fled": true, "afraid": 0.0 to 1.0 (share of the town), "fate": [id, "infected" | "dead" | "away"], "in_car": id or "any",
-## "person_at": [id, [x, z], metres]
+## "person_at": [id, [x, z], metres], "fitted": car (it lacks nothing any more), "runs": car (its engine does)
 func when(w, k: String, v):
 	match k:
 		"fled":
@@ -447,6 +487,10 @@ func when(w, k: String, v):
 			return people.fates.get(v[0], "") == v[1]
 		"person_at":
 			return people.by_id.has(v[0]) and people.by_id[v[0]].state == "up" and people.by_id[v[0]].at.distance_to(Vector2(v[1][0], v[1][1])) <= v[2]
+		"fitted":
+			return traffic.cars.has(v) and traffic.cars[v].needs == ""
+		"runs":
+			return traffic.cars.has(v) and traffic.cars[v].engine
 		"in_car":
 			return w.s.heroes.values().any(func(h): return h.get("car", "") != "" and (v is String and v == "any" or h.car == v))
 	return null

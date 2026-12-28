@@ -42,8 +42,9 @@ func _init() -> void:
 			if g.has_method("close"):
 				g.close())
 	link.began.connect(func(_w, s) -> void: shades = s)
+	_no_fixed_paths()
 	_finding()
-	for scene in ["cooper_street", "echo_home", "front"]:
+	for scene in ["cooper_street", "echo_home", "the_van", "front"]:
 		_goes_on(scene)
 	_damaged()
 	link.lose()
@@ -57,6 +58,16 @@ func _make(scene: Dictionary, players: Array, seed_: int) -> Object:
 
 func _about(scene, state = null) -> Dictionary:
 	return {"data": {"scene": scene, "role": "medic"}, "saved": state != null, "state": state if state != null else {}}
+
+
+# In the game the mod lies in a folder of its own, and nothing of it is at res://.
+func _no_fixed_paths() -> void:
+	for folder in ["rules", "together"]:
+		for file in DirAccess.get_files_at("res://dead_ground/" + folder):
+			if file.ends_with(".gd"):
+				var path := "res://dead_ground/%s/%s" % [folder, file]
+				if "load(\"res://" in FileAccess.get_file_as_string(path):
+					kit.ok("%s asks for a script at res://" % path, false)
 
 
 func _finding() -> void:

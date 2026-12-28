@@ -16,7 +16,7 @@ static func add(w, player: Dictionary, start: Array) -> void:
 		h.bag.append({})
 	w.s.heroes[h.id] = h
 	w.body.put(h.id, "hero", h.at, h.facing, {"role": h.role})
-	for t in role.get("starts", []) + (role.get("alone", []) if w.players.size() == 1 else []):
+	for t in role.get("starts", []) + (role.get("alone", []) if w.players.size() == 1 else []) + w.scene.get("kit", []):
 		w.things.give(w, h, t, 1)
 
 
@@ -259,7 +259,7 @@ static func _speed(w, h: Dictionary, at: Vector2, run: bool) -> float:
 		var off := absf(angle_difference(h.facing, way.angle())) if way.length() > 0.02 else 0.0
 		speed *= n.backwards if off > 2.0 else (n.sideways if off > 1.1 else 1.0)
 	h.before = h.at
-	return speed * (1.0 - n.wound_slows * h.wounds)
+	return speed * (1.0 - n.wound_slows * h.wounds) * (n.heavy if w.things.has(h, "battery") > 0 else 1.0)
 
 
 static func _face(w, h: Dictionary) -> void:

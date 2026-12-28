@@ -26,6 +26,7 @@ var course
 var safe
 var tide
 var coming
+var liar
 
 var s := {}
 var saved := {}             # `s` as it was at the last stove
@@ -64,6 +65,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 	safe = lib.of("rules/safe")
 	tide = lib.of("rules/tide")
 	coming = lib.of("rules/coming")
+	liar = lib.of("rules/liar")
 	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
 	s = {"heroes": {}, "infected": {}, "next": 1}
 	for p in players:

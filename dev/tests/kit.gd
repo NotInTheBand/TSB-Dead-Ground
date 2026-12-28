@@ -53,16 +53,11 @@ func scene_with_all(id: String, players := 1, seed_ := 1, kept := {}) -> Array:
 		all.append({"id": "p%d" % (i + 1), "name": "Player %d" % (i + 1), "role": ["medic", "driver", "scout", "signaller"][i]})
 	var w = lib.of("rules/world").new()
 	w.setup(lib, body, scene, all, seed_)
-	var out := [w, null, null, null]
-	if scene.has("town"):
-		out[1] = lib.of("rules/town").new()
-		out[1].setup(w, seed_)
-	if scene.has("crew"):
-		out[2] = lib.of("rules/crew").new()
-		out[2].setup(w, kept)
-	if scene.has("refugees"):
-		out[3] = lib.of("rules/refugees").new()
-		out[3].setup(w, out[1])
+	var guests: Dictionary = lib.of("rules/guests").add(w, seed_, kept)
+	var out := [w, guests.get("town"), guests.get("crew"), guests.get("refugees")]
+	for name in ["defence", "tied"]:
+		if guests.has(name):
+			out.append(guests[name])
 	return out
 
 

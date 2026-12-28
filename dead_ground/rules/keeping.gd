@@ -195,11 +195,13 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 	for n in MOST_EACH:
 		if (from.get(n) is Dictionary or from.get(n) is Array) and from[n].size() > MOST_EACH[n]:
 			return null
-	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees"])
+	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit"])
 	if s == null or not s.get("course") is Dictionary or not s.course.keys().all(func(id): return id is String):
 		return null
+	if not s.get("lit") is Dictionary or not s.lit.keys().all(func(id): return id is String and s.lit[id] is bool) or s.lit.size() > w.scene.get("buildings", []).size():
+		return null
 	# what guests keep in the state they look through themselves (`unfit`). A part that is newer than the save begins as in a new match
-	for n in ["crew", "refugees"]:
+	for n in ["crew", "refugees", "defence", "tied"]:
 		if pattern.has(n):
 			if not from.get(n, {}) is Dictionary:
 				return null
@@ -299,7 +301,7 @@ static func _is_number(x) -> bool:
 
 
 static func _is_thing(w, t: Dictionary) -> bool:
-	return t.get("thing") is String and (w.things_data.has(t.thing) or w.weapons.has(t.thing)) and t.get("count") is int and t.count > 0 and t.count < 1000
+	return t.get("thing") is String and (w.things_data.has(t.thing) or w.weapons.has(t.thing)) and t.get("count") is int and (t.count > 0 or t.count == 0 and int(w.things_data.get(t.thing, {}).get("places", 1)) > 1) and t.count < 1000
 
 
 ## A copy of `x` in which everything that the pattern has is there and of the same kind. null if something is of another kind.

@@ -9,18 +9,26 @@ static func add(w, e: Dictionary) -> Dictionary:
 	var look: Dictionary = e.get("look", {})
 	var i := {
 		"id": e.id, "kind": e.get("kind", "stander"), "look": look, "at": at, "facing": float(e.get("facing", 0.0)),
-		"state": "lying" if e.get("lying", false) else "idle", "health": float(kind.health), "ears": float(kind.ears),
+		"state": "dead" if e.get("dead", false) else ("lying" if e.get("lying", false) else "idle"), "doubt": e.get("dead", false), "health": float(kind.health), "ears": float(kind.ears),
 		"home": at, "home_facing": float(e.get("facing", 0.0)), "inside": w.body.is_inside(at), "sits": look.get("sits", false),
 		"left": 0.0, "wait": 0.0, "place": at, "target": "", "last": at, "lost": 0.0, "sure": 0.0, "reel": 0.0, "reach": 0.0,
 		"groan": 1.0, "strong": 0.0, "drift": _between(w, kind.drift_every), "door": "", "quick": false, "tried": 0.0, "pace": _between(w, kind.paces)}
 	w.s.infected[i.id] = i
 	w.body.put(i.id, "infected", at, i.facing, look)
-	w.act(i.id, "lie" if i.state == "lying" else ("sit" if i.sits else "stand"))
+	if i.state == "dead":
+		i.health = 0.0
+		w.act(i.id, "fall")
+	else:
+		w.act(i.id, "fall" if w.kinds[i.kind].has("mind") else "lie" if i.state == "lying" else ("sit" if i.sits else "stand"))
 	return i
 
 
 ## The word a player may read from how somebody stands there.
 static func shown(i: Dictionary) -> String:
+	if i.kind == "liar" and i.state == "lying":
+		return "dead"           # nobody is told that he isn't
+	if i.kind == "tied" and i.state != "dead":
+		return "lying"
 	match i.state:
 		"dead", "lying", "rising":
 			return i.state
@@ -29,6 +37,10 @@ static func shown(i: Dictionary) -> String:
 		"grab":
 			return "grab"
 	return "awake"
+
+
+static func type_shown(i: Dictionary) -> String:
+	return "stander" if i.kind == "liar" else i.kind
 
 
 static func is_awake(i: Dictionary) -> bool:
@@ -46,7 +58,7 @@ static func rise(w, id: String) -> void:
 
 
 static func hear(w, i: Dictionary, at: Vector2, far: float, loud: float, by: String) -> void:
-	if i.state in ["lying", "rising", "grab", "dead"]:
+	if i.state in ["lying", "rising", "grab", "dead"] or w.kinds[i.kind].has("mind"):
 		return
 	if i.state == "hunt" and i.lost < 0.8:
 		return
@@ -78,6 +90,12 @@ static func wake(w, i: Dictionary) -> void:
 
 
 static func tick(w, i: Dictionary, dt: float, think: bool) -> void:
+	match w.kinds[i.kind].get("mind", ""):
+		"tied":
+			return
+		"liar":
+			w.liar.tick(w, i, dt, think)
+			return
 	if i.state == "lying":
 		return
 	if i.state == "rising":
@@ -142,6 +160,9 @@ static func _think(w, i: Dictionary, dt: float) -> void:
 					i.state = "come"
 					i.place = i.last
 					i.target = ""
+			elif i.lost < 0.5 and i.at.distance_to(i.last) > w.numbers.fight.grab_reach and not w.body.is_going(i.id):
+				# sees somebody through wire: beats at what is in the way
+				_at_a_door(w, i, i.last)
 		"come":
 			w.body.go(i.id, i.place, kind.walk * i.pace * (1.35 if i.quick else 1.0))
 			if w.body.is_going(i.id):
@@ -266,6 +287,9 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 		return
 	if idle:
 		wake(w, i)
+	if i.state == "beat" and best_at.distance_to(w.body.nearest(i.at, best_at)) > w.numbers.fight.grab_reach:
+		i.place = best_at        # still behind the wire
+		return
 	i.state = "hunt"
 	i.target = best
 	i.last = best_at
@@ -304,6 +328,10 @@ static func _grab(w, i: Dictionary, dt: float) -> void:
 
 static func hurt(w, i: Dictionary, harm: float, from: Vector2, by: String, stagger := 0.0, push := 0.0) -> void:
 	var kind: Dictionary = w.kinds[i.kind]
+	if i.state == "dead":
+		i.doubt = false         # now they know
+		w.tell_who_sees(i.at, {"kind": "blood", "at": w.plain(i.at)}, by)
+		return
 	var in_front := absf(angle_difference(i.facing, (from - i.at).angle())) < deg_to_rad(kind.get("front_wide", 0.0)) / 2.0
 	if in_front and not i.state in ["lying", "rising"]:
 		harm *= kind.front_takes
@@ -315,6 +343,8 @@ static func hurt(w, i: Dictionary, harm: float, from: Vector2, by: String, stagg
 		return
 	if harm > 10.0:
 		w.tell_who_sees(i.at, {"kind": "blood", "at": w.plain(i.at)}, by)
+	if kind.has("mind"):
+		return
 	if i.state in ["idle", "lying", "rising"]:
 		if i.state == "idle":
 			wake(w, i)

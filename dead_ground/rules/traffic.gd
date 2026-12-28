@@ -12,6 +12,7 @@ class Car:
 	var facing := 0.0
 	var nose := Vector2.RIGHT          # where it points
 	var speed := 0.0
+	var last := Vector2.ZERO           # where one that nobody steers was a moment ago
 	var half := 2.0                    # half its length
 	var wide := 0.85                   # half its width
 	var top := 13.0
@@ -25,7 +26,9 @@ class Car:
 	var owner := ""                    # walks back to it and drives off
 	var players := false               # players may take it
 	var fuel := true
-	var needs := ""                    # a thing it lacks
+	var needs := ""                    # a thing it lacks, by its id in things.json
+	var cold := 0.0                    # seconds it takes to start, if not as long as others of its kind
+	var turns := 0.0                   # when the starter is heard again
 	var engine := false
 	var doors := false
 	var horn := 0.0                    # sounds until then
@@ -65,6 +68,7 @@ class Car:
 	var born := 0.0
 
 const EVERY := 3                       # each car thinks in every third tick
+const FAR := 180.0                     # metres. So far from every player a car thinks half as often
 
 var cars := {}                         # id -> Car
 var all: Array[Car] = []
@@ -76,6 +80,7 @@ var _parts := {}
 var _body
 var _people
 var _d := {}
+var _things: Dictionary
 var _net := {}
 var _dice := RandomNumberGenerator.new()
 var _time := 0.0
@@ -104,6 +109,7 @@ func setup(lib, parts: Dictionary, scene: Dictionary, seed_: int) -> void:
 	_halts = _body.has_method("halt")
 	_dice.seed = seed_ * 31 + 7
 	_d = lib.json("data/traffic")
+	_things = lib.json("data/things")
 	_net = scene.get("roads", {})
 	roads = lib.of("rules/roads").new()
 	roads.setup(_net)
@@ -175,6 +181,7 @@ func _from_scene(e: Dictionary) -> void:
 	c.players = e.get("players", false)
 	c.fuel = e.get("fuel", true)
 	c.needs = e.get("needs", "")
+	c.cold = float(e.get("cold", 0.0))
 	c.alarm = e.get("alarm", c.alarm) and c.state != "burnt"
 	c.owner = e.get("owner", "")
 	c.doors = e.get("doors", false)
@@ -437,6 +444,13 @@ func tick(dt: float) -> void:
 		if c.mode == "back":
 			_roll_back(c, dt)
 			continue
+		if c.mode == "wild":
+			c.at = _body.where(c.id)
+			c.facing = _body.facing(c.id)
+			c.nose = Vector2.from_angle(c.facing)
+			c.speed = c.at.distance_to(c.last) / dt
+			c.last = c.at
+			continue
 		if c.mode != "drive":
 			continue
 		var was := c.at
@@ -455,8 +469,15 @@ func tick(dt: float) -> void:
 			var ab := c.path[c.seg + 1] - a
 			var l := ab.length_squared()
 			c.s = c.far[c.seg] + (clampf((c.at - a).dot(ab) / l, 0.0, 1.0) * sqrt(l) if l > 0.0 else 0.0)
-		if (i + _n) % EVERY == 0:
-			_mind(c, dt * EVERY)
+		if (i + _n) % EVERY == 0 and ((i + _n) % (EVERY * 2) == 0 or c.hero or not _is_far(c.at)):
+			_mind(c, dt * EVERY * (2 if _is_far(c.at) else 1))
+
+
+func _is_far(at: Vector2) -> bool:
+	if not _parts.has("heroes"):
+		return false
+	var players: Array = _parts.heroes.call()
+	return not players.is_empty() and players.all(func(h): return h.at.distance_squared_to(at) > FAR * FAR)
 
 
 ## A player backs up a few metres: stops before cars and people.
@@ -1151,7 +1172,7 @@ func _get_out(c: Car, held_by := "") -> void:
 	c.marks = []
 	c.doors = true
 	c.players = c.health > 0.0 and _d.kinds[c.kind].get("players", false)
-	c.engine = _dice.randf() < _d.stays_running
+	c.engine = _dice.randf() < float(_net.get("stays_running", _d.stays_running))
 	if c.alarm and _dice.randf() < 0.5:
 		c.alarm_until = _time + _between(_d.alarm_seconds)
 	elif c.crashed > 0.0 and _dice.randf() < 0.3:
@@ -1266,6 +1287,9 @@ func _strike(c: Car, id: String, v: float, at: Vector2, infected: bool) -> void:
 
 
 func _look_after(c: Car, dt: float) -> void:
+	if c.mode == "starting" and _time >= c.turns and _time < c.ready_at and not c.engine:
+		c.turns = _time + 2.5           # a cold engine: everybody hears it, again and again
+		_noise("start", c.at, _d.loud.start, c.id)
 	if c.mode == "starting" and _time >= c.ready_at:
 		c.engine = true
 		if c.hero:
@@ -1481,18 +1505,25 @@ func start(who: String) -> String:
 	if not c.fuel:
 		return "The tank is empty."
 	if c.needs != "":
-		return "It lacks something: %s." % c.needs
+		return lacks(who, c.id)
 	if c.mode == "starting":
 		return ""
 	c.mode = "starting"
 	c.ready_at = _time + start_seconds(c.id)
 	if not c.engine:
+		c.turns = _time + 2.5
 		_noise("start", c.at, _d.loud.start, c.id)
 	return ""
 
 
+func lacks(_who: String, car: String) -> String:
+	return "No %s." % str(_things.get(cars[car].needs, {}).get("name", cars[car].needs)).to_lower()
+
+
 func start_seconds(car: String) -> float:
 	var c: Car = cars[car]
+	if c.cold > 0.0 and not c.engine:
+		return c.cold
 	return 0.3 if c.engine else _d.kinds[c.kind].start * (2.5 if c.state == "damaged" else 1.0)
 
 
@@ -1733,6 +1764,25 @@ func put_back(from: Dictionary, exact := false) -> void:
 ## One more car that comes in at a point of the net and wants to go to another.
 func bring(kind: String, from: String, goal: String) -> void:
 	_put_on_road(false, kind, from, goal)
+
+
+## One that nobody steers: drives straight from here to there, whatever is in the way, and stays where it stops.
+func ride(id: String, kind: String, from: Vector2, to: Vector2, speed: float) -> void:
+	var c := _make(id, kind, from, (to - from).angle())
+	c.engine = true
+	c.mode = "wild"
+	c.last = from
+	c.speed = speed
+	_body.drive(id, [from, to], speed)
+
+
+func stands(id: String) -> void:
+	var c: Car = cars.get(id)
+	if c:
+		c.mode = "left"
+		c.speed = 0.0
+		c.engine = false
+		c.doors = true
 
 
 func change(car: String, what: Dictionary) -> void:

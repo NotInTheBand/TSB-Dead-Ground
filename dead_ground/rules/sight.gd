@@ -117,7 +117,9 @@ static func view(w, h: Dictionary) -> Dictionary:
 		if w.s.infected.has(id):
 			var i: Dictionary = w.s.infected[id]
 			seen[id] = {"kind": "infected", "look": i.look, "at": w.plain(i.at), "facing": snappedf(i.facing, 0.01), "act": w.acting(id),
-				"since": snappedf(h.seen[id], 0.01), "state": w.infected.shown(i), "type": i.kind}
+				"since": snappedf(h.seen[id], 0.01), "state": w.infected.shown(i), "type": w.infected.type_shown(i)}
+			if i.doubt or i.kind == "liar" and i.state == "lying":
+				seen[id].doubt = true       # one may strike it once to be sure: true for each of those who might be one
 		elif w.s.heroes.has(id):
 			var o: Dictionary = w.s.heroes[id]
 			seen[id] = {"kind": "hero", "look": {"role": o.role, "weapon": o.weapon.get("id", "hands"), "torch": o.torch}, "at": w.plain(o.at), "facing": snappedf(o.facing, 0.01),

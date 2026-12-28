@@ -7,6 +7,7 @@ extends RefCounted
 ## The rules beside this file know nothing of the world. They ask rules/crew_world.gd.
 ## Everything to remember lies in w.s.crew, so a stove and a save in the middle keep it by themselves.
 
+const AWAKE_MOST := 60  ## more than so many never walk about at once, the others wait
 const HELD_HURTS := 12.0  ## health a second for whoever is held by one of the infected
 const KIT := "triage_kit"  ## what triage uses up
 const HEARD := ["may_pass", "peace", "truce", "post_fell", "warning_shot", "called_out"]  ## what the course can wait for
@@ -23,6 +24,7 @@ var chatter
 var posts
 var ice
 var words := {}
+var may_fire := Callable()  ## (soldier, infected) -> bool, from whoever knows about rounds and orders
 var listener := Callable()  ## hears everything the rules tell, for tests
 var folk := {"west": [], "ru": []}  ## who stands around and talks
 
@@ -270,12 +272,12 @@ func _guard() -> void:
 			if far < least and world.is_after(foe) and not world.wall_between(world.at(id), world.at(foe)):
 				best = foe
 				least = far
-		if best == "":
+		if best == "" or may_fire.is_valid() and not may_fire.call(id, best):
 			continue
 		_w.body.turn(id, (world.at(best) - world.at(id)).angle(), 6.0)
 		_w.act(id, "shoot", 0.4)
 		world.noise(world.at(id), GUARDS.loud, "shot", id)
-		if world.roll() < GUARDS.hits:
+		if world.roll() < _w.scene.crew.get("hits", GUARDS.hits):
 			world.hit(best, GUARDS.harm, id)
 
 
@@ -538,7 +540,7 @@ func when(_w2, k: String, v):
 
 
 ## `do`: {"happened": event} for a job that waits for one, {"give": thing, "near": [x, z, metres]} to whoever stands there,
-## {"send": how many, "each_more": for each further player, "from": [[x, z]], "to": [x, z], "within": seconds}
+## {"send": how many, "each_more": for each further player, "from": [[x, z]], "to": [x, z], "within": seconds, "kinds": [kind for each in turn]}
 func do(w, d: Dictionary, who: String) -> bool:
 	if d.has("happened"):
 		jobs.happened(d.happened, world.heroes())
@@ -550,19 +552,23 @@ func do(w, d: Dictionary, who: String) -> bool:
 	elif d.has("send"):
 		var many: int = int(d.send) + int(d.get("each_more", 0)) * (w.players.size() - 1)
 		for i in many:
-			w.s.crew.sending.append({"at": w.time + float(d.get("within", 0.0)) * i / many, "from": d.from[i % d.from.size()], "to": d.to})
+			w.s.crew.sending.append({"at": w.time + float(d.get("within", 0.0)) * i / many, "from": d.from[i % d.from.size()], "to": d.to,
+				"kind": d.kinds[i % d.kinds.size()] if d.has("kinds") else "stander"})
 	else:
 		return false
 	return true
 
 
 func _send() -> void:
+	if _w.s.crew.sending.is_empty() or _w.turn % 4 != 0 or _w.s.infected.values().filter(func(i): return _w.infected.is_awake(i)).size() >= AWAKE_MOST:
+		return
 	for one in _w.s.crew.sending.duplicate():
 		if _w.time >= one.at:
 			_w.s.crew.sending.erase(one)
 			_w.s.crew.sent += 1
 			var id := "sent_%d" % _w.s.crew.sent
 			var at := Vector2(one.from[0], one.from[1]) + Vector2(_w.rng.randf_range(-1.5, 1.5), _w.rng.randf_range(-1.5, 1.5))
-			_w.infected.add(_w, {"id": id, "kind": "stander", "at": world.nearest_free(at), "facing": 0.0})
+			_w.infected.add(_w, {"id": id, "kind": one.kind, "at": world.nearest_free(at), "facing": 0.0,
+				"look": {"clothes": ["coat_grey", "work_blue", "soldier", "coat_brown"][_w.rng.randi() % 4]}})
 			_w.infected.wake(_w, _w.s.infected[id])
 			_w.s.infected[id].place = Vector2(one.to[0], one.to[1])
