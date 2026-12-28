@@ -51,7 +51,7 @@ func _go() -> void:
 	await _frames(2)
 	_ok("wheel comes nearer", yard.picture.zoom < z)
 	_key(KEY_D, true)
-	await _secs(0.8)
+	await _secs(0.2)
 	_key(KEY_D, false, true)
 	await _secs(0.5)
 	var free: Vector2 = yard.picture.spot
@@ -68,6 +68,7 @@ func _go() -> void:
 	_keep("turned")
 	_press(_on(_at(), 0.9), MOUSE_BUTTON_LEFT)
 	await _frames(3)
+	_ok("the person is in the picture", yard.picture.own_at(_on(_at(), 0.9), ["p1"]) == "p1" and Rect2(0, 0, 1280, 560).has_point(_on(_at(), 0.9)))
 	_ok("a left click chooses and doesn't move the camera", yard.hand.chosen == ["p1"] and yard.hand.follows == "")
 	_press(_on(_at(), 0.9), MOUSE_BUTTON_LEFT)
 	_press(_on(_at(), 0.9), MOUSE_BUTTON_LEFT)
