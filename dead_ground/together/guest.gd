@@ -41,6 +41,7 @@ var _wire_scene
 var _shape
 var _hero
 var _numbers := {}
+var _like_w := {}			# what the rules' walking asks the world for. A new question there needs its answer here
 var _name := ""
 var _role := ""
 var _round := 0
@@ -88,6 +89,7 @@ func setup(lib, name_: String, role: String, token_ := "") -> void:
 	_shape.learn(lib)
 	_hero = lib.of("rules/hero")
 	_numbers = lib.json("data/numbers")
+	_like_w = {"numbers": _numbers, "things": lib.of("rules/things"), "hold": true}
 
 
 func hello() -> void:
@@ -450,11 +452,14 @@ func _walk(dt: float) -> void:
 		_h.at = _pos
 		_h.moved = before.distance_to(_pos) / dt
 		_h.wounds = m.wounds
+		_h.bag = m.bag.map(func(b): return {} if b == null else b)
+		_h.weapon = m.weapon
+		_h.other = {} if m.other == null else m.other
 		_h.tired = "tired" in m.conditions and m.breath < _numbers.walk.breath_to_run_again
 		_h.overshoes = "overshoes" in m.conditions
 		_h.drags = "somebody" if m.ability.id == "drag" and m.ability.state == "on" else ""
 		_h.facing = _face
-		var speed: float = _hero._speed({"numbers": _numbers}, _h, _guess.at, _guess.run)
+		var speed: float = _hero._speed(_like_w, _h, _guess.at, _guess.run)
 		if _h.has("lead") and _h.lead > 0.0:
 			speed *= 1.0 - clampf(_h.lead, 0.0, 0.3)		# further ahead than the line explains: the host is slower
 		if _guess.till > 0.0 and _pos.distance_to(_guess.at) < _guess.till:
