@@ -7,7 +7,7 @@ Places are `Vector2(x, z)` in metres, x to the east, z to the south. Angles are 
 Scripts have no `class_name` and no `preload`. `lib.gd` hands them out.
 
 ## Tests
-`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `whole` that a loaded match goes on exactly like the one that was saved, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). Run `duels` and `bots` after changing a number in `data/`.
+`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `pointer` what the pointer is at and how generous that is, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `whole` that a loaded match goes on exactly like the one that was saved, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). Run `duels` and `bots` after changing a number in `data/`.
 
 ## Rules: `rules/world.gd`
 ```
@@ -131,7 +131,7 @@ What the screen sends in some cases: `look` with `keep: true` after the order Lo
   "at_hand": null | {"target", "label", "verbs": [{"how", "label", "seconds", "loud": metres, "can", "why"}]},
   "orders": [12 x {"id", "state": "can|on|now|off", "why"}],
           # move attack hold look | take use help drop | ride drive call quiet
-  "goals": [{"id", "text", "done"}], "offers": [{"id", "label"}], "choice": null | {"id", "text", "answers": []} }
+  "goals": [{"id", "text", "done", "at"}], "offers": [{"id", "label"}], "choice": null | {"id", "text", "answers": []} }
 ```
 `snow` (0 to 1, in `seen` and `me`, may be missing) is how much lies on head and shoulders. Without it the Yard puts some on infected that stand still outside.
 Further fields. `me.ability`: `{"id", "label", "hint", "state": "can|on|now|off"}`. `me.held`: how many hold on, `me.free`: 0 to 1 how nearly free (each `attack` pulls). `me.weapon.clip`, `me.weapon.reloading`. `sight.far` is already the one for where they stand (dark house, torch, scope). An entry in `seen` has `type` (kind of infected), `from` (metres from which this place can be seen at all, less in dark houses); `state` of an infected is `lying|rising|stand|awake|grab|dead`. `doors` have `barred` (only from inside). `choice` has `mine` (only then may this player answer) and `left` (seconds). An offer is taken with the wish `choose` and its `id`.
@@ -249,6 +249,11 @@ Lines of `how` = `near` and `typed` hang above heads, so whoever draws the groun
 - Its values are shader globals. They stand in `project.godot`, and a body without that file has to add them itself.
 - **Whoever moves** is a `figure.gd` or, for `kind: "car"`, a `car.gd`. Both have the same functions, so `picture.gd` treats them alike. `wear(scene)` in `figure.gd` puts a model with bones in place of the simple parts.
 - **`reach`** of a mesh says how far into a wall it may be and still count as seen. Too much, and it lights up through the wall; -1 means always live, for what the rules only send while it is seen.
+- **What the pointer is at** (`pick(on)` in `picture.gd`): `{"type": infected | hero | person | car | spot | thing | door | "", "id", "at", "label", "say", "verb", "why"}`. `verb`: take search open shut hit shoot help talk go no. `say` is the line beside the pointer ("Search: Ration crates"), `why` one or two words with `no`. The nearest in the window wins: 40 points around a thing or its drawn shape, 48 around somebody, at 1080 lines. An open door is only at its leaf, so that one can walk through. `reach` in `picture.gd` says how far one gets; "no way" is said only of what is plain to see, or it would tell what lies in the dark.
+- **Whoever steers** does this in every picture: `picture.over = hit`, `pointer.show_shape(pointer.for_verb(hit.verb))` and `voices.hint(hit.say, on)`. Over plates and pages `over` is `{}` and the shape `arrow`. A click calls `effects.clicked(at, colour)`: the ring on the ground, and whatever lies exactly there blinks.
+- **The pointer** (`pointer.gd`) is a cursor of the system with our picture, so it never lags. Its shapes and the signs are lines of SVG in that file. It isn't part of a picture taken of the window, unless `drawn` is on.
+- **Things worth a click** (`signs.gd`): an edge in sight, a sign within 12 m, paler where it is only remembered. The edge is the same mesh a little larger (`hull` in `kit.gd`, with one direction for each corner, made once for each mesh), seen from behind, and a darker one behind that. Two paints for all of them, no value of a mesh's own, so OpenGL's limit isn't touched. A spot belongs to the nearest prop of the scene; without one it gets a ring on the ground.
+- **The way** (`way.gd`): a goal in the view may have `at` `[x, z]`. The first open one gets a mark, over its place or at the edge of the window with an arrow and the distance, right however the camera is turned. `dev/pointer_shots.gd` takes pictures of all this.
 - **While a page is open** the card is switched off (`_rest_screen` in `yard.gd`), because it takes keys, Enter among them.
 - **Only what isn't seen is dark.** The sky is covered, so no light throws shadows. `unsharp.gdshader` lies over the picture and blurs whatever is out of sight. It reads the depth, which can come back empty with several samples a point (MSAA), so those stay off.
 - **Snow** is in the paint: `snow` and `snow_from` in `solid.gdshader`, and whatever was walked away in `ground.gdshader`. Inside, set `snow` to 0, or `inside` for a floor.
