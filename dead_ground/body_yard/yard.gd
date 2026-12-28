@@ -182,7 +182,7 @@ func _show(s: Dictionary) -> void:
 		if screen.has_signal("map_pressed"):
 			screen.map_pressed.connect(func(at: Vector2): picture.pan = at - picture._me.b)
 	first.third = scenes.third()
-	plates.setup(s, lib.json("data/scenes/%s.words" % s.id))
+	plates.setup(lib, s, lib.json("data/scenes/%s.words" % s.id))
 	running = true
 	paused = false
 	_late = 0.0
@@ -238,7 +238,7 @@ func _step() -> void:
 		screen.news(list)
 		first.hear(view, list, screen.key_name("take"), TICK)
 		first.place(_card_top(), menu.set.text / 100.0)
-		plates.show_view(view)
+		plates.show_view(view, me, world.players[0].id if "players" in world else "p1")
 		plates.place(_card_top(), menu.set.text / 100.0)
 	if not world.over.is_empty():
 		running = false
@@ -339,7 +339,7 @@ func _card_top() -> float:
 # ------------------------------------------------------------------ what the player does
 
 func _over_plate(at: Vector2) -> bool:
-	return screen != null and screen.under_pointer(at) and not _over_beside(at)
+	return screen != null and (screen.under_pointer(at) or plates.covers(at)) and not _over_beside(at)
 
 
 ## The window beside a thing stands in the middle of the ground. So it only takes left clicks: a right click still sends

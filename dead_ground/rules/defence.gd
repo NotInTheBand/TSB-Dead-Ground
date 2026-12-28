@@ -34,7 +34,7 @@ func setup(w, town_, crew_) -> void:
 	var rounds := {}
 	for name in d.sides:
 		for id in d.sides[name].get("men", []):
-			rounds[id] = int(d.get("rounds", 14))
+			rounds[id] = int(int(d.get("rounds", 14)) * _level("rounds"))
 	w.s.defence = {"sides": sides, "boxes": int(d.get("boxes", {}).get("many", 0)), "carries": {}, "doing": {}, "rounds": rounds, "hold": false, "shots": 0, "horn": false, "beep": 0.0,
 		"medic": {"is": "", "to": "", "told": false, "saw": {}, "gap": 0}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}}
 	w.saved.defence = w.s.defence.duplicate(true)      # the world made its first copy before we were there
@@ -81,6 +81,11 @@ func tick(w, dt: float) -> void:
 
 # ---------------------------------------------------------------- what players do here
 
+## `levels` in the scene's part: {level: {"rounds": times as many in a box and at the start}}
+func _level(what: String) -> float:
+	return float(d.get("levels", {}).get(str(_w.get("level")), {}).get(what, 1.0))
+
+
 ## What somebody with a box does, and what comes of the work once it is done.
 func _hands(m: Dictionary) -> void:
 	for id in _w.s.heroes:
@@ -111,9 +116,9 @@ func _done(m: Dictionary, h: Dictionary, how: String) -> void:
 			var side: Dictionary = m.sides[part[1]]
 			if m.carries.erase(h.id):
 				side.box = true
-				side.left += int(d.boxes.get("for_players", 48))
+				side.left += int(int(d.boxes.get("for_players", 48)) * _level("rounds"))
 				for id in d.sides[part[1]].get("men", []):
-					m.rounds[id] += int(d.get("box_rounds", 60))
+					m.rounds[id] += int(int(d.get("box_rounds", 60)) * _level("rounds"))
 				_w.noise.make(_w, "door", h.at, 6.0, h.id)
 		"rounds":
 			var side: Dictionary = m.sides[part[1]]

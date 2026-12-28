@@ -11,6 +11,8 @@ const ALL := [
 	["the_van", "The van", "About 5 minutes. Something heavy to carry.", ""],
 	["echo_eve", "The post", "About 10 minutes. A place to hold. You can run boxes, or shoot, or both.",
 		"The soldiers shoot until their rounds are gone. Take a box where the yellow sign is and carry it to a side."],
+	["echo_home", "Safehouse", "As long as you like. Nobody has to do anything here.",
+		"There is work here, for rubles. For 500 a man comes with you."],
 ]
 
 var playing := FIRST			# what the match shows. The first page always has the street behind it

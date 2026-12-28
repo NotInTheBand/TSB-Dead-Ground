@@ -153,9 +153,11 @@ eve.update(
     town=dict(tension=20, keep=0, places={}, homes=[], queues=[], away=[[88, 12], [84, 30]]),
     refugees=dict(door="gate_town", before=[-42, -2], inside=[-8, 9], leave=[], round=[-22, 34], round_far=[60, 26], waits=25, road_from="town", road_to="gate", **{"from": [-118, 1]},
                   groups=[dict(after=20, many=4), dict(after=50, many=5, car="small_car"), dict(after=80, many=7, car="small_car", bitten=1, falls=100), dict(after=110, many=4)]),
-    crew=dict(words="echo_words", hits=0.25, points=dict(gate_town=[-32, -4], watch_post=[-28, -13], yard=[-8, 9]), folk=eve_folk),
+    crew=dict(words="echo_words", hits=0.25,
+              levels=dict(easy=dict(send=0.45, awake=6, awake_more=3), normal=dict(send=0.75, awake=12, awake_more=4)), points=dict(gate_town=[-32, -4], watch_post=[-28, -13], yard=[-8, 9]), folk=eve_folk),
     places=dict(yard=dict(rect=[-32, -22.5, 64, 46.5], name="OP Echo")),
     defence=dict(
+        levels=dict(easy=dict(rounds=2.0), normal=dict(rounds=1.4)),
         rounds=8, box_rounds=10, boxes=dict(at=[0, 8], many=4, for_players=32),
         sides=dict(gate=dict(at=[-32, -4], door="gate_town", men=["gate_1", "gate_2"], box=[-27.5, -4]), corner=dict(at=[-29.5, -15], door="wire_corner", men=["corner_1", "corner_2"], box=[-24.5, -12.7]),
                    wire=dict(at=[-29.3, 12], door="wire_gap", men=["wire_1", "wire_2"], box=[-24, 12]), south=dict(at=[28, 14], door="gate_south", men=["south_1", "south_2"], box=[24, 11])),

@@ -549,6 +549,13 @@ func me(w, h: Dictionary) -> Dictionary:
 		out.rubles = int(jobs.m.rubles)
 	if jobs.m.hands.has(h.id):
 		out.hands = jobs.m.hands[h.id].what
+	var signs := []
+	for s in jobs.signs(h.id):
+		signs.append([w.plain(s[0]), "%s has work" % world.name_of(jobs.jobs[s[1]].giver) if s[2] == "giver" else str(words.jobs.get(s[1], s[1])), s[2] == "next"])
+	if world.has_place("counter") and not hiring.waiting().is_empty():
+		signs.append([w.plain(world.place("counter")), "Men for hire", false])
+	if not signs.is_empty():
+		out.signs = signs
 	if h.id in w.s.crew.at_counter:
 		out.counter = hiring.view()
 	if posts.cloths.has(h.id):
@@ -591,7 +598,7 @@ func do(w, d: Dictionary, who: String) -> bool:
 				w.things.give(w, h, d.give, 1)
 				break
 	elif d.has("send"):
-		var many: int = int(d.send) + int(d.get("each_more", 0)) * (w.players.size() - 1)
+		var many := maxi(1, roundi((int(d.send) + int(d.get("each_more", 0)) * (w.players.size() - 1)) * float(level().get("send", 1.0))))
 		for i in many:
 			w.s.crew.sending.append({"at": w.time + float(d.get("within", 0.0)) * i / many, "from": d.from[i % d.from.size()], "to": d.to,
 				"kind": d.kinds[i % d.kinds.size()] if d.has("kinds") else "stander"})
@@ -600,11 +607,25 @@ func do(w, d: Dictionary, who: String) -> bool:
 	return true
 
 
+## What the scene changes at the level that is played: {"send": share of those who are sent, "awake": so many of them at once for a
+## lone player, "awake_more": for each further one}. Asked anew each time, because the level may change in a match.
+func level() -> Dictionary:
+	return _w.scene.get("crew", {}).get("levels", {}).get(str(_w.get("level")), {})
+
+
+func most_awake() -> int:
+	var l := level()
+	return mini(AWAKE_MOST, int(l.awake) + int(l.get("awake_more", 0)) * (_w.players.size() - 1)) if l.has("awake") else AWAKE_MOST
+
+
+## Whoever is due comes once there is room. Nobody is left out, so a wave with little room takes longer.
 func _send() -> void:
-	if _w.s.crew.sending.is_empty() or _w.turn % 4 != 0 or _w.s.infected.values().filter(func(i): return _w.infected.is_awake(i)).size() >= AWAKE_MOST:
+	if _w.s.crew.sending.is_empty() or _w.turn % 4 != 0:
 		return
+	var room: int = most_awake() - _w.s.infected.values().filter(func(i): return _w.infected.is_awake(i)).size()
 	for one in _w.s.crew.sending.duplicate():
-		if _w.time >= one.at:
+		if room > 0 and _w.time >= one.at:
+			room -= 1
 			_w.s.crew.sending.erase(one)
 			_w.s.crew.sent += 1
 			var id := "sent_%d" % _w.s.crew.sent
