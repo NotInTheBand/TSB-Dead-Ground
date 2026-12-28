@@ -53,6 +53,8 @@ class Men:
 func _five(kit, w) -> void:
 	var h: Dictionary = w.s.heroes.p1
 	var took := []
+	for k in int(w.numbers.snow.most):
+		w.snow._lay(w, h.at + Vector2.from_angle(k * 0.7) * (k % 40), 0.0, 0)      # as many tracks as there can be
 	for n in [0, 4]:
 		var g := Men.new()
 		for k in n:
@@ -60,6 +62,7 @@ func _five(kit, w) -> void:
 		w.guests = [g]
 		var t := Time.get_ticks_usec()
 		for k in 300:
+			w.turn += 2
 			h.look_round = -1.0 if k % 3 == 0 else INF      # spots and doors in every third look, as in a match
 			w.sight.look(w, h)
 		took.append((Time.get_ticks_usec() - t) / 300.0)

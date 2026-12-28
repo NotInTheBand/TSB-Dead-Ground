@@ -418,3 +418,13 @@ func load(from: Dictionary, body: bool) -> bool:
 			if h.get("car", "") != "":
 				h.car = ""
 	return true
+
+
+## Clothes and paint are one thing for the body and for us, so that somebody who picks up a bag has it in the picture, too.
+func body_is_back() -> void:
+	if not "bodies" in _w.body:
+		return
+	for all in [people.all, traffic.all]:
+		for one in all:
+			if _w.body.bodies.has(one.id):
+				_w.body.bodies[one.id].look = one.look

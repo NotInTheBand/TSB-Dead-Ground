@@ -7,7 +7,7 @@ extends RefCounted
 static func cone(w, h: Dictionary) -> Dictionary:
 	var n: Dictionary = w.numbers.sight
 	var wide := deg_to_rad(n.wide + n.wide_each_eyes * (h.traits.eyes - 2))
-	var far: float = minf(n.far, _far_in(w, h, h.at))
+	var far: float = minf(float(w.scene.get("light", {}).get("far", n.far)), _far_in(w, h, h.at))
 	if h.state == "down":
 		far = minf(far, n.down_far)
 	elif h.scope:
@@ -25,10 +25,16 @@ static func _far_in(w, e: Dictionary, at: Vector2) -> float:
 	return maxf(n.far_lit if w.s.lit.has(house) else n.far_dark, n.far_torch if e.torch else 0.0)
 
 
+## How far this pair of eyes gets towards that place: the one line to change for places that are lit from afar. `most` in
+## an eye is the furthest that it could ever be, so that whoever is beyond costs nothing.
+static func _reach(w, e: Dictionary, at: Vector2) -> float:
+	return minf(e.far, _far_in(w, e, at))
+
+
 ## A player's own person as a pair of eyes.
 static func own_eye(w, h: Dictionary) -> Dictionary:
 	var c := cone(w, h)
-	return {"who": h.id, "x": h.at.x, "z": h.at.y, "look": h.facing, "width": c.wide, "far": c.far, "ear": c.near, "at": h.at, "torch": h.torch}
+	return {"who": h.id, "x": h.at.x, "z": h.at.y, "look": h.facing, "width": c.wide, "far": c.far, "ear": c.near, "at": h.at, "torch": h.torch, "most": c.far}
 
 
 ## All eyes that serve this player: their own person first, then whoever a guest lends them, such as hired men. Players'
@@ -43,6 +49,7 @@ static func eyes_of(w, h: Dictionary) -> Array:
 					one.at = Vector2(e.x, e.z)
 					one.torch = e.get("torch", false)
 					one.far = minf(e.far, _far_in(w, one, one.at))
+					one.most = one.far
 					out.append(one)
 	return out
 
@@ -55,9 +62,9 @@ static func is_in_sight(w, h: Dictionary, at: Vector2) -> bool:
 static func sees(w, e: Dictionary, at: Vector2) -> bool:
 	var d: Vector2 = at - e.at
 	var far2 := d.length_squared()
-	if far2 > e.far * e.far:
+	if far2 > e.most * e.most:
 		return false
-	if far2 > e.ear * e.ear and (absf(angle_difference(e.look, d.angle())) > e.width / 2.0 or sqrt(far2) > _far_in(w, e, at)):
+	if far2 > e.ear * e.ear and (absf(angle_difference(e.look, d.angle())) > e.width / 2.0 or sqrt(far2) > _reach(w, e, at)):
 		return false
 	return w.body.sees(e.at, at)
 
@@ -70,7 +77,7 @@ static func look(w, h: Dictionary) -> void:
 	var now := {}
 	var by := {}
 	for e in eyes:
-		var far2: float = e.far * e.far
+		var far2: float = e.most * e.most
 		var ear2: float = e.ear * e.ear
 		var front := Vector2.from_angle(e.look)
 		var edge := cos(minf(e.width / 2.0, PI))
@@ -87,7 +94,7 @@ static func look(w, h: Dictionary) -> void:
 					var far := sqrt(len2)
 					if front.dot(d) < edge * far:
 						continue
-					if o.get("inside", "?") != "" and far > _far_in(w, e, o.at):
+					if (o.get("inside", "?") != "" or e.most > e.far) and far > _reach(w, e, o.at):
 						continue
 				if w.body.sees(e.at, o.at):
 					now[o.id] = was.get(o.id, w.time)

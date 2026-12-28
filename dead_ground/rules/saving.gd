@@ -19,6 +19,9 @@ static func save(w) -> Dictionary:
 	for g in w.guests:
 		if g.has_method("save"):
 			guests[g.PART] = g.save()
+		elif g.has_method("tick"):
+			push_error("Dead Ground: a part of this scene can't be saved: %s" % g.get_script().resource_path)
+			return {}
 	var body = w.body.save() if w.body.has_method("save") else null
 	var raw := var_to_bytes({"s": state, "saved": kept, "over": w.over, "count": w.count, "time": w.time, "turn": w.turn, "dice": w.rng.state,
 		"seed": w.rng.seed, "acts": w._acts, "guests": guests, "body": body})
@@ -117,13 +120,18 @@ static func load_into(w, got: Dictionary) -> String:
 	for s in [got.s, got.saved]:
 		if not _state_fits(w, s):
 			return no
-	var made := []
+	# some parts are there with the scene, others are set up beside it
+	var made: Array = w.guests.filter(func(g): return g.has_method("save"))
 	for part in got.guests:
+		if made.any(func(g): return g.PART == part):
+			continue
 		if part != "rules/town":        # never a script that a file names
 			return no
 		var g = w.lib.of(part).new()
 		g.setup(w, 0)
 		made.append(g)
+	if made.size() != got.guests.size():
+		return no
 	# from here on everything of the fresh match goes
 	for id in w.s.heroes.keys() + w.s.infected.keys():
 		w.body.take(id)
@@ -151,8 +159,12 @@ static func load_into(w, got: Dictionary) -> String:
 	for g in made:
 		if not fits(got.guests[g.PART], g.save()) or not g.load(got.guests[g.PART], exact):
 			return no
-	if exact and not w.body.load(got.body):
-		return no
+	if exact:
+		if not w.body.load(got.body):
+			return no
+		for g in made:
+			if g.has_method("body_is_back"):
+				g.body_is_back()
 	return ""
 
 
