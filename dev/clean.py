@@ -19,12 +19,13 @@ SIGNS = {
     "a mail address": r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.(?!png\b|svg\b|webp\b|jpg\b)[a-z]{2,}\b",
     "a key or token": r"\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bsk-[\w-]{20,}|\bAKIA[0-9A-Z]{16}\b|\bxox[abp]-[\w-]{10,}|PRIVATE KEY-{5}|\bey[\w-]{20,}\.ey[\w-]{20,}\.",
     "64 letters like a key": r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])",
-    "an id of a thread": r"\b(?:cmsg|chan|session|cse|env)_[0-9A-Za-z]{16,}",
+    "an id of a thread or session": r"\b(?:cmsg|chan|session|cse|env)_[0-9A-Za-z]{16,}",
     "a path of somebody's computer": r"\b[A-Za-z]:\\{1,2}(?:Users|Claude|Steam)|/home/[a-z]\w*/|/Users/[A-Za-z]\w*/|/mnt/[p]roject-files",
 }
 NOREPLY = re.compile(r"(?:.+@users\.noreply\.github\.com|noreply@(?:anthropic|github)\.com)")
-# The line that says which session made a commit. Only its owner can open the link.
+# The line that says which session made a commit. It stays out. Commits up to this one were public with it before that was noticed.
 SESSION_LINE = re.compile(r"^Claude-Session: https://claude\.ai/code/session_\w+$", re.M)
+PUBLIC_WITH_IT = "f318f65112543406ef0ed7bf6119493d965f7cdb"
 
 
 def git(repo, *what):
@@ -127,12 +128,13 @@ def main():
         if git(a.repo, "rev-parse", "--is-shallow-repository").strip() == b"true":
             sys.exit("Only a part of the history is here, so it can't be looked through")
         seen = set()
+        old = set(subprocess.run(["git", "-C", str(a.repo), "rev-list", PUBLIC_WITH_IT], capture_output=True).stdout.decode().split())
         for commit in git(a.repo, "rev-list", "HEAD").decode().split():
             commits += 1
             who, _, said = git(a.repo, "show", "-s", "--format=%ae%n%ce%x00%an%n%cn%n%B", commit).decode("utf-8", "replace").partition("\0")
             if not all(NOREPLY.fullmatch(address) for address in who.split("\n")):
                 look.bad.append(f"commit {commit[:12]}: an address that isn't a noreply one")
-            look.text(f"commit {commit[:12]}, its words", SESSION_LINE.sub("", said))
+            look.text(f"commit {commit[:12]}, its words", SESSION_LINE.sub("", said) if commit in old else said)
             for line in filter(None, git(a.repo, "ls-tree", "-r", "-z", commit).decode().split("\0")):
                 (mode, kind, blob), name = line.split("\t", 1)[0].split(), line.split("\t", 1)[1]
                 if (blob, name) in seen:

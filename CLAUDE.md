@@ -19,7 +19,11 @@ Never commit any of these, or put them in an issue or pull request:
 - Faults of the game, DefiladeSE or other people's mods. Tell the user, who decides whom to tell.
 - The plot, in `README.md` or anywhere a player reads before playing.
 
-Commit with a noreply address. Don't merge with GitHub's button, because it can write the account's own address into the commit: merge in a clone and push.
+Commit with a noreply address, and leave the line `Claude-Session: ...` out of commit messages, also where a tool adds it by itself: it links to a session. `Co-Authored-By` may stay. Older commits have the line and stay as they are. `dev/clean.py --history` finds it in new ones.
+
+Never rewrite what is public or push with force, unless the user asks for it.
+
+Don't merge with GitHub's button, because it can write the account's own address into the commit: merge in a clone and push.
 
 Something that was committed once stays in the history after it is deleted. So look before the push. If something slipped into a history that isn't public yet, push one clean commit instead.
 
