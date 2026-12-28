@@ -109,6 +109,7 @@ func _settings() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if menu.set.quality > 0 else Viewport.SCREEN_SPACE_AA_FXAA
 	marks.on = menu.set.ears
+	marks.text_size = menu.set.text / 100.0
 	marks.queue_redraw()
 	voices.text_size = menu.set.text / 100.0
 	if screen != null:
@@ -179,6 +180,7 @@ func _show(s: Dictionary) -> void:
 		screen.set_text(menu.set.text)
 		screen.set_scene(s)
 		screen.wished.connect(wish)
+		voices.faces = screen.face_of
 		if screen.has_signal("map_pressed"):
 			screen.map_pressed.connect(func(at: Vector2): picture.pan = at - picture._me.b)
 	first.third = scenes.third()
@@ -209,6 +211,7 @@ func _stop() -> void:
 
 ## The line to the host is gone, or the host has gone back to the room.
 func _party_changed() -> void:
+	menu.others = party.is_shared()		# a friend may come in the middle of it
 	if party.kind != "guest" or world != party.side:
 		return
 	if party.stage() != "match":

@@ -6,7 +6,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 TOOLS = {"small_world", "saving", "plays", "bot", "holder", "driver", "kit", "other_body", "try_out", "duels", "line", "group"}   # lie among the tests, but are none
 # Long ones, in parts of their own that run side by side.
-PARTS = {"waves": ["play", "medic"], "van": ["play", "parts"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "the_van", "front", "forgetful"], "damaged": ["_harm_street", "_harm_town"]}
+PARTS = {"waves": ["play", "medic"], "van": ["play", "parts"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "the_van", "front", "forgetful"], "together": ["_scenes", "rest"], "damaged": ["_harm_street", "_harm_town"]}
 PARTS["whole"] += [n + "_damaged" for n in PARTS["whole"][:6]]
 SLOW = {"bots", "together_bots", "programs", "leak", "speed"}
 

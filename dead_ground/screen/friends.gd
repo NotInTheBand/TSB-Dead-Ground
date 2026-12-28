@@ -4,7 +4,10 @@ extends RefCounted
 
 var s
 var p
+const EAR := 5.0            # seconds a friend counts as heard after a noise of theirs
+
 var _last := []
+var _known := {}            # id -> health when they were last seen or heard
 
 
 func setup(screen) -> void:
@@ -25,8 +28,11 @@ func show(fresh: bool) -> void:
 	var all: Array = look.list(s.view, "friends")
 	var now := [s.asking]
 	for f in all:
-		now.append_array([look.text(f, "id"), f.get("name") if f is Dictionary else null, look.text(f, "role"), roundi(look.num(f, "health")), look.text(f, "state"),
-			ceili(look.num(f, "left")), f.get("seen") if f is Dictionary else null, f.get("away") if f is Dictionary else null])
+		var old := is_old(f)
+		if not old or not _known.has(look.text(f, "id")):
+			_known[look.text(f, "id")] = look.num(f, "health")
+		now.append_array([old, look.text(f, "id"), f.get("name") if f is Dictionary else null, look.text(f, "role"), roundi(_known[look.text(f, "id")]), look.text(f, "state"),
+			ceili(look.num(f, "left")), f.get("seen") if f is Dictionary else null])
 	if not fresh and now == _last:
 		return
 	_last = now
@@ -40,6 +46,17 @@ func show(fresh: bool) -> void:
 		if all[i] is Dictionary:
 			y += _one(all[i], i, y) + m.fgap
 	p.done()
+
+
+## Out of sight and out of earshot, or their line is gone: what stands there is the last one known.
+func is_old(f) -> bool:
+	var look = s.look
+	if not f is Dictionary or f.get("away") is bool and f.away:
+		return true
+	if f.get("seen") is bool and f.seen:
+		return false
+	var heard = f.get("heard")
+	return not heard is Dictionary or look.num(heard, "age") > EAR
 
 
 func _one(f: Dictionary, i: int, y: int) -> int:
@@ -57,16 +74,21 @@ func _one(f: Dictionary, i: int, y: int) -> int:
 	p.plate(0, y, w, h, look.DOWN_FILL if down else look.CARD, look.DOWN if down else look.CAN if may else look.CARD_EDGE,
 		{"line": 2 if down else 1, "cut": roundi(m.cut * 0.66), "which": "tr br", "tile": "metal"})
 	var fs: int = m.frh - 8
-	p.picture(look.face_art(look.text(f, "role")), Rect2(20, 14, 124, 124), 4, y + 4, fs, fs, {"full": true, "how": "grey" if down or dead else ""})
+	var seen: bool = f.get("seen") is bool and f.seen
+	var old: bool = not down and not dead and is_old(f)
+	var health: float = _known.get(look.text(f, "id"), look.num(f, "health"))
+	p.face(look.face_art(look.text(f, "role")), 4, y + 4, fs, fs, "grey" if down or dead else "away" if old else "")
 	if down or dead:
 		var d := roundi(fs * 0.72)
 		p.icon("sign-lost" if dead else "sign-down", 4 + roundi(fs * 0.14), y + 4 + roundi(fs * 0.14), d, look.DOWN)
 	var ps: int = m.sign - 2 * m.one
 	var fx := 4 + fs + 8
 	var r := w - 10
-	var seen: bool = f.get("seen") is bool and f.seen
+	if old:
+		p.block(4 + fs - ps - 2, y + 4 + fs - ps - 2, ps + 2, ps + 2, look.INK)
+		p.icon("sign-far", 4 + fs - ps - 1, y + 4 + fs - ps - 1, ps)
 	p.icon("patch-" + look.PATCHES[i], fx, y + 4 + roundi((m.LS - ps) / 2.0), ps)
-	p.text(n + ".name", fx + ps + 6, y + 4, r - fx - ps - 6, m.LS, look.tame(f.get("name")), m.small)
+	p.text(n + ".name", fx + ps + 6, y + 4, r - fx - ps - 6, m.LS, look.tame(f.get("name")), m.small, {"c": look.OLD if old else look.TEXT})
 	var ly: int = y + 4 + m.LS + 1
 	var lh: int = m.frh - 8 - m.LS - 1
 	if down:
@@ -84,15 +106,12 @@ func _one(f: Dictionary, i: int, y: int) -> int:
 		p.text(n + ".word", fx, ly, r - fx, lh, look.say("friends.dead"), m.small, {"bold": true, "c": look.DOWN})
 	elif state == "grabbed" and seen:
 		p.text(n + ".word", fx, ly, r - fx, lh, look.say("friends.grabbed"), m.small, {"bold": true, "c": look.DOWN})
-	elif f.get("away") is bool and f.away:
-		# their line is gone, and their person waits
-		p.text(n + ".word", fx, ly, r - fx, lh, look.say("friends.away"), m.small, {"c": look.SOFT})
 	else:
 		var known: bool = f.get("health") is float or f.get("health") is int
 		var nw: int = look.wide("100", m.small, true)
 		var bh := roundi(m.bar * 0.66)
 		var most := maxf(1.0, look.num(f, "most", 100.0))
-		p.bar(fx, ly + roundi((lh - bh) / 2.0), r - fx - nw - 6, bh, look.num(f, "health") / most, look.HEALTH if seen else Color(look.HEALTH, 0.45), false)
-		p.text(n + ".number", r - nw, ly, nw, lh, str(ceili(look.num(f, "health"))) if known else "?", m.small, {"bold": true, "a": "right", "c": look.TEXT if seen else look.SOFT})
+		p.bar(fx, ly + roundi((lh - bh) / 2.0), r - fx - nw - 6, bh, health / most, look.OLD_BAR if old else look.HEALTH, false)
+		p.text(n + ".number", r - nw, ly, nw, lh, str(ceili(health)) if known else "?", m.small, {"bold": not old, "a": "right", "c": look.OLD if old else look.TEXT})
 	p.spot(id, 0, y, w, h)
 	return h

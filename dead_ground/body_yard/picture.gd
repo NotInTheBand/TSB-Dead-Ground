@@ -5,6 +5,7 @@ extends Node3D
 
 const PITCH := deg_to_rad(52.0)
 const ME := Color("#6fb0ff")
+const APART := 1.14			# metres between whoever holds and whoever is held. The rules have them nearer
 const MARKS := [Color("#e8955a"), Color("#6cc5b0"), Color("#b79be8")]		# friends, as on the card
 
 var lib
@@ -29,10 +30,14 @@ var bottom := 0.0		# where the card begins, in the window
 var _memory
 var _figures := {}		# id -> {fig, a, b, fa, fb, live}
 var _leaving := []
+var _grips				# body_yard/grips.gd: who holds whom
+var _tracks				# body_yard/tracks.gd
+var _held := {}			# id of whoever is held: [ids of those who hold them]
 var _things := {}		# id -> node
 var _spots := {}		# id -> node
 var _me := {"a": Vector2.ZERO, "b": Vector2.ZERO, "fa": 0.0, "fb": 0.0}
 var _sight := {"wide": 1.75, "far": 32.0, "near": 3.0}
+var _eyes := {}			# who else sees for this player: id -> {a, b, fa, fb, wide, far, near}
 var _time := 0.0
 var _shake := 0.0
 var _first := true
@@ -55,6 +60,12 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	effects = lib.of("body_yard/effects").new()
 	add_child(effects)
 	effects.setup(lib)
+	_grips = lib.of("body_yard/grips").new()
+	add_child(_grips)
+	_grips.setup(lib)
+	_tracks = lib.of("body_yard/tracks").new()
+	add_child(_tracks)
+	_tracks.setup(0.006 + 0.004 * scene.get("ground", []).size())		# above all plates of the ground
 	_memory = lib.of("rules/memory").new()
 	camera = Camera3D.new()
 	camera.fov = 35.0
@@ -145,6 +156,7 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 	if jump:
 		focus = at
 		_sight = {"wide": me.sight.wide, "far": me.sight.far, "near": me.sight.near}
+	_take_eyes(v.get("eyes", []))
 	for id in v.get("doors", {}):
 		var d: Dictionary = v.doors[id]
 		town.door(id, d.get("open", false) or d.get("broken", false), _first)
@@ -171,7 +183,63 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 	_lay_things(v.get("things", {}))
 	_mark_spots(v.get("spots", {}))
 	_open_houses(now)
+	_find_grips()
 	_first = false
+
+
+## The view doesn't say who holds whom, only who holds and who is held. The nearest two belong together.
+func _find_grips() -> void:
+	_held = {}
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		var whom := ""
+		if f.live and f.kind == "infected" and f.fig.movement == "grab":
+			var least := 1.7
+			for o in _figures:
+				var g: Dictionary = _figures[o]
+				if g.live and g.state in ["grabbed", "held"] and g.b.distance_to(f.b) < least:
+					least = g.b.distance_to(f.b)
+					whom = o
+		f.whom = whom
+		if whom != "":
+			_held[whom] = _held.get(whom, []) + [id]
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		if f.live and f.kind != "car":
+			f.fig.edge(_grips.HOLDS if f.whom != "" else (_edge_of(id, f) if _held.has(id) else Color.TRANSPARENT))
+	for id in _held:
+		# several who hold the same one stand around them and not in each other
+		var at: Vector2 = _figures[id].b
+		var all: Array = _held[id]
+		for i in all.size():
+			var f: Dictionary = _figures[all[i]]
+			f.way = (f.b - at).angle() if f.b.distance_to(at) > 0.05 else f.fb + PI
+			for j in i:
+				var off := angle_difference(_figures[all[j]].way, f.way)
+				if absf(off) < 1.25:
+					f.way = _figures[all[j]].way + (1.25 if off >= 0.0 else -1.25)
+
+
+## The edge of whoever is held: one's own blue, a friend's colour as on the card, pale for everybody else.
+func _edge_of(id: String, f: Dictionary) -> Color:
+	if id == me_id:
+		return ME
+	for i in view.get("friends", []).size():
+		if view.friends[i].id == id:
+			return MARKS[i % MARKS.size()]
+	return Color("#f2ead0")
+
+
+## Everybody else who sees for this player. The first entry is one's own person, who is drawn from `me`.
+func _take_eyes(list: Array) -> void:
+	var now := {}
+	for e in list.slice(1):
+		var at := Vector2(e.x, e.z)
+		var was: Dictionary = _eyes.get(e.who, {})
+		var jump: bool = was.is_empty() or at.distance_to(was.b) > 3.0
+		now[e.who] = {"a": at if jump else was.b, "b": at, "fa": float(e.look) if jump else was.fb, "fb": float(e.look),
+			"wide": e.width if jump else was.wide, "far": e.far if jump else was.far, "near": e.ear, "to": [e.width, e.far]}
+	_eyes = now
 
 
 func _show(id: String, e: Dictionary) -> void:
@@ -188,7 +256,7 @@ func _show(id: String, e: Dictionary) -> void:
 		var look: Dictionary = e.get("look", {}).duplicate()
 		fig.setup(lib, id, e.get("type", e.kind), look)
 		add_child(fig)
-		_figures[id] = {"fig": fig, "a": at, "b": at, "fa": float(e.facing), "fb": float(e.facing), "live": true}
+		_figures[id] = {"fig": fig, "a": at, "b": at, "fa": float(e.facing), "fb": float(e.facing), "live": true, "whom": "", "kind": e.kind, "state": ""}
 		fig.stand_at(at, e.facing)
 	var f: Dictionary = _figures[id]
 	if not f.live:
@@ -203,7 +271,7 @@ func _show(id: String, e: Dictionary) -> void:
 	f.b = at
 	f.fb = float(e.facing)
 	f.kind = e.kind
-	f.fig.act(e.get("act", "stand"))
+	f.fig.act("grabbed" if e.get("state", "") in ["grabbed", "held"] else e.get("act", "stand"))
 	f.state = e.get("state", "")
 	if e.kind != "car":
 		# until the rules say how much lies on somebody: all of it on whoever has not moved, and it falls off with the first steps
@@ -249,7 +317,11 @@ func _lay_things(list: Dictionary) -> void:
 			var K = lib.of("body_yard/kit")
 			var k = K.new()
 			var how: Array = THING_LOOK.get(list[id].thing, [Vector3(0.24, 0.12, 0.24), Color("#8a8a66")])
-			k.box(K.PLAIN, Vector3(0, how[0].y * 0.7, 0), how[0] * 1.35, how[1])
+			# a weapon lies on its side, large enough to be found: the short ones more so
+			var what := str(list[id].thing)
+			var on_side := Basis(Vector3.BACK, 0.0 if what == "spade" else PI / 2).scaled(Vector3.ONE * (2.0 if what in ["pistol", "pistol_quiet"] else 1.5))
+			if not k.tool(what, Transform3D(on_side, Vector3(0, 0.03, 0))):
+				k.box(K.PLAIN, Vector3(0, how[0].y * 0.7, 0), how[0] * 1.35, how[1])
 			var m = k.build(self, {"reach": 0.3, "glow": 0.12})
 			m.position = Vector3(list[id].at[0], 0.1, list[id].at[1])
 			m.rotation.y = hash(id) % 7
@@ -293,7 +365,7 @@ func news(list: Array) -> void:
 				sounds.moment(n.what, _v(n.at), n.get("loud", 0.5))
 			"own":
 				if marks != null and marks.on:
-					effects.own_noise(n.what, _v(n.at), n.far)
+					marks.own(n.what, _v(n.at), n.far)
 			"shot":
 				var a := _v(n.from)
 				var b := _v(n.to)
@@ -301,7 +373,8 @@ func news(list: Array) -> void:
 				var who := _near(a)
 				if who != "":
 					_figures[who].fig.act("shoot", 0.0)
-					from = _figures[who].fig.hand_at()
+					# from the muzzle, which is further from the hand with the long ones
+					from = _figures[who].fig.hand_at().move_toward(Vector3(b.x, 1.2, b.y), {"pistol_quiet": 0.42, "pistol_long": 0.53}.get(_figures[who].fig.get("weapon"), 0.22))
 					if who == me_id:
 						_shake = maxf(_shake, 0.3)
 				effects.shot(from, Vector3(b.x, 1.2, b.y))
@@ -314,6 +387,8 @@ func news(list: Array) -> void:
 				if _figures.has(n.get("who", "")):
 					_figures[n.who].fig.act("hit", 0.0)
 				sounds.moment("hit", at)
+			"tracks":
+				_tracks.told(n, _time)
 			"blood":
 				effects.stain(_v(n.at))
 			"break":
@@ -338,6 +413,7 @@ func _back_at_the_stove() -> void:
 	for id in _figures:
 		_figures[id].fig.queue_free()
 	_figures.clear()
+	_held.clear()
 	effects.wipe()
 	if voices != null:
 		voices.wipe()
@@ -372,13 +448,28 @@ func frame(dt: float, share: float) -> void:
 		_sight[k] = lerpf(_sight[k], s[k], 1.0 - exp(-dt * 7.0))
 	if view.me.state == "dead":
 		_sight.far = 1.5
-	sight.look(at, facing, _sight, _haze)
+	var others := []
+	for e in _eyes.values():
+		e.wide = lerpf(e.wide, e.to[0], 1.0 - exp(-dt * 7.0))
+		e.far = lerpf(e.far, e.to[1], 1.0 - exp(-dt * 7.0))
+		others.append({"at": e.a.lerp(e.b, share), "facing": lerp_angle(e.fa, e.fb, share), "wide": e.wide, "far": e.far, "near": e.near})
+	sight.look(at, facing, _sight, _haze, others)
 	var places := {}
 	var names := {}
 	for id in _figures:
 		var f: Dictionary = _figures[id]
 		if f.live:
-			f.fig.stand_at(_beside(id, f, at, share), lerp_angle(f.fa, f.fb, share))
+			var looks := lerp_angle(f.fa, f.fb, share)
+			# whoever is held is turned to whoever holds them, however they looked before. Their sight stays as it is
+			var pull := move_toward(f.get("pull", 0.0), 1.0 if f.whom != "" or _held.has(id) else 0.0, dt * 5.0)
+			f.pull = pull
+			if f.whom != "":
+				f.turned = f.way + PI
+			elif _held.has(id):
+				f.turned = _figures[_held[id][0]].way
+			if pull > 0.0 and f.has("turned"):
+				looks = lerp_angle(looks, f.turned, pull)
+			f.fig.stand_at(_beside(f, share), looks)
 			f.fig.position.y = 0.09 if _is_in(f.b) else 0.0
 			places[id] = f.fig.top()
 		f.fig.frame(dt)
@@ -401,6 +492,12 @@ func frame(dt: float, share: float) -> void:
 		m.position.y = 1.5 + 0.06 * sin(_time * 2.0)
 	_marker.position = Vector3(at.x, 0.13, at.y)
 	_marker.rotation.y = -facing
+	var grips := []
+	for id in _held:
+		var f: Dictionary = _figures[id]
+		grips.append({"held": id, "at": Vector2(f.fig.position.x, f.fig.position.z), "y": f.fig.position.y, "top": f.fig.top(), "name": names.has(id),
+			"by": _held[id].map(func(n): return Vector2(_figures[n].fig.position.x, _figures[n].fig.position.z))})
+	_grips.frame(dt, grips)
 	town.frame(dt, _time, sight)
 	effects.frame(dt)
 	_move_camera(dt, at)
@@ -410,16 +507,14 @@ func frame(dt: float, share: float) -> void:
 		voices.frame(dt, camera, places, names, bottom if bottom > 0.0 else voices.size.y)
 
 
-## Whoever holds on to this person stands in them, as the rules have it. In the picture they need an arm's length.
-func _beside(id: String, f: Dictionary, me_at: Vector2, share: float) -> Vector2:
+## Whoever holds on to somebody stands in them, as the rules have it. In the picture they need an arm's length.
+func _beside(f: Dictionary, share: float) -> Vector2:
 	var p: Vector2 = f.a.lerp(f.b, share)
-	if f.kind == "infected" and f.fig.movement == "grab":
-		var off := p - me_at
-		if off.length() < 0.68:
-			var way := off.normalized() if off.length() > 0.05 else Vector2.from_angle(f.fb + PI)
-			f.push = move_toward(f.get("push", 0.0), 0.68 - off.length(), 0.03)
-			return p + way * f.push
-	f.push = 0.0
+	if f.whom != "":
+		var g: Dictionary = _figures[f.whom]
+		f.beside = g.a.lerp(g.b, share) + Vector2.from_angle(f.way) * APART - p
+	if f.pull > 0.0 and f.has("beside"):
+		return p + f.beside * f.pull
 	return p
 
 

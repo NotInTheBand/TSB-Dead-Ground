@@ -2,6 +2,7 @@ extends RefCounted
 ## A made-up world with the same doors as rules/world.gd, for looking at the picture without the rules: the person walks
 ## where they are told, the dead stand about, and one can put anybody anywhere.
 
+var lying := {}		# things on the ground
 var lib
 var body
 var scene := {}
@@ -89,7 +90,7 @@ func view(_player: String) -> Dictionary:
 		"act": act if act != "" else (("run" if _run else "walk") if body.is_going("p1") else "stand"), "state": state, "left": 40.0, "health": 72, "most": 100, "wounds": 0, "breath": 0.8, "stance": "walk",
 		"traits": {"eyes": 2, "hands": 3, "legs": 2, "nerve": 2}, "conditions": [], "weapon": {"id": weapon, "rounds": 6, "spare": 12, "ways": [], "missing": ""}, "other": {"id": "spade"},
 		"bag": [{"thing": "dressing", "count": 1}, {"thing": "bottle", "count": 2}, null, null, null, null], "tag": false, "doing": null, "sight": sight},
-		"friends": friends, "seen": seen, "spots": spots, "things": {}, "doors": doors, "at_hand": null, "orders": [], "goals": [{"id": "street", "text": "Go south, to the post office", "done": false}], "offers": [], "choice": null}
+		"friends": friends, "seen": seen, "spots": spots, "things": lying, "doors": doors, "at_hand": null, "orders": [], "goals": [{"id": "street", "text": "Go south, to the post office", "done": false}], "offers": [], "choice": null}
 
 
 func news(_player: String) -> Array:

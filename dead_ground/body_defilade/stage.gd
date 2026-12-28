@@ -107,6 +107,7 @@ func begin(lib_, box_, about: Dictionary) -> String:
 	screen.setup(lib)
 	screen.set_scene(scene)
 	screen.wished.connect(wish)
+	voices.faces = screen.face_of
 	screen.map_pressed.connect(func(at: Vector2) -> void: view_part.pan = at - view_part.me)
 	_look()
 	running = true

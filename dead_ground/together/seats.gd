@@ -50,6 +50,27 @@ func leave(mark: String) -> String:
 	return seat
 
 
+## Before a match: they never were in it.
+func forget(mark: String) -> void:
+	known.erase(leave(mark))
+
+
+## Somebody who is there would like to be something else, before a match. Whether nobody else is that already.
+func choose(seat: String, role: String) -> bool:
+	if seat not in here or role not in ROLES or here.any(func(o): return o != seat and known[o].role == role):
+		return false
+	known[seat].role = role
+	return true
+
+
+## The mark of somebody who is there already has come, or is another one now.
+func know(seat: String, mark: String) -> bool:
+	if not known.has(seat) or not is_mark(mark) or seat_of(mark) not in ["", seat]:
+		return false
+	known[seat].mark = mark
+	return true
+
+
 func seat_of(mark: String) -> String:
 	for seat in known:
 		if known[seat].mark == mark:

@@ -60,6 +60,8 @@ var _snow := 0.0
 var _snow_from := 0.0
 var _air := 0.0
 var _sheet: MeshInstance3D
+var _edge := Color.TRANSPARENT
+static var _edges := {}		# colour: paint
 var _model: Node3D
 var _player: AnimationPlayer
 
@@ -331,21 +333,10 @@ func hold(id: String) -> void:
 	if not _held.has(id):
 		var before := _parts.size()
 		_part(_hand, "weapon/" + id, func(k):
-			if id.begins_with("pistol"):
-				k.box(K.PLAIN, Vector3(0, -0.03, 0.0), Vector3(0.035, 0.13, 0.055), Color("#1c1d1e"))
-				k.box(K.PLAIN, Vector3(0, -0.08, -0.045), Vector3(0.04, 0.24, 0.045), Color("#2c2e30"), Basis())
-				if id == "pistol_quiet":
-					k.pole(K.PLAIN, Vector3(0, -0.2, -0.045), Vector3(0, -0.42, -0.045), 0.026, 0.026, Color("#141516"), 8)
-				elif id == "pistol_long":
-					k.pole(K.PLAIN, Vector3(0, -0.2, -0.045), Vector3(0, -0.46, -0.045), 0.015, 0.013, Color("#2c2e30"), 6)
-					k.box(K.PLAIN, Vector3(0, 0.16, 0.02), Vector3(0.04, 0.3, 0.08), Color("#4b3a2a"))
-			elif id == "crowbar":
-				k.pole(K.PLAIN, Vector3(0, 0.0, 0.18), Vector3(0, 0.0, -0.55), 0.018, 0.018, Color("#5c2a24"), 6)
-				k.pole(K.PLAIN, Vector3(0, 0.0, -0.55), Vector3(0, -0.1, -0.6), 0.02, 0.014, Color("#5c2a24"), 6)
-			elif id == "spade":
-				k.pole(K.PLAIN, Vector3(0, 0.0, 0.32), Vector3(0, 0.0, -0.45), 0.02, 0.02, Color("#6b5640"), 6)
-				k.box(K.PLAIN, Vector3(0, 0.0, -0.6), Vector3(0.19, 0.02, 0.3), Color("#74777a"))
-			else:
+			# the arm hangs along -Y. A barrel goes on from it, a blade stands up from the fist. A third larger than it
+			# is, or it could hardly be seen from above
+			var turn := Basis(Vector3.RIGHT, -PI / 2) if id.begins_with("pistol") else Basis()
+			if not k.tool(id, Transform3D(turn.scaled(Vector3.ONE * 1.3), Vector3(0, -0.03, 0))):
 				k.box(K.PLAIN, Vector3(0, -0.02, -0.06), Vector3(0.05, 0.05, 0.2), Color("#46484a")))
 		_held[id] = _parts[before]
 		K.put(_held[id], "reach", -1.0)
@@ -371,10 +362,29 @@ func stand_at(at: Vector2, new_facing: float) -> void:
 
 func shade(yes: bool) -> void:
 	shaded = yes
+	if yes:
+		edge(Color.TRANSPARENT)
 
 
 func fade_out() -> void:
 	_gone = true
+	edge(Color.TRANSPARENT)
+
+
+## A thin edge around the whole figure, for whoever holds or is held. Transparent: none.
+func edge(c: Color) -> void:
+	if c == _edge:
+		return
+	_edge = c
+	var paint: ShaderMaterial = null
+	if c.a > 0.0:
+		if not _edges.has(c):
+			_edges[c] = ShaderMaterial.new()
+			_edges[c].shader = load("res://dead_ground/body_yard/shaders/outline.gdshader")
+			_edges[c].set_shader_parameter("tint", c)
+		paint = _edges[c]
+	for p in _parts:
+		p.material_overlay = paint
 
 
 func is_gone() -> bool:
@@ -469,6 +479,8 @@ func frame(dt: float) -> void:
 	_lay = lerpf(_lay, lay, 1.0 - exp(-dt * (5.0 if movement == "fall" else 9.0)))
 	_body.rotation.x = -_lay * PI * 0.48
 	_body.position = Vector3(0, absf(_lay) * 0.13, _lay * 0.85)
+	if movement in ["grab", "grabbed", "struggle"]:		# one pulls, the other one holds on
+		_body.position.z += (0.05 if dead else -0.05) * sin(_time * 6.0)
 
 
 func _limp() -> void:
@@ -549,12 +561,19 @@ func _living_pose(dt: float) -> float:
 			_want.head += Vector3(0.3 * t, 0, 0)
 			_want.arm_l = Vector3(-0.9 * t, 0, -0.8 * t)
 		"grab", "grabbed", "struggle":		# somebody holds them: they lean away and push
-			var t := sin(_time * 13.0) * 0.14
-			_want.chest += Vector3(0.24 + t, t, 0)
-			_want.arm_l = Vector3(-1.4 + t, 0.3, -0.3)
-			_want.arm_r = Vector3(-1.45 - t, -0.3, 0.3)
-			_want.fore_l = Vector3(-0.7, 0, 0)
-			_want.fore_r = Vector3(-0.7, 0, 0)
+			var t := sin(_time * 13.0) * 0.12
+			hips = 0.84
+			_want.chest = Vector3(0.42 + t, t * 1.5, t * 0.6)
+			_want.head = Vector3(0.2, -0.35 + t, 0.1)
+			_want.arm_l = Vector3(-1.05 + t, 0.25, -0.35)
+			_want.arm_r = Vector3(-1.2 - t, -0.25, 0.35)
+			_want.fore_l = Vector3(-0.75, 0, 0)
+			_want.fore_r = Vector3(-0.6, 0, 0)
+			# one foot against it, the other one far back
+			_want.leg_l = Vector3(-0.45, 0, -0.16)
+			_want.shin_l = Vector3(0.25, 0, 0)
+			_want.leg_r = Vector3(0.5 + t * 0.5, 0, 0.2)
+			_want.shin_r = Vector3(0.35, 0, 0)
 		"search":
 			_want.chest.x = -0.45
 			_want.head.x = -0.2
@@ -658,15 +677,18 @@ func _dead_pose(dt: float) -> float:
 			if hurry:
 				_want["arm_" + bad] = Vector3(-0.2 + 0.6 * a, 0, -0.5 * left)
 		"grab":
-			# a fall forward with both hands, not a punch
+			# all its weight forward and both arms out, straight at their shoulders
 			hips = 0.84
-			var pull := sin(_time * 11.0) * 0.13
-			_want.chest = Vector3(-0.62 + pull, 0, 0.1 * left)
-			_want.head = Vector3(0.5 - pull * 2.0, 0, -0.3 * left)
-			_want.arm_l = Vector3(-1.05 + pull, 0.35, -0.1)
-			_want.arm_r = Vector3(-1.15 - pull, -0.35, 0.1)
-			_want.fore_l = Vector3(-0.35, 0, 0)
-			_want.fore_r = Vector3(-0.35, 0, 0)
+			var pull := sin(_time * 11.0) * 0.1
+			_want.chest = Vector3(-0.6 + pull, 0, 0.1 * left)
+			_want.head = Vector3(0.45 - pull * 2.0, 0, -0.3 * left)
+			_want.arm_l = Vector3(-2.05 + pull, 0.2, -0.08)
+			_want.arm_r = Vector3(-2.15 - pull, -0.2, 0.08)
+			_want.fore_l = Vector3(-0.2, 0, 0)
+			_want.fore_r = Vector3(-0.2, 0, 0)
+			_want["leg_" + good] = Vector3(-0.5, 0, 0)
+			_want["shin_" + good] = Vector3(0.45, 0, 0)
+			_want["leg_" + bad] = Vector3(0.45, 0.45 * left, -0.13 * left)
 		"blow":
 			var t := clampf(_since / 0.6, 0.0, 1.0)
 			_want.chest.x -= 0.5 * sin(t * PI)

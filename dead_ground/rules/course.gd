@@ -51,9 +51,8 @@ static func _all(w, when: Dictionary, who: Dictionary) -> bool:
 			"enters":
 				var up: Array = w.on_their_feet()
 				if v[0] == "all_up":
-					# those who are down outside are still waited for, but not those who are dead or whose line is gone
-					up = up.filter(func(h): return not w.away.has(h.id))
-					yes = not up.is_empty() and up.all(func(h): return w.is_in(v[1], h.at)) and not w.s.heroes.values().any(func(h): return h.state == "down" and not w.away.has(h.id))
+					# those who are down outside are still waited for, but not those who are dead
+					yes = not up.is_empty() and up.all(func(h): return w.is_in(v[1], h.at)) and not w.s.heroes.values().any(func(h): return h.state == "down")
 				else:
 					for h in up:
 						if (v[0] == "any" or v[0] == h.id) and w.is_in(v[1], h.at):

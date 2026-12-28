@@ -13,8 +13,6 @@ var _puffs := []		# [node, age, way]
 var _plane: PlaneMesh
 var _ring_paint: ShaderMaterial
 var _stain_paint: ShaderMaterial
-var _spread_paint: ShaderMaterial
-var _foot := false
 var _air_paint: ShaderMaterial
 var _quad: QuadMesh
 
@@ -64,23 +62,6 @@ func _flat(at: Vector2, r: float, paint: Material, y: float) -> MeshInstance3D:
 
 
 ## A noise of one's own: a thin line that runs out as far as others could hear it.
-func own_noise(what: String, at: Vector2, far: float) -> void:
-	if far < 1.5:
-		return
-	if _spread_paint == null:
-		_spread_paint = ShaderMaterial.new()
-		_spread_paint.shader = load("res://dead_ground/body_yard/shaders/spread.gdshader")
-		_spread_paint.render_priority = 3
-	if what == "step":
-		_foot = not _foot		# every other one, or the ground never comes to rest
-		if _foot:
-			return
-	var m := _flat(at, far, _spread_paint, 0.13)
-	K.put(m, "far", far)
-	K.put(m, "tint", Color(0.3, 0.6, 1.0, 0.22 if what == "step" else 0.7))
-	_rings.append([m, 0.0, clampf(0.55 + far * 0.03, 0.6, 1.6)])
-
-
 func clicked(at: Vector2, colour: Color) -> void:
 	var m := _flat(at, 0.8, _ring_paint, 0.16)
 	K.put(m, "tint", colour)

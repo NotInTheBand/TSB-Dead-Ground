@@ -154,6 +154,15 @@ func _a_stove_before() -> void:
 	kit.run(w, 0.05)
 	kit.ok("one step later it is those who play", w.s.heroes.keys() == ["p1", "p5"] and w.s.away.keys() == ["p2"])
 	kit.run(w, 3.0)
+	# the seat of somebody who was at that stove went to somebody new
+	w.s.away.p2.health = 41.0
+	w.saved.heroes.p2.health = 42.0
+	coming.forget(w, "p2")
+	coming.now(w, _who(["p1", "p2"]))
+	kit.ok("a seat used again: a new person", w.s.heroes.p2.health == 100.0)
+	w.safe.back(w)
+	kit.run(w, 0.05)
+	kit.ok("also back at the stove", w.s.heroes.keys() == ["p1", "p2"] and w.s.heroes.p2.health == 100.0)
 
 
 func _from_a_save() -> void:

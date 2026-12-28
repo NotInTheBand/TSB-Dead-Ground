@@ -34,6 +34,7 @@ func _go() -> void:
 		yard._settings()
 	yard.party.alone_here = true
 	yard.party.port = int(how.port)
+	yard.party.mark_at = "user://tries/%s/mark" % how.name.validate_filename()		# all of them on one computer
 	if how.tries != "":
 		await _page("start")
 		yard.lobby.ask()
@@ -123,10 +124,10 @@ func _try() -> void:
 		quit()
 		return
 	var until := Time.get_ticks_msec() + 9000
-	while Time.get_ticks_msec() < until and yard.party.seats()[1].here:
+	while Time.get_ticks_msec() < until and yard.party.seats().size() > 1:
 		await process_frame
 	f = FileAccess.open(how.tries.path_join("end.json"), FileAccess.WRITE)
-	f.store_string(JSON.stringify({"noticed": not yard.party.seats()[1].here}))
+	f.store_string(JSON.stringify({"noticed": yard.party.seats().size() == 1}))
 	f.close()
 	quit()
 

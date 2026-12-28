@@ -30,13 +30,16 @@ var liar
 var coming
 var light
 
+var level: String:          # "easy" | "normal" | "hard". Lies in `s`, so that it is saved and can change in a match
+	get:
+		return s.get("level", "hard")
+
 var s := {}
 var saved := {}             # `s` as it was at the last stove
 var over := {}
 var count := {}             # what the last page tells. Stays when a stretch begins again
 var guests: Array = []      # further parts, such as people and traffic. See "Further parts" in docs/BODY.md
 var time := 0.0
-var away := {}              # players whose computer isn't there. Not in `s`: it has nothing to do with the match that is kept
 var turn := 0               # which tick this is
 
 var _news := {}             # player -> events
@@ -158,24 +161,6 @@ func _clean(what: Dictionary) -> Dictionary:
 		elif k is String and (v is String or v is StringName):
 			out[k] = str(v).left(200)
 	return out
-
-
-## Somebody's line is gone. Their person sits it out: nobody goes for them, nobody has to wait for them, and they come along to
-## every stove that the others reach.
-func set_away(player: String, yes: bool) -> void:
-	if not s.heroes.has(player):
-		return
-	if not yes:
-		away.erase(player)
-		return
-	away[player] = true
-	var h: Dictionary = s.heroes[player]
-	if h.state == "up" or h.state == "grabbed":
-		if h.state == "grabbed":
-			fight.let_go(self, h)
-			h.state = "up"
-		hero.wish(self, h, {"do": "hold"})
-	h.look = null
 
 
 func view(player: String) -> Dictionary:
