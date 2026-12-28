@@ -52,7 +52,7 @@ func hear(view: Dictionary, news: Array, dt: float) -> void:
 	_faced = me.facing
 	if _from == null:
 		_from = here
-	_did[0] = _did[0] or _turned > 2.5
+	_did[0] = _did[0] or _turned > 0.8
 	_did[1] = _did[1] or here.distance_to(_from) > 3.0
 	_did[2] = _did[2] or (news.any(func(n): return n.get("kind", "") == "found") if third == "" else me.get("hands", "") != "")
 	_did[3] = _did[3] or moved or at == 3 and _shown > LAST_FOR
@@ -65,9 +65,9 @@ func hear(view: Dictionary, news: Array, dt: float) -> void:
 	visible = at < LINES.size() and me.state == "up"
 
 
-## Above the card, in the middle, clear of the short messages that stand right on it.
+## At the top, in the middle: never on the ground that one walks to.
 func place(card_top: float, big: float) -> void:
 	add_theme_font_size_override("font_size", int(18 * big))
 	reset_size()
 	var win := get_viewport_rect().size
-	position = Vector2((win.x - size.x) / 2.0, card_top - size.y - 64.0 * big)
+	position = Vector2((win.x - size.x) / 2.0, minf(18.0 * big, card_top - size.y))

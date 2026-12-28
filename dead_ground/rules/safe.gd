@@ -22,7 +22,7 @@ static func tick(w) -> void:
 				w.tell_all({"kind": "safe", "what": x.id, "at": w.plain(x.at)})
 				keep(w, x.id)
 		_note_place(w)
-	var again: bool = w.lv("ups") < 0 or w.s.ups < w.lv("ups") or w.lv("from_here")
+	var again := comes_round(w)
 	var lost := true
 	for h in w.s.heroes.values():
 		if h.state == "up" or h.state == "grabbed":
@@ -51,6 +51,10 @@ static func _note_place(w) -> void:
 				w.s.reached_name = place
 				w.s.reached = h.at
 		return
+
+
+static func comes_round(w) -> bool:
+	return w.lv("ups") < 0 or w.s.ups < w.lv("ups") or w.lv("from_here")
 
 
 ## Nobody is on their feet, but the level says that this isn't the end: they come round where they lie, and those around them

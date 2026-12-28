@@ -179,6 +179,10 @@ func _fill() -> void:
 func _help(x2: int, y0: int) -> void:
 	var look = s.look
 	var m: Dictionary = look.m
+	if s.me.get("comes_round") is bool and s.me.comes_round:
+		p.text("help.title", x2, y0, m.c2, m.L, look.say("card.round"), m.body, {"bold": true})
+		p.text("help.round", x2, y0 + m.L + 6, m.c2, m.LS, look.say("card.round_more"), m.small, {"c": look.SOFT})
+		return
 	var rows := []
 	var stim: int = s.stim_at()
 	if stim >= 0:

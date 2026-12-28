@@ -654,6 +654,12 @@ func _right(on: Vector2, shift: bool) -> void:
 	if not hand.is_me_chosen() and picture.own_at(on, [me]) == me:
 		wish({"do": "follow"})
 		return
+	# the goal's mark is a place, too
+	if kind == "" and picture.way.spot != Vector2.INF and on.distance_to(picture.way.spot) < 26.0 * picture.way._scale():
+		var to: Vector2 = picture.way.goal.at
+		picture.effects.clicked(at, Color("#ffd257"))
+		wish({"do": "go", "at": [snappedf(to.x, 0.01), snappedf(to.y, 0.01)], "run": shift or twice})
+		return
 	match kind:
 		"infected":
 			picture.effects.clicked(hit.at, Color("#e08a5a"))
@@ -662,7 +668,7 @@ func _right(on: Vector2, shift: bool) -> void:
 		"spot", "thing", "door", "car":
 			picture.effects.clicked(hit.at, Color("#e6dfb8"))
 			if hand.is_me_chosen():
-				wish({"do": "use", "target": hit.id, "how": ""})
+				wish({"do": "use", "target": hit.id, "how": "", "run": shift or twice})
 			else:			# hired men open and search nothing. They go there
 				wish({"do": "go", "at": [snappedf(hit.at.x, 0.01), snappedf(hit.at.y, 0.01)], "run": shift or twice})
 			return
@@ -673,7 +679,7 @@ func _right(on: Vector2, shift: bool) -> void:
 					return
 		_:
 			if hit.get("verb", "") == "talk" and hand.is_me_chosen():
-				wish({"do": "use", "target": hit.id, "how": ""})
+				wish({"do": "use", "target": hit.id, "how": "", "run": shift or twice})
 				return
 	picture.effects.clicked(at, Color("#6fb0ff"))
 	wish({"do": "go", "at": [snappedf(at.x, 0.01), snappedf(at.y, 0.01)], "run": shift or twice})

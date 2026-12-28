@@ -125,7 +125,7 @@ static func wish(w, h: Dictionary, what: Dictionary) -> String:
 			if (h.want.get("kind", "") == "use" and h.want.target == target and h.want.how == how) or (h.doing.get("target", "") == target and (how == "" or h.doing.how == how)):
 				return ""
 			_drop_all(w, h)
-			h.want = {"kind": "use", "target": target, "how": how}
+			h.want = {"kind": "use", "target": target, "how": how, "run": what.get("run", false) == true}
 		"pocket":
 			return w.things.pocket(w, h, what)
 		"drop":
@@ -252,7 +252,7 @@ static func _follow(w, h: Dictionary, dt: float) -> void:
 				w.body.stop(h.id)
 				h.want = {}
 				w.things.begin(w, h, want.target, want.how)
-			elif not walk_to(w, h, want.stand, false):
+			elif not walk_to(w, h, want.stand, want.get("run", false) == true):
 				if want.get("came", false):
 					w.tell(h.id, {"kind": "no", "text": "You can't get there"})
 					h.want = {}

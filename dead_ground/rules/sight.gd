@@ -252,8 +252,10 @@ static func _me(w, h: Dictionary) -> Dictionary:
 	var c: Dictionary = h.get("cone", {})
 	if c.is_empty():
 		c = cone(w, h)
-	return {"id": h.id, "name": h.name, "role": h.role, "at": w.plain(h.at), "facing": snappedf(h.facing, 0.001), "act": w.acting(h.id),
-		"state": h.state, "left": snappedf(h.left, 0.1), "health": roundi(h.health), "most": roundi(w.hero.most(w, h)), "wounds": h.wounds, "breath": snappedf(h.breath, 0.01),
+	# nobody left who could help, and the level lets them come round by themselves
+	var round_in: float = w.numbers.up_again.after - w.s.get("lost", 0.0) if h.state == "down" and w.s.get("lost", 0.0) > 0.0 and w.safe.comes_round(w) else -1.0
+	return {"id": h.id, "name": h.name, "role": h.role, "comes_round": round_in >= 0.0, "at": w.plain(h.at), "facing": snappedf(h.facing, 0.001), "act": w.acting(h.id),
+		"state": h.state, "left": snappedf(h.left if round_in < 0.0 else round_in, 0.1), "health": roundi(h.health), "most": roundi(w.hero.most(w, h)), "wounds": h.wounds, "breath": snappedf(h.breath, 0.01),
 		"stance": h.stance, "traits": h.traits.duplicate(), "conditions": conditions, "weapon": weapon,
 		"other": null if h.other.is_empty() else {"id": h.other.id, "rounds": int(h.other.get("rounds", 0))}, "bag": bag, "tag": true, "doing": doing,
 		"sight": {"wide": snappedf(c.wide, 0.001), "far": c.far, "near": c.near}, "held": h.held.size(), "snow": w.snow.on(w, h.id), "free": snappedf(h.free, 0.01),
