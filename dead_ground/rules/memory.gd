@@ -12,7 +12,8 @@ var _time := 0.0
 func keep(view: Dictionary, sees := Callable()) -> void:
 	_time = view.time
 	_now = view.seen
-	var me: Dictionary = view.me
+	# a friend who joined is shown a little ahead of what the host has seen for them (together/guest.gd)
+	var me: Dictionary = view.me.get("really", view.me)
 	var at := Vector2(me.at[0], me.at[1])
 	for id in view.seen:
 		_kept[id] = {"what": view.seen[id], "time": _time}
