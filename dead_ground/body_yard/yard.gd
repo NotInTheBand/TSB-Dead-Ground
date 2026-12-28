@@ -666,7 +666,7 @@ func _right(on: Vector2, shift: bool) -> void:
 			picture.effects.clicked(hit.at, Color("#e08a5a"))
 			wish({"do": "attack", "target": hit.id})
 			return
-		"spot", "thing", "door":
+		"spot", "thing", "door", "car":
 			picture.effects.clicked(hit.at, Color("#e6dfb8"))
 			if hand.is_me_chosen():
 				wish({"do": "use", "target": hit.id, "how": ""})

@@ -138,6 +138,12 @@ func _go() -> void:
 	kit.ok("an order says for whom it is", got.get("who") == "timur")
 	h.begin("p1")
 
+	# the level reaches the rules, as soon as they know levels
+	if yard._takes(yard.world, "setup", 6):
+		kit.ok("the match has the level of the first page", yard.world.level == "easy")
+		yard.menu.level_wanted.emit("hard")
+		kit.ok("and it changes in a match", yard.world.level == "hard")
+
 	# pages
 	yard._pause(true)
 	await process_frame
