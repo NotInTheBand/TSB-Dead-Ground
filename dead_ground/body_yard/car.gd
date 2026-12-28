@@ -7,6 +7,7 @@ const SIZES := {"small_car": [1.6, 3.9, 1.45], "estate": [1.75, 4.6, 1.5], "van"
 var movement := ""
 var facing := 0.0
 
+var K		# kit.gd
 var _lib
 var _kind := ""
 var _look := {}
@@ -40,7 +41,7 @@ func _make(state: String, open: bool) -> void:
 	_open = open
 	for c in get_children():
 		c.queue_free()
-	var K = _lib.of("body_yard/kit")
+	K = _lib.of("body_yard/kit")
 	var stuff = _lib.of("body_yard/props").new()
 	stuff.K = K
 	var k = K.new()
@@ -77,7 +78,7 @@ func show_state(e: Dictionary) -> void:
 	_alarm = e.get("alarm", false)
 	_brakes = e.get("brakes", false)
 	_lamps.visible = (e.get("engine", false) or _alarm) and state != "burnt"
-	_stop.set_instance_shader_parameter("glow", 1.0 if _brakes else -1.6)
+	K.put(_stop, "glow", 1.0 if _brakes else -1.6)
 
 
 func act(_movement: String, _since := -1.0) -> void:
@@ -122,10 +123,10 @@ func frame(dt: float) -> void:
 	var g := move_toward(_ghost, 0.0 if _gone else 1.0, dt * 5.0)
 	if g != _ghost:
 		_ghost = g
-		_body.set_instance_shader_parameter("ghost", g)
+		K.put(_body, "ghost", g)
 	var s := move_toward(_shade, 1.0 if _shaded else 0.0, dt * 5.0)
 	if s != _shade:
 		_shade = s
-		_body.set_instance_shader_parameter("shade", s)
+		K.put(_body, "shade", s)
 	if _alarm and not _shaded and not _gone:
 		_lamps.visible = fmod(_time, 0.8) < 0.4

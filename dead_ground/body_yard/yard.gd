@@ -14,9 +14,12 @@ var world
 var screen
 var voices
 var sounds
+var marks
+var beside
 var players := []
 var running := false
 var paused := false
+var last_news := []			# for tries that watch
 var fast := 1.0				# only for tries
 
 var _late := 0.0
@@ -36,6 +39,10 @@ func _ready() -> void:
 	sounds = lib.of("body_yard/sounds").new()
 	_over = CanvasLayer.new()
 	add_child(_over)
+	marks = lib.of("body_yard/marks").new()
+	_over.add_child(marks)
+	beside = lib.of("body_yard/beside").new()
+	_over.add_child(beside)
 	voices = lib.of("body_yard/voices").new()
 	_over.add_child(voices)
 	var top := CanvasLayer.new()
@@ -77,6 +84,8 @@ func _settings() -> void:
 	# smoothed over the finished picture: with several samples a point, the depth that unsharp.gdshader reads can come back empty
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if menu.set.quality > 0 else Viewport.SCREEN_SPACE_AA_FXAA
+	marks.on = menu.set.ears
+	marks.queue_redraw()
 	voices.text_size = menu.set.text / 100.0
 	if screen != null:
 		screen.set_text(menu.set.text)
@@ -90,6 +99,7 @@ func _picture() -> void:
 	add_child(picture)
 	picture.sounds = sounds
 	picture.voices = voices
+	picture.marks = marks
 	picture.setup(lib, scene(), menu.set)
 
 
@@ -128,6 +138,7 @@ func begin() -> void:
 func _stop() -> void:
 	running = false
 	voices.wipe()
+	marks.wipe()
 	if screen != null:
 		screen.queue_free()
 		screen = null
@@ -141,6 +152,7 @@ func _step() -> void:
 	world.tick(TICK)
 	var view: Dictionary = world.view("p1")
 	var list: Array = world.news("p1")
+	last_news = list
 	picture.show_view(view, ground.sees)
 	picture.news(_with_names(list, view))
 	if screen != null:
@@ -149,6 +161,7 @@ func _step() -> void:
 	if not world.over.is_empty():
 		running = false
 		voices.wipe()
+		marks.wipe()
 		_rest_screen(true)
 		menu.end_page(world.over, "p1")
 
@@ -196,6 +209,33 @@ func _process(dt: float) -> void:
 	if world != null and picture != null:
 		picture.bottom = _card_top()
 		picture.frame(dt if not paused else 0.0, clampf(_late / TICK, 0.0, 1.0))
+		_put_beside(dt)
+
+
+## The window with the verbs goes where the thing is that one stands at.
+func _put_beside(dt: float) -> void:
+	if screen == null or not running or paused:
+		beside.rest()
+		return
+	var w = screen.window
+	var id := ""
+	if w.kind == "hand" and picture.view.at_hand != null:
+		id = picture.view.at_hand.target
+	elif w.kind == "doing" and picture.view.me.doing != null:
+		id = str(picture.view.me.doing.target)
+	elif w.kind == "held":
+		id = "p1"
+	var at: Vector2 = picture.on_screen(id) if id != "" else Vector2.INF
+	if at == Vector2.INF:
+		beside.rest()
+		w.stand_beside(at)
+		return
+	if w.beside == Vector2.INF:
+		w.stand_beside(at)
+		w.show(true)
+	var win := get_viewport().get_visible_rect().size
+	var room := Rect2(Vector2(8, 8), Vector2(win.x - 16, _card_top() - 24))
+	w.stand_beside(beside.place(dt, id, at, w.p.size, picture.busy_places(), room))
 
 
 func _card_top() -> float:
@@ -205,7 +245,13 @@ func _card_top() -> float:
 # ------------------------------------------------------------------ what the player does
 
 func _over_plate(at: Vector2) -> bool:
-	return screen != null and screen.under_pointer(at)
+	return screen != null and screen.under_pointer(at) and not _over_beside(at)
+
+
+## The window beside a thing stands in the middle of the ground. So it only takes left clicks: a right click still sends
+## the person walking there, and their eyes go on following the pointer.
+func _over_beside(at: Vector2) -> bool:
+	return screen != null and screen.window.beside != Vector2.INF and screen.window.kind in screen.window.IN_WORLD and screen.window.p.covers(at)
 
 
 func _steer(dt: float) -> void:
@@ -283,6 +329,34 @@ func scene_doors() -> Array:
 	return _doors
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and running and not paused \
+			and _over_beside(event.position) and not (screen.asking != "" and event.button_index == MOUSE_BUTTON_RIGHT):
+		_unhandled_input(event)
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_F11:
+		menu.set.full = not menu.set.full
+		menu.save()
+		_settings()
+		if menu.visible:
+			menu._again.call()
+	elif event.keycode == KEY_F1:
+		if menu.visible:
+			if not menu._again.get_method() == "keys_page":
+				menu.keys_page(menu._again)
+		elif running:
+			_pause(true)
+			menu.keys_page(func(): _pause(false))
+	elif event.keycode == KEY_ESCAPE and menu.visible and menu.escape():
+		pass
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not running or picture == null:
 		return
@@ -303,7 +377,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_SPACE:
 			picture.centre()
 		elif event.keycode == KEY_ESCAPE:
-			_pause(not paused)
+			_pause(true)
 			get_viewport().set_input_as_handled()
 
 

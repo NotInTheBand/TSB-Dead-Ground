@@ -10,6 +10,24 @@ global uniform vec4 sight_me;		// place x and z, facing, how wide
 global uniform vec4 sight_how;		// far, near, on (0 or 1), haze
 global uniform vec4 sight_area;		// the part of the world that sight_known covers: x, z, width, depth
 
+// Under OpenGL a shader gets and gives colours as the screen has them. We work in linear ones everywhere.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 from_given(vec3 c) {
+	return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThan(c, vec3(0.04045)));
+}
+vec3 to_give(vec3 c) {
+	c = max(c, vec3(0.0));
+	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308)));
+}
+#else
+vec3 from_given(vec3 c) {
+	return c;
+}
+vec3 to_give(vec3 c) {
+	return c;
+}
+#endif
+
 const float ROUND = 6.28318530718;
 
 // How open the way from the person to a place is. `reach` is how far behind the first hit it still counts:

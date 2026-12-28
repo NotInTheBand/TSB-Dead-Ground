@@ -52,7 +52,7 @@ void fragment() {
 	vec2 on = lies ? at.xz : vec2(abs(n.x) > abs(n.z) ? at.z : at.x, at.y);
 	vec4 r = texture(rubble, on * 0.11);
 	vec4 big = texture(rubble, on * 0.023 + 0.37);
-	vec3 own = tint.rgb * COLOR.rgb;
+	vec3 own = from_given(tint.rgb) * COLOR.rgb;
 	vec3 c = own;
 	float rough = 0.9;
 	if (pattern == 1) {
@@ -139,8 +139,8 @@ void fragment() {
 		known = 1.0;
 		shine = vec3(0.0);
 	}
-	ALBEDO = sight_shade(c * (1.0 + 0.9 * shade), live, known);		// whoever was seen there stands out a little from the ground
-	EMISSION = shine * mix(0.35 * known, 1.0, live);
+	ALBEDO = to_give(sight_shade(c * (1.0 + 0.9 * shade), live, known));		// whoever was seen there stands out a little from the ground
+	EMISSION = to_give(shine * mix(0.35 * known, 1.0, live));
 	ROUGHNESS = rough;
 	SPECULAR = 0.3 * live;
 	METALLIC = 0.0;

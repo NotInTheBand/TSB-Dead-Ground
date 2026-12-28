@@ -87,10 +87,10 @@ func _ground(scene: Dictionary) -> void:
 		up += 0.004
 	for b in scene.get("buildings", []):
 		if b.get("enter", false):
-			_plate("tiles" if b.get("look", "") in ["official"] or b.id == "chemist" else ("yard" if b.get("look", "") == "shed" else "floor"), b.rect, 0.09)
+			_plate("tiles" if b.get("look", "") in ["official"] or b.id == "chemist" else ("yard" if b.get("look", "") == "shed" else "floor"), b.rect, 0.09, true)
 
 
-func _plate(kind: String, r: Array, y: float) -> void:
+func _plate(kind: String, r: Array, y: float, inside := false) -> void:
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new()
 	p.size = Vector2(r[2], r[3])
@@ -101,6 +101,7 @@ func _plate(kind: String, r: Array, y: float) -> void:
 	var how: Array = KINDS.get(kind, KINDS.yard)
 	paint.set_shader_parameter("kind", how[0])
 	paint.set_shader_parameter("tint", how[1])
+	paint.set_shader_parameter("inside", inside)
 	paint.set_shader_parameter("box", Vector4(r[0], r[1], r[2], r[3]))
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -377,7 +378,7 @@ func _prop(p: Dictionary, good: bool) -> void:
 	for b in houses.values():
 		if b.enter and b.rect.has_point(_v(p.at)):
 			up = 0.09
-			m.set_instance_shader_parameter("snow", 0.0)
+			K.put(m, "snow", 0.0)
 	m.position = Vector3(p.at[0], up, p.at[1])
 	m.rotation.y = -float(p.get("turn", 0.0))
 	props[p.id] = m
@@ -425,9 +426,9 @@ func _trees(scene: Dictionary) -> void:
 			m.position = Vector3(at.x, 0, at.y)
 			m.rotation.y = _dice.randf() * TAU
 			m.scale = Vector3.ONE * _dice.randf_range(0.8, 1.2)
-			m.set_instance_shader_parameter("tint", Color.WHITE)
-			m.set_instance_shader_parameter("reach", 1.0)
-			m.set_instance_shader_parameter("snow", 0.8)
+			K.put(m, "tint", Color.WHITE)
+			K.put(m, "reach", 1.0)
+			K.put(m, "snow", 0.8)
 			add_child(m)
 			taken.append(Rect2(at - Vector2(2, 2), Vector2(4, 4)))
 
@@ -469,12 +470,12 @@ func frame(dt: float, time: float, sight) -> void:
 			if h.open > 0.0:
 				cut = lerpf(h.top, LOW_CUT, 1.0 - pow(1.0 - h.open, 2.0))
 			for p in h.parts:
-				p.set_instance_shader_parameter("cut", cut)
+				K.put(p, "cut", cut)
 				p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if h.open < 0.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if sight != null and h.known < 1.0:
 			if h.known > 0.0 or _was_seen(h.rect, sight):
 				h.known = minf(h.known + dt * 2.0, 1.0)
-				h.roof.set_instance_shader_parameter("known_all", h.known)
+				K.put(h.roof, "known_all", h.known)
 	if sight != null:
 		for b in big:
 			var to := 0.3
@@ -485,7 +486,7 @@ func frame(dt: float, time: float, sight) -> void:
 						break
 			if b.reach != to:
 				b.reach = move_toward(b.reach, to, dt * 14.0)
-				b.node.set_instance_shader_parameter("reach", b.reach)
+				K.put(b.node, "reach", b.reach)
 	for d in doors.values():
 		var to := 1.0 if d.open else 0.0
 		if d.now != to:

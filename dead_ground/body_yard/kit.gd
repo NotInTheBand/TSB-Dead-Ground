@@ -14,6 +14,8 @@ const GLOW := 8
 const PAPER := 9
 
 static var _paints := {}
+static var _plain := 0
+static var _shaders := {}
 
 var _parts := {}		# pattern: [points, normals, colours]
 
@@ -25,6 +27,40 @@ static func paint(pattern: int) -> ShaderMaterial:
 		m.set_shader_parameter("pattern", pattern)
 		_paints[pattern] = m
 	return _paints[pattern]
+
+
+## A value of one thing's own, for the shaders. OpenGL has room for only 256 things with such values, so there each
+## thing gets a paint of its own instead.
+static func put(node: MeshInstance3D, what: String, value) -> void:
+	if _plain == 0:
+		_plain = 2 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1
+	if _plain == 1:
+		node.set_instance_shader_parameter(what, value)
+		return
+	if not node.has_meta("paints"):
+		var own := []
+		if node.material_override != null:
+			node.material_override = _own_paint(node.material_override)
+			own.append(node.material_override)
+		else:
+			for i in node.mesh.get_surface_count():
+				var m := _own_paint(node.mesh.surface_get_material(i))
+				node.set_surface_override_material(i, m)
+				own.append(m)
+		node.set_meta("paints", own)
+	for m in node.get_meta("paints"):
+		m.set_shader_parameter(what, value)
+
+
+static func _own_paint(of: ShaderMaterial) -> ShaderMaterial:
+	var from: Shader = of.shader
+	if not _shaders.has(from):
+		var s := Shader.new()
+		s.code = from.code.replace("instance uniform", "uniform").replace("#include \"", "#include \"res://dead_ground/body_yard/shaders/")
+		_shaders[from] = s
+	var m: ShaderMaterial = of.duplicate()
+	m.shader = _shaders[from]
+	return m
 
 
 func is_empty() -> bool:
@@ -152,8 +188,8 @@ func mesh() -> ArrayMesh:
 func build(under: Node, how := {}) -> MeshInstance3D:
 	var i := MeshInstance3D.new()
 	i.mesh = mesh()
-	i.set_instance_shader_parameter("tint", Color.WHITE)
+	put(i, "tint", Color.WHITE)
 	for k in how:
-		i.set_instance_shader_parameter(k, how[k])
+		put(i, k, how[k])
 	under.add_child(i)
 	return i

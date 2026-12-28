@@ -274,8 +274,8 @@ func snowed(v: float) -> void:
 	_snow = v
 	_snow_from = from
 	for p in _upper:
-		p.set_instance_shader_parameter("snow", v * 0.68)
-		p.set_instance_shader_parameter("snow_from", from)
+		K.put(p, "snow", v * 0.68)
+		K.put(p, "snow_from", from)
 
 
 ## Is it time for a breath? Quicker after running. The dead have none, and that is a way to tell them apart.
@@ -309,14 +309,14 @@ func _part(under: Node3D, key: String, make: Callable) -> void:
 		_made[key] = k.mesh()
 	var m := MeshInstance3D.new()
 	m.mesh = _made[key]
-	m.set_instance_shader_parameter("tint", Color.WHITE)
+	K.put(m, "tint", Color.WHITE)
 	under.add_child(m)
 	_parts.append(m)
 
 
 func _set_all(n: String, v: float) -> void:
 	for p in _parts:
-		p.set_instance_shader_parameter(n, v)
+		K.put(p, n, v)
 
 
 ## What is in the right hand.
@@ -348,7 +348,7 @@ func hold(id: String) -> void:
 			else:
 				k.box(K.PLAIN, Vector3(0, -0.02, -0.06), Vector3(0.05, 0.05, 0.2), Color("#46484a")))
 		_held[id] = _parts[before]
-		_held[id].set_instance_shader_parameter("reach", -1.0)
+		K.put(_held[id], "reach", -1.0)
 	_held[id].visible = true
 
 
@@ -391,7 +391,7 @@ func frame(dt: float) -> void:
 	if g != _ghost:
 		_ghost = g
 		_set_all("ghost", g)
-		_under.set_instance_shader_parameter("tint", Color(0.03, 0.036, 0.045, 0.62 * g))
+		K.put(_under, "tint", Color(0.03, 0.036, 0.045, 0.62 * g))
 	var s := move_toward(_shade, 1.0 if shaded else 0.0, dt * 5.0)
 	if s != _shade:
 		_shade = s

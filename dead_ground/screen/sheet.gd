@@ -55,6 +55,19 @@ func close() -> void:
 		_held = ""
 
 
+## The same piece at another place, without saying everything anew.
+func move_to(at: Vector2) -> void:
+	var by := at - _at
+	if by == Vector2.ZERO:
+		return
+	_at = at
+	position = at
+	for id in spots:
+		spots[id].position += by
+	for i in solid.size():
+		solid[i].position += by
+
+
 func covers(at: Vector2) -> bool:
 	if visible:
 		for r in solid:

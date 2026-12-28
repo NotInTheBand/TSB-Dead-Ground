@@ -9,6 +9,7 @@ global uniform sampler2D rubble : filter_linear_mipmap, repeat_enable;
 
 uniform int kind = 0;	// 0 road, 1 pavement, 2 grass, 3 yard, 4 floor boards, 5 tiles, 6 waste land around the town
 uniform vec4 tint : source_color = vec4(0.29, 0.30, 0.295, 1.0);
+uniform bool inside = false;	// under a roof: no snow
 uniform vec4 box;		// x, z, width, depth: for what lies along the edge
 
 varying vec3 at;
@@ -26,7 +27,7 @@ void fragment() {
 	vec4 a = texture(rubble, p * 0.05);
 	vec4 b = texture(rubble, p * 0.21 + 0.31);
 	vec4 f = texture(rubble, p * 0.9 + 0.7);
-	vec3 c = tint.rgb;
+	vec3 c = from_given(tint.rgb);
 	float rough = 0.86;
 	float edge = min(min(p.x - box.x, box.x + box.z - p.x), min(p.y - box.y, box.y + box.w - p.y));
 	if (kind == 0) {
@@ -73,7 +74,7 @@ void fragment() {
 		c *= mix(1.0, 0.6, smoothstep(0.46, 0.5, max(g.x, g.y)));
 		rough = 0.45;
 	}
-	if (kind <= 3 || kind == 6) {
+	if (!inside && (kind <= 3 || kind == 6)) {
 		// `trod`: how much was walked and driven away. `lies`: how much snow still covers the ground.
 		vec4 wide = texture(rubble, p * 0.031 + 0.17);
 		float trod = 0.0;
@@ -115,12 +116,12 @@ void fragment() {
 	float live = sight_live(p, 0.05);
 	float known = sight_seen_before(p);
 	// in shade everything loses its fine marks, as in something remembered
-	ALBEDO = sight_shade(c, live, known);
+	c = sight_shade(c, live, known);
 	// thin fog that moves, only where one looks: what is remembered stands still
 	float far_off = smoothstep(8.0, 34.0, distance(p, sight_me.xy));
 	float haze = sight_how.w * live * far_off * (0.6 + 0.8 * texture(rubble, p * 0.018 + vec2(clock * 0.006, clock * 0.004)).r);
-	ALBEDO *= 1.0 - haze;
-	EMISSION = vec3(0.36, 0.39, 0.42) * haze;
+	ALBEDO = to_give(c * (1.0 - haze));
+	EMISSION = to_give(vec3(0.36, 0.39, 0.42) * haze);
 	ROUGHNESS = mix(0.95, rough, live);
 	SPECULAR = 0.3 * live;
 }

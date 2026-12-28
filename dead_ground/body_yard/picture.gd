@@ -15,6 +15,7 @@ var sight
 var effects
 var voices			# set by yard.gd, lies over the picture
 var sounds
+var marks			# set by yard.gd: where noises came from, around one's own person
 var camera: Camera3D
 var view := {}
 var me_id := ""
@@ -96,7 +97,8 @@ func _light(good: bool) -> void:
 	_env.ssao_radius = 1.1
 	_env.ssao_intensity = 1.7
 	_env.ssao_power = 1.3
-	_env.adjustment_enabled = true
+	# OpenGL works contrast out before the picture is made lighter for the screen, and shade would turn black
+	_env.adjustment_enabled = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	_env.adjustment_contrast = 1.05
 	_env.adjustment_saturation = 1.06
 	var w := WorldEnvironment.new()
@@ -281,9 +283,15 @@ func news(list: Array) -> void:
 			"say":
 				if n.get("how", "near") in ["near", "typed"] and n.has("at") and voices != null:
 					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)))
+				if marks != null and n.has("at") and float(n.get("off", 0.0)) > 0.0:
+					marks.heard("say", _v(n.at), n.off, 0.6)
 			"noise":
-				effects.noise(n.what, _v(n.at), n.get("off", 0.0), n.get("loud", 0.5))
+				if marks != null:
+					marks.heard(n.what, _v(n.at), n.get("off", 0.0), n.get("loud", 0.5))
 				sounds.moment(n.what, _v(n.at), n.get("loud", 0.5))
+			"own":
+				if marks != null and marks.on:
+					effects.own_noise(n.what, _v(n.at), n.far)
 			"shot":
 				var a := _v(n.from)
 				var b := _v(n.to)
@@ -331,6 +339,8 @@ func _back_at_the_stove() -> void:
 	effects.wipe()
 	if voices != null:
 		voices.wipe()
+	if marks != null:
+		marks.wipe()
 	pan = Vector2.ZERO
 	_first = true
 
@@ -392,6 +402,8 @@ func frame(dt: float, share: float) -> void:
 	town.frame(dt, _time, sight)
 	effects.frame(dt)
 	_move_camera(dt, at)
+	if marks != null:
+		marks.frame(dt, camera, at, 0.4 if view.me.state == "down" else 1.0)
 	if voices != null:
 		voices.frame(dt, camera, places, names, bottom if bottom > 0.0 else voices.size.y)
 
@@ -435,6 +447,39 @@ func _move_camera(dt: float, at: Vector2) -> void:
 
 func centre() -> void:
 	pan = Vector2.ZERO
+
+
+## Where a thing, door, spot, person or car is in the window. INF: it isn't known or outside of the picture.
+func on_screen(id: String) -> Vector2:
+	var p := Vector3.INF
+	if _figures.has(id):
+		p = _figures[id].fig.position + Vector3(0, 0.6, 0)
+	elif view.get("spots", {}).has(id):
+		p = Vector3(view.spots[id].at[0], 1.0, view.spots[id].at[1])
+	elif view.get("things", {}).has(id):
+		p = Vector3(view.things[id].at[0], 0.2, view.things[id].at[1])
+	elif town.doors.has(id):
+		p = Vector3(town.doors[id].at.x, 1.1, town.doors[id].at.y)
+	if p == Vector3.INF or camera.is_position_behind(p):
+		return Vector2.INF
+	var on := camera.unproject_position(p)
+	return on if get_viewport().get_visible_rect().has_point(on) else Vector2.INF
+
+
+## What a window in the picture should leave free: [Rect2, how bad it is to cover it].
+func busy_places() -> Array:
+	var out := []
+	var high := get_viewport().get_visible_rect().size.y
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		var low := camera.unproject_position(f.fig.position)
+		var top := camera.unproject_position(f.fig.top())
+		var r := Rect2(low, Vector2.ZERO).expand(top).grow(high * 0.016)
+		if id == me_id:
+			out.append([r.grow(high * 0.02), 3.0])
+		elif f.live and f.state != "dead":
+			out.append([r, 4.0 if f.kind != "car" else 1.0])
+	return out
 
 
 ## Where the pointer meets the ground.
