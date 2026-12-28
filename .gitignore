@@ -1,0 +1,14 @@
+__pycache__/
+.godot/
+*.uid
+*.import
+/build/
+# Never commit anything from the game, or a program
+*.pck
+*.exe
+*.dll
+*.dylib
+*.so
+*.zip
+*.7z
+*.rar

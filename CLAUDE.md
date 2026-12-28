@@ -1,0 +1,46 @@
+# Dead Ground
+
+A zombie survival mod for the Steam game Defilade, made with The Scenario Box. The user named it and asked for this repository on 28 December 2026.
+
+**State (28 December 2026): being built, not published. Nothing of it has run in the real game.** The team builds it elsewhere and brings it here in rounds. Until then there are only the rules and the check.
+
+GitHub (`NotInTheBand/TSB-Dead-Ground`, branch `main`) is what the public sees. Work on a branch and open a pull request.
+
+## This repository is public, with its whole history
+
+Never commit any of these, or put them in an issue or pull request:
+
+- Anything from inside the game's files: code, data, models, textures, sounds, or descriptions of how it works inside. The only names from the game allowed here are those the mod itself has to call.
+- Private code names of our other projects, private planning notes, and our made-up game for tests.
+- Pictures, models or text copied from other games or mods. Other games may give an idea, never a drawing.
+- Steam names or numbers, logs from matches, ids of threads, paths of anybody's PC, keys, and private mail addresses.
+- Faults of the game, DefiladeSE or other people's mods. Tell the user, who decides whom to tell.
+- The plot, in `README.md` or anywhere a player reads before playing.
+
+Commit with a noreply address. Don't merge with GitHub's button, because it can write the account's own address into the commit: merge in a clone and push.
+
+Something that was committed once stays in the history after it is deleted. So look before the push. If something slipped into a history that isn't public yet, push one clean commit instead.
+
+A release, a tag, a download, or a page anywhere else needs the user's yes each time.
+
+## Before every push
+
+```
+python3 dev/clean.py --history --words <file> --game <folder with the game's scripts>
+```
+
+`--words` names a file with one private word on each line, `--game` the game's own scripts to compare with. Both are kept outside this repository, so GitHub's check runs without them. `--repo <folder>` looks at another repository, for work that is about to come in. It can't know everything: read what you add, and look at every picture and model.
+
+## Rules for the mod
+
+- The folder and the id are `dead_ground`.
+- Its rules hold only in its own scenarios and only for those who play them. Normal matches stay as they are, and so do the game's own online checks.
+- A player's Steam display name is only shown during play. It is never stored and never sent anywhere else.
+- What a person can't see doesn't reach that player's computer, or limited sight could be read out of the network.
+- No children among the infected. Invented towns, no real units or brands.
+- Whatever we didn't make ourselves is named in `README.md`, with its source and licence, in the pull request that brings it.
+- Texts say only what was tried, and where. A made-up town or a made-up game isn't the real game.
+
+## Licence
+
+GPL 3.0 only, like our other mods. Don't add anything from others unless its licence allows it here.
