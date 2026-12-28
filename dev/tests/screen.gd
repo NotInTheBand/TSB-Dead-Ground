@@ -127,7 +127,7 @@ func _layout() -> void:
 				screen.set_text(p)
 				var apart: bool = screen.look.m.map <= screen.cx and screen.cx + screen.cw < screen.px and screen.px + screen.pw < screen.ox and screen.ox + screen.ow == w
 				check("apart at %dx%d, %d" % [w, h, p], apart)
-				check("names have room at %dx%d, %d" % [w, h, p], screen.look.wide("Pick up", screen.look.m.small) <= screen.look.m.cellw - 2 or not screen.look.worded)
+				check("names have room at %dx%d, %d" % [w, h, p], screen.look.wide("Help up", screen.look.m.small) <= screen.look.m.cellw - 2 or not screen.look.worded)
 	screen.size = Vector2(1920, 1080)
 	screen.set_text(100)
 
@@ -375,8 +375,10 @@ func _plain_files() -> void:
 	other.set_scene(Views.scene())
 	other.show_view(Views.of("normal"))
 	check("it works from plain files", other.card.p.visible and other.look.picture("sign-move", 1.0) != null and other.look.tile("metal") != null and other.look.normal is FontFile)
-	for t in other.look.THINGS.values() + ["other"]:
-		check("picture of " + t, other.look.picture("thing-" + t, 1.0) != null)
-	for t in other.look.WEAPONS.values():
+	for t in ["dressing", "stim", "tin", "bottle", "torch", "overshoes", "parts", "battery", "chemist_key", "pistol_rounds", "triage_kit", "rubles", "white_cloth", "set", "other"]:
+		check("picture of " + t, other.look.thing_art(t) == "thing-" + t and other.look.picture("thing-" + t, 1.0) != null)
+	for t in other.look.WEAPONS:
 		check("picture of " + t, other.look.picture("weapon-" + t, 1.0) != null)
+	for t in other.look.FACES:
+		check("face of " + t, other.look.face(t, 104, 150) != null and other.look.face(t, 36, 36, "away") != null)
 	other.queue_free()

@@ -550,6 +550,11 @@ func cancel() -> bool:
 	return true
 
 
+func show_traits() -> void:
+	traits_open = not traits_open
+	refresh()
+
+
 func start_chat() -> void:
 	cancel_place()
 	ways_open = false
@@ -631,9 +636,7 @@ func key(event: InputEvent) -> bool:
 			match what:
 				"ability": ability()
 				"goals": talk.show_goals()
-				"traits":
-					traits_open = not traits_open
-					refresh()
+				"traits": show_traits()
 				"offer":
 					var all := offers()
 					if all.is_empty():
