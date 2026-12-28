@@ -2,7 +2,7 @@ extends RefCounted
 ## A match saved in the middle: everything that is true, as plain data, and back again. docs/SAVING.md says how it is used.
 ##   save(w, shades) -> Dictionary                 numbers, texts, lists, places. No name of a player and no node
 ##   why_not(d, scene) -> String                   "" or why this save can't go on with this scene, before anything is built
-##   seats(d) -> [{"id", "role"}]                  whose persons are in it
+##   seats(d) -> [{"id", "role"}]                  whose persons were playing. Who waits in `away` isn't among them
 ##   load_state(w, d) -> String                    into a world that was just set up with the same scene, all of its guests and
 ##                                                 the seats of the save. "" or why not: then throw that world away
 ##   shade(d, player) -> Dictionary                for rules/memory.gd of that player's screen
@@ -23,7 +23,7 @@ static func save(w, shades := {}) -> Dictionary:
 	var out := {"what": "dead_ground", "version": VERSION, "scene": w.scene.id, "print": print_of(w.scene), "time": w.time, "turn": w.turn,
 		"dice": w.rng.state, "seats": [], "now": _without_names(w.s), "stove": _without_names(w.saved), "over": w.over.duplicate(true), "count": w.count.duplicate(true),
 		"acts": w._acts.duplicate(), "guests": {}, "shades": shades.duplicate(true)}
-	for h in w.s.heroes.values() + w.s.get("away", {}).values():
+	for h in w.s.heroes.values():
 		out.seats.append({"id": h.id, "role": h.role})
 	if w.body.has_method("save"):
 		out["body"] = w.body.save()
@@ -203,7 +203,7 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 			s[n] = from.get(n, {}).duplicate(true)
 			s[n].merge(pattern[n].duplicate(true))
 	for list in ["heroes", "away"]:
-		if not from.get(list, {}) is Dictionary or from.get(list, {}).size() > 4:
+		if not from.get(list, {}) is Dictionary or from.get(list, {}).size() > (4 if list == "heroes" else 8):
 			return null
 		var all := {}
 		for id in from.get(list, {}):

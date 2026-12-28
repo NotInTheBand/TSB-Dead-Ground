@@ -228,8 +228,14 @@ static func fill(w, text: String, me: Dictionary) -> String:
 			out += me.name
 		elif word == "number":
 			out += str(31 + maxi(0, w.s.heroes.keys().find(me.id)))
-		elif word.length() == 2 and word[0] == "p" and word[1].is_valid_int() and int(word[1]) >= 1 and int(word[1]) <= w.players.size():
-			out += str(w.players[int(word[1]) - 1].get("name", ""))
+		elif word.length() == 2 and word[0] == "p" and word[1].is_valid_int() and int(word[1]) >= 1 and int(word[1]) <= 4:
+			# whose seat that is, or somebody who is there instead
+			var there: Array = w.players.filter(func(p): return p.id == word)
+			var n := int(word[1]) - 1
+			if there.is_empty() and n >= w.players.size() and not w.s.get("away", {}).has(word):
+				out += "{" + word + "}"
+			else:
+				out += str((there[0] if not there.is_empty() else w.players[n % w.players.size()]).get("name", ""))
 		else:
 			out += text.substr(a, b - a + 1)
 		from = b + 1

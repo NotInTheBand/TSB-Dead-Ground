@@ -25,6 +25,7 @@ var doors
 var course
 var safe
 var tide
+var coming
 
 var s := {}
 var saved := {}             # `s` as it was at the last stove
@@ -62,6 +63,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 	course = lib.of("rules/course")
 	safe = lib.of("rules/safe")
 	tide = lib.of("rules/tide")
+	coming = lib.of("rules/coming")
 	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
 	s = {"heroes": {}, "infected": {}, "next": 1}
 	for p in players:
@@ -105,6 +107,7 @@ func tick(dt: float) -> void:
 		n += 1
 	for g in guests:
 		g.tick(self, dt)
+	coming.tick(self)
 	doors.tick(self, dt)
 	things.tick(self, dt)
 	tide.tick(self, dt)
@@ -147,7 +150,7 @@ func _clean(what: Dictionary) -> Dictionary:
 
 
 func view(player: String) -> Dictionary:
-	return sight.view(self, s.heroes[player])
+	return sight.view(self, s.heroes[player]) if s.heroes.has(player) else {}
 
 
 func news(player: String) -> Array:
