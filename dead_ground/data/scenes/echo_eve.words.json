@@ -18,6 +18,11 @@
 "names": {"marsh": "Marsh", "doyle": "Doyle", "base": "", "belova": "Belova", "zakhar": "Захар", "timur": "Тимур", "lyosha": "Лёша", "kostya": "Костя", "lapin": "Lapin"},
 "defence": {
   "do": {"box": "Take a box", "leave": "Leave the box here", "rounds": "Take rounds", "horn": "Pull the driver off the wheel", "tell": "Tell Marsh about Doyle's hand"},
-  "at": {"box": "Ammunition", "leave": "Ammunition", "rounds": "Ammunition", "horn": "The bus", "tell": "Marsh"}
+  "at": {"box": "Ammunition", "leave": "Ammunition", "rounds": "Ammunition", "horn": "The bus", "tell": "Marsh"},
+  "sides": {"gate": "The gate", "corner": "The corner", "wire": "The gap", "south": "The south gate"}
+},
+"end": {
+  "card": "Echo still stands",
+  "sub": "You held it together, and nobody shut the other gate."
 }
 }

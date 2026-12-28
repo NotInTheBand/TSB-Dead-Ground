@@ -41,7 +41,7 @@ func _plate(l: Label, sure: bool) -> void:
 	l.add_theme_stylebox_override("normal", b)
 
 
-func say(who: String, who_name: String, text: String, at: Vector2, off: float, seconds: float) -> void:
+func say(who: String, who_name: String, text: String, at: Vector2, off: float, seconds: float, under := "") -> void:
 	for s in _said.duplicate():
 		if s.who == who:		# one voice says one thing at a time
 			s.label.queue_free()
@@ -51,8 +51,30 @@ func say(who: String, who_name: String, text: String, at: Vector2, off: float, s
 	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * text_size)).x
 	l.custom_minimum_size.x = minf(wide + 18.0 * text_size, 300.0 * text_size)
 	_plate(l, off <= 0.0)
+	if under != "":
+		_below(l, under)
 	l.reset_size()
 	_said.append({"who": who, "at": at, "off": off, "label": l, "age": 0.0, "seconds": maxf(seconds, 1.5)})
+
+
+## The small English under words of another language. It lies in the same box, whose own letters move up for it.
+func _below(l: Label, under: String) -> void:
+	var small := _label(under, 12)
+	small.reparent(l, false)
+	small.add_theme_color_override("font_color", Color("#b9b8ad"))
+	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var side := 7.0 * text_size
+	var wide := ThemeDB.fallback_font.get_string_size(under, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * text_size)).x
+	l.custom_minimum_size.x = maxf(l.custom_minimum_size.x, minf(wide + side * 2.0 + 4.0, 300.0 * text_size))
+	var room: float = l.custom_minimum_size.x - side * 2.0
+	var rows := ceili(wide / room)
+	var high := ThemeDB.fallback_font.get_height(int(12 * text_size)) * rows + 2.0
+	l.get_theme_stylebox("normal").content_margin_bottom += high
+	small.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	small.offset_left = side
+	small.offset_right = -side
+	small.offset_top = -high - 4.0 * text_size
+	small.offset_bottom = -4.0 * text_size
 
 
 ## `places`: id -> Vector3 above the head, for whoever is in sight now.

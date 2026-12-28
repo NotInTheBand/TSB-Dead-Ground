@@ -79,7 +79,8 @@
   {"id": "wire_1_0", "kind": "wire", "at": [-31.4, 5.4], "size": [8.8, 0.6], "height": 1.1, "turn": 1.199, "blocks": "walk"},
   {"id": "wire_2_0", "kind": "wire", "at": [-28.15, 19.25], "size": [9.59, 0.6], "height": 1.1, "turn": 1.435, "blocks": "walk"},
   {"id": "wire_2_1", "kind": "wire", "at": [-4.15, 24.0], "size": [46.7, 0.6], "height": 1.1, "turn": 0.0, "blocks": "walk"},
-  {"id": "wire_2_2", "kind": "wire", "at": [21.4, 22.0], "size": [5.95, 0.6], "height": 1.1, "turn": -0.738, "blocks": "walk"}
+  {"id": "wire_2_2", "kind": "wire", "at": [21.4, 22.0], "size": [5.95, 0.6], "height": 1.1, "turn": -0.738, "blocks": "walk"},
+  {"id": "boxes", "kind": "crates", "at": [0, 9.8], "size": [2.2, 1.2], "height": 0.9, "turn": 0, "blocks": "walk"}
  ],
  "spots": [
   {"id": "stove", "kind": "stove", "at": [0, 0], "label": "The stove", "seconds": 3}

@@ -283,8 +283,8 @@ func news(list: Array) -> void:
 	for n in list:
 		match n.kind:
 			"say":
-				if n.get("how", "near") in ["near", "typed"] and n.has("at") and voices != null:
-					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)))
+				if n.get("how", "near") in ["near", "typed", "shout"] and n.has("at") and voices != null:
+					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)), str(n.get("under", "")))
 				if marks != null and n.has("at") and float(n.get("off", 0.0)) > 0.0:
 					marks.heard("say", _v(n.at), n.off, 0.6)
 			"noise":
@@ -524,7 +524,7 @@ func pick(on: Vector2) -> Dictionary:
 	for id in view.get("things", {}):
 		tries.append([id, "thing", str(view.things[id].thing), _v(view.things[id].at), 0.2])
 	for id in view.get("doors", {}):
-		if town.doors.has(id):
+		if town.doors.has(id) and not town.doors[id].get("flat", false):
 			tries.append([id, "door", "", town.doors[id].at, 1.1])
 	for t in tries:
 		var p := camera.unproject_position(Vector3(t[3].x, t[4], t[3].y))

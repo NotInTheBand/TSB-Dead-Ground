@@ -17,7 +17,7 @@
   "breath": "Breath", "no_tag": "Your dog tag is gone.", "tag": "Your dog tag. It says {me}.", "nothing": "Nothing in your hands", "rest": "/ {n}"},
  "conditions": {"wounded": "Wounded", "bandaged": "Bandaged", "tired": "Tired", "bleeding": "Bleeding", "grabbed": "Held fast", "away": "Line is gone", "slow": "Slowed down", "torch": "Torch", "overshoes": "Overshoes"},
  "car": {"drive": "You drive", "ride": "You ride along", "state": "Car", "loud": "Loud", "off": "Engine off"},
- "cars": {"post_van": "Post van", "bus": "Town bus", "small_car": "Small old car", "ambulance": "Ambulance"},
+ "cars": {"post_van": "Post van", "bus": "Town bus", "small_car": "Small old car", "estate": "Estate car", "van": "Van", "truck": "Lorry", "ambulance": "Ambulance"},
  "orders": {
   "move": {"name": "Move", "more": "Walk to a place. A right click on the ground does the same."},
   "attack": {"name": "Attack", "more": "Go for somebody, or for a place."},

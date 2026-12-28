@@ -19,7 +19,7 @@ const ROLES := [
 	["signaller", "Signaller", "Puts the radio down somewhere and lets it hiss from afar."],
 ]
 
-var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "lean": true, "edge": false, "ears": true}
+var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "lean": true, "edge": false, "ears": true, "scene": ""}
 
 var others := false		# plays with others: the match doesn't wait for a break
 
@@ -158,6 +158,7 @@ func start_page() -> void:
 	e.add_theme_font_size_override("font_size", int(16 * _t()))
 	e.text_changed.connect(func(t: String): set.name = t.strip_edges())
 	row.add_child(e)
+	load("res://dead_ground/body_yard/scenes.gd").add_row(self)
 	_row("What you were", ROLES.map(func(r): return [r[0], r[1]]), set.role, func(v): set.role = v)
 	for r in ROLES:
 		if r[0] == set.role:

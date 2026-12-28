@@ -178,8 +178,15 @@ func wish(w, h: Dictionary, what: Dictionary):
 	return "Not here"
 
 
+## `post`: how many boxes are left, and for each side the rounds that lie there, -1 where nobody has brought any.
 func me(w, h: Dictionary) -> Dictionary:
-	return {"hands": "rounds"} if w.s.defence.carries.has(h.id) else {}
+	var m: Dictionary = w.s.defence
+	var out := {"post": {"boxes": m.boxes, "sides": {}}}
+	for name in m.sides:
+		out.post.sides[name] = m.sides[name].left if m.sides[name].box else -1
+	if m.carries.has(h.id):
+		out.hands = "rounds"
+	return out
 
 
 # ---------------------------------------------------------------- the soldiers

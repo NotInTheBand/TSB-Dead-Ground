@@ -13,6 +13,8 @@ extends RefCounted
 const VERSION := 1              # raise it when an older save can't go on with the rules any more
 ## What an order and a task may say, where they say it.
 const DOES := {"kind": TYPE_STRING, "target": TYPE_STRING, "at": TYPE_VECTOR2, "run": TYPE_BOOL, "how": TYPE_STRING, "label": TYPE_STRING, "seconds": TYPE_FLOAT, "left": TYPE_FLOAT}
+## Without these it can't be carried out.
+const NEEDS := {"go": ["at", "run"], "use": ["target", "how"], "doing": ["how", "label", "seconds", "done", "target"]}
 const DEEPEST := 24
 const MOST := 400000            # values in a save
 const HUGE := 1000000.0         # no number of ours comes near it. One that does would keep a loop busy for ever
@@ -177,6 +179,7 @@ static func _pattern(w) -> Dictionary:
 	w.hero.add(w, {"id": id, "role": w.players[0].role}, [0, 0, 0])
 	out["_hero"] = w.s.heroes[id]
 	w.s.heroes.erase(id)
+	w.s.snow.on.erase(id)
 	w.body.take(id)
 	w._acts.erase(id)
 	w.s.next = kept[0]
@@ -247,6 +250,8 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 		if not t is Dictionary or not _is_thing(w, t) or not t.get("at") is Vector2:
 			return null
 		s.things[id] = t.duplicate(true)
+	if not s.goals.all(func(g): return g is Dictionary and g.get("id") is String and g.get("text") is String and g.get("done") is bool):
+		return null
 	if not s.talks.all(func(t): return t is Dictionary and w.words.talks.has(t.get("id")) and t.get("n") is int and t.n >= 0 and _is_number(t.get("left")) and t.get("who") is String and t.has("at")):
 		return null
 	return s
@@ -278,6 +283,8 @@ static func _hero(w, from, pattern: Dictionary):
 				h[n] = {}
 				break
 		if not h[n].is_empty() and not (h[n].get("kind", h[n].get("how")) is String):
+			h[n] = {}
+		elif not h[n].is_empty() and not NEEDS.get(h[n].get("kind", "doing"), []).all(func(k): return h[n].has(k)):
 			h[n] = {}
 	h.held = h.held.filter(func(id): return id is String)
 	# what was seen is only for the eyes: whatever isn't there any more is left out, never a reason to refuse

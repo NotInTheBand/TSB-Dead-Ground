@@ -146,7 +146,7 @@ eve.update(
            {"id": "wire_corner", "from": [-32, -8], "to": [-27.5, -22.5], "kind": "wire", "label": "The wire", "hides": False, "strength": 80},
            {"id": "wire_gap", "from": [-29.8, 9.5], "to": [-28.8, 14.5], "kind": "wire", "label": "The wire", "hides": False, "strength": 80},
            {"id": "gate_south", "from": [31.8, 8.5], "to": [23.6, 20], "kind": "gate", "label": "The south gate", "hides": False, "strength": 160, "swings": [3, 3]}],
-    props=[x for x in props if x["id"] not in ("bus", "wire_0_0")],
+    props=[x for x in props if x["id"] not in ("bus", "wire_0_0")] + [prop("boxes", "crates", 0, 9.8, 2.2, 1.2, 0.9, "walk")],
     cars=[dict(id="empty_1", kind="small_car", at=[-104, -1.2], facing=0.3, state="damaged", doors=True)],
     roads=dict(points=dict(town=[-230, -4.5], bend=[-120, -4.5], gate=[-42, -4.5]), ways=[dict(**{"from": "town", "to": "bend"}, speed=10), dict(**{"from": "bend", "to": "gate"}, speed=8)],
                **{"in": ["town"], "out": ["town"]}, flee="town", dead_ends=["gate"], stays_running=0, moving=0, every=[9999, 9999], stops=[], parking=[], lines=[]),

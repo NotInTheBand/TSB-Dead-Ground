@@ -438,8 +438,11 @@ func me(_w2, h: Dictionary) -> Dictionary:
 	var c = traffic.cars.get(h.get("car", ""))
 	if c == null:
 		return {}
-	return {"car": {"id": c.id, "name": traffic._d.kinds[c.kind].label, "drives": c.driver == h.id, "speed": snappedf(absf(c.speed), 0.1), "health": roundi(c.health),
-		"state": c.state, "engine": c.engine, "starting": c.mode == "starting", "fuel": c.fuel, "seats": c.seats, "sits": traffic._sits(c)}}
+	var seats: Array = [c.driver] + c.riders
+	while seats.size() < mini(4, c.seats):
+		seats.append("")		# free
+	return {"car": {"id": c.id, "kind": c.kind, "loud": c.engine, "name": traffic._d.kinds[c.kind].label, "drives": c.driver == h.id, "speed": snappedf(absf(c.speed), 0.1), "health": roundi(c.health),
+		"state": c.state, "engine": c.engine, "starting": c.mode == "starting", "fuel": c.fuel, "seats": seats, "sits": traffic._sits(c)}}
 
 
 # ---------------------------------------------------------------- the scene's course

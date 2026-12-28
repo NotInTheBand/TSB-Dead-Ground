@@ -36,7 +36,7 @@ const PARTS := {
 	"weapon_kept": {"id": "weapon", "rounds": "n"}, "bag": {"thing": "thing", "count": "n"}, "doing": {"what": "t", "label": "l", "share": "n", "target": "t"},
 	"heard": {"at": "p", "off": "n", "age": "n"}, "hand": {"target": "t", "label": "l", "verbs": [VERB, 12]},
 	"choice": {"id": "t", "text": "l", "answers": ["l", 12], "mine": "b", "left": "n"},
-	"in_car": {"id": "t", "name": "t", "drives": "b", "speed": "n", "health": "n", "state": "t", "engine": "b", "starting?": "b", "fuel?": "*", "seats": "i", "sits": ["t", 60]}}
+	"in_car": {"id": "t", "kind": "t", "loud": "b", "name": "t", "drives": "b", "speed": "n", "health": "n", "state": "t", "engine": "b", "starting?": "b", "fuel?": "*", "seats": ["t", 60], "sits": ["t", 60]}}
 const NEWS := {
 	"say": {"who": "t", "name": "t", "how": "t", "text": "l", "seconds": "n", "at": "p", "off": "n", "under?": "l"}, "noise": {"what": "t", "at": "p", "off": "n", "loud": "n"},
 	"hit": {"who": "t", "at": "p", "by": "t"}, "shot": {"from": "p", "to": "p"}, "blood": {"at": "p"}, "found": {"thing": "thing", "count": "n"}, "no": {"text": "l"},

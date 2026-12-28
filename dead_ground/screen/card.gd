@@ -273,7 +273,7 @@ func _car(car: Dictionary, x2: int, y0: int, by: int, hh: int, cy: int, ch: int)
 	for i in mini(4, maxi(1, seats.size())):
 		var x := x2 + (14 if i % 2 == 0 else 42) * u
 		var y := y0 + (46 if i < 2 else 82) * u
-		var who = seats[i] if i < seats.size() else null
+		var who = seats[i] if i < seats.size() and seats[i] is String and seats[i] != "" else null
 		var mine: bool = who is String and who == look.text(s.me, "id")
 		p.block(x, y, 20 * u, 26 * u, Color("151a1b"))
 		p.frame(x, y, 20 * u, 26 * u, Color("edebe0") if mine else Color("7e867f") if who is String else Color("4a514c"), 2 if mine else 1)

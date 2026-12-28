@@ -30,6 +30,8 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 	K = lib.of("body_yard/kit")
 	_stuff = lib.of("body_yard/props").new()
 	_stuff.K = K
+	_stuff.camp = lib.of("body_yard/camp").new()
+	_stuff.camp.K = K
 	_dice.seed = hash(scene.id)
 	_noise()
 	_ground(scene)
@@ -323,6 +325,9 @@ func _door(d: Dictionary) -> void:
 	node.position = Vector3(a.x, 0.0, a.y)
 	node.rotation.y = -(b - a).angle()
 	add_child(node)
+	if not d.get("hides", true):
+		_wire_door(d, node, a, b)
+		return
 	var gate: bool = d.get("kind", "door") == "gate"
 	var leaves := []
 	for i in (2 if gate else 1):
@@ -353,7 +358,30 @@ func _door(d: Dictionary) -> void:
 	_swing(doors[d.id])
 
 
+## Wire in a frame: a gate of it swings, and wire across a gap lies flat once it is broken.
+func _wire_door(d: Dictionary, node: Node3D, a: Vector2, b: Vector2) -> void:
+	var wide := a.distance_to(b)
+	var gate: bool = d.get("kind", "") == "gate"
+	var leaves := []
+	for i in (2 if gate else 1):
+		var hinge := Node3D.new()
+		hinge.position.x = wide * i
+		hinge.rotation.y = PI * i
+		node.add_child(hinge)
+		var k = K.new()
+		var w := wide / (2.0 if gate else 1.0)
+		_stuff.camp.wire(k, w - 0.1, 1.15, _dice)
+		var m = k.build(hinge, {"reach": 0.6})
+		m.position.x = w * 0.5
+		leaves.append(hinge)
+	doors[d.id] = {"leaves": leaves, "open": d.get("open", false), "now": 1.0 if d.get("open", false) else 0.0, "at": (a + b) * 0.5, "gate": gate, "flat": not gate, "a": a, "b": b}
+	_swing(doors[d.id])
+
+
 func _swing(d: Dictionary) -> void:
+	if d.get("flat", false):
+		d.leaves[0].scale.y = lerpf(1.0, 0.12, d.now)
+		return
 	var most := 1.75 if not d.gate else 1.6
 	for i in d.leaves.size():
 		var t: float = d.now
