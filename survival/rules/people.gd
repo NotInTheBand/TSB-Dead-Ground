@@ -273,6 +273,8 @@ func _day(id: String, now: Dictionary, at: Vector2) -> void:
 			return
 	if now.day.is_empty():
 		w.stop(id)
+		if now.get("faces", "") != "":
+			w.turn(id, (w.place(now.faces) - at).angle(), now.thinks)
 		return
 	var stop: Array = now.day[int(now.i) % now.day.size()]
 	var to: Vector2 = w.place(stop[0]) + Vector2.from_angle(float(hash(id) % 628) / 100.0) * 1.5
@@ -462,6 +464,8 @@ func _speak(id: String, now: Dictionary, dt: float) -> void:
 	if now.speaks > 0.0:
 		return
 	now.speaks = lerpf(d.speaks_every[0], d.speaks_every[1], w.roll())
+	if now.has("hides") and mood(id) != "calm":
+		return  # nobody who hides from shots wants to be heard
 	if silent.has(now.get("zone", "")) and mood(id) != "panic":
 		return
 	var near := false

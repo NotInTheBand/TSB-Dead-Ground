@@ -67,7 +67,7 @@ func start(heroes := 1, seed_ := 1) -> void:
 		var one: Dictionary = scene.people[id]
 		var at: Vector2 = Vector2(one.at[0], one.at[1]) if one.at != null else w.place(one.day[0][0])
 		w.put(id, w.nearest_free(at), "town")
-		people.add(id, {"day": one.day, "home": one.get("home", "")})
+		people.add(id, {"day": one.day, "home": one.get("home", ""), "faces": one.get("faces", "")})
 		if id.begins_with("crowd_"):
 			beats.folk.crowd.append(id)
 	for p in scene.parked:
@@ -219,8 +219,9 @@ func test_whole_day() -> void:
 	w.who.p2.at = w.nearest_free(w.at("p1") + Vector2(0, 6))
 	w.who.p1.at = w.nearest_free(w.at("p1") + Vector2(3, 6))
 	ok(walks(w.place("square") + Vector2(-20, -4), 3.0), "on foot to the square")
-	run(16.0)
+	run(22.0)
 	ok(told("man_falls").size() == 1, "the man comes")
+	ok(traffic.m.cars.keys().all(func(id): return traffic.at(id).distance_to(w.place("square")) > 18.0), "no car stands among the people")
 	ok(w.at("man").distance_to(w.place("square")) < 2.0, "through the people")
 	run(32.0)
 	ok(said("man").size() == 5, "says it (%d)" % said("man").size())
