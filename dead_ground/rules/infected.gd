@@ -12,7 +12,7 @@ static func add(w, e: Dictionary) -> Dictionary:
 		"state": "lying" if e.get("lying", false) else "idle", "health": float(kind.health), "ears": float(kind.ears),
 		"home": at, "home_facing": float(e.get("facing", 0.0)), "inside": w.body.is_inside(at), "sits": look.get("sits", false),
 		"left": 0.0, "wait": 0.0, "place": at, "target": "", "last": at, "lost": 0.0, "sure": 0.0, "reel": 0.0, "reach": 0.0,
-		"groan": 1.0, "strong": 0.0, "drift": _between(w, kind.drift_every), "door": "", "quick": false, "tried": 0.0, "pace": _between(w, kind.paces)}
+		"groan": 1.0, "strong": 0.0, "drift": _between(w, kind.drift_every), "door": "", "quick": false, "tried": 0.0, "hunted": 0.0, "pace": _between(w, kind.paces)}
 	w.s.infected[i.id] = i
 	w.body.put(i.id, "infected", at, i.facing, look)
 	w.act(i.id, "lie" if i.state == "lying" else ("sit" if i.sits else "stand"))
@@ -120,6 +120,7 @@ static func _think(w, i: Dictionary, dt: float) -> void:
 	var kind: Dictionary = w.kinds[i.kind]
 	i.inside = w.body.is_inside(i.at)
 	i.strong = maxf(0.0, i.strong - dt * 1.5)
+	i.hunted = i.hunted + dt if i.state == "hunt" else maxf(0.0, i.hunted - dt)
 	_find(w, i, kind, dt)
 	match i.state:
 		"idle":
@@ -134,8 +135,11 @@ static func _think(w, i: Dictionary, dt: float) -> void:
 					# to be heard in the dark, and it says that something isn't where it was
 					w.noise.only_players(w, "shuffle", i.at, w.numbers.loud.shuffle, i.id)
 		"hunt":
-			var speed: float = kind.hurry
+			# nobody is chased for ever: after a while a steady walk gets you away
+			var speed: float = kind.hurry if i.hunted < kind.hurry_for else kind.trudge
 			w.body.go(i.id, i.last, speed * i.pace)
+			if kind.has("turn"):
+				w.body.turn(i.id, (i.last - i.at).angle(), kind.turn)
 			w.act(i.id, "hurry")
 			if i.lost > kind.lose or (i.lost > 0.5 and not w.body.is_going(i.id)):
 				if not _at_a_door(w, i, i.last):
@@ -289,6 +293,8 @@ static func _grab(w, i: Dictionary, dt: float) -> void:
 	if i.at.distance_to(h.at) > w.numbers.fight.grab_reach or h.rest > 0.0 or not w.body.sees(i.at, h.at):
 		i.reach = maxf(0.0, i.reach - dt)
 		return
+	if w.kinds[i.kind].has("turn") and not is_covered(w, i, h.at):
+		return      # somebody got round behind it
 	# a moment to react, always
 	i.reach += dt
 	if i.reach < w.numbers.fight.aim_grab:
@@ -302,12 +308,22 @@ static func _grab(w, i: Dictionary, dt: float) -> void:
 	w.fight.held(w, h, i.id)
 
 
+## Whether `from` lies on the side that its plates cover.
+static func is_covered(w, i: Dictionary, from: Vector2) -> bool:
+	return absf(angle_difference(i.facing, (from - i.at).angle())) < deg_to_rad(w.kinds[i.kind].get("front_wide", 0.0)) / 2.0
+
+
 static func hurt(w, i: Dictionary, harm: float, from: Vector2, by: String, stagger := 0.0, push := 0.0) -> void:
 	var kind: Dictionary = w.kinds[i.kind]
-	var in_front := absf(angle_difference(i.facing, (from - i.at).angle())) < deg_to_rad(kind.get("front_wide", 0.0)) / 2.0
-	if in_front and not i.state in ["lying", "rising"]:
+	if is_covered(w, i, from) and not i.state in ["lying", "rising"]:
+		var h = w.s.heroes.get(by)
+		if h != null and kind.has("front_says") and not h.told.has(kind.front_says):
+			h.told[kind.front_says] = true
+			w.tell(h.id, {"kind": "say", "who": "text", "name": "", "how": "text", "text": w.words.get("looked_at", {}).get(kind.front_says, ""), "seconds": 5.0, "at": w.plain(i.at), "off": 0.0})
 		harm *= kind.front_takes
 		stagger *= kind.get("front_stagger", 1.0)
+	else:
+		harm *= kind.get("behind_takes", 1.0)
 	i.health -= harm
 	w.tell_who_sees(i.at, {"kind": "hit", "who": i.id, "at": w.plain(i.at), "by": by, "hard": harm > 10.0}, by)
 	if i.health <= 0.0:

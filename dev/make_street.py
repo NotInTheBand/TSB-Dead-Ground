@@ -345,6 +345,7 @@ scene = {
         "crossroads": {"rect": [-30, 143, 67, 14], "name": "Crossroads"},
         "back_lane": {"rect": [31.5, 30, 5.5, 156], "name": "Back lane"},
         "garden_7": {"rect": [-30, 68, 6, 24], "name": "Garden behind No. 7"},
+        "lane_south": {"rect": [31.5, 118, 5.5, 30]},
         "under_window": {"rect": [-8, 38, 16, 14]},
         "sees_queue": {"rect": [-8, 124, 16, 19]},
         "queue": {"rect": [-13, 145, 20, 10]},
@@ -364,6 +365,9 @@ scene = {
         {"id": "ilka", "when": inside("under_window"), "do": [{"talk": "ilka", "at": [8, 45], "hear": 18}]},
         {"id": "ilka_heard", "when": {"talk_over": "ilka"}, "do": [{"flag": "ilka_heard"}, {"goal": "ilka"}, {"talk": "ilka_offer", "at": [8, 45], "hear": 18},
             {"offer": "jar", "label": "Ask Lidia to drop a jar", "do": [{"noise": ["glass", -6, 62]}]}]},
+        # Karpovich is out here, too, and nobody meets him
+        {"id": "cart_lane", "when": inside("lane_south"), "do": [{"sound": ["cart", 27, 180], "loud": 75}]},
+        {"id": "cart_street", "when": inside("sees_queue"), "do": [{"sound": ["cart", -26, 150], "loud": 60}]},
         {"id": "krohn", "when": {"flag": "came_back"}, "do": []},
         {"id": "first_in", "when": inside("post_office"), "do": [{"goal_done": "street"}, {"goal": "all_in"}]},
         {"id": "all_in", "when": {"enters": ["all_up", "post_office"]}, "do": [{"flag": "roll"}, {"goal_done": "all_in"}]},

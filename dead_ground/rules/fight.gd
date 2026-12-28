@@ -106,7 +106,9 @@ static func swing(w, h: Dictionary, i) -> void:
 		h.tired = true
 	w.act(h.id, "blow", 0.5)
 	# asked before the noise of the blow wakes it
-	var unaware: bool = i != null and i.state in ["idle", "lying", "rising"]
+	# One that goes to a noise or hammers at a door doesn't know of you either, if you are behind it
+	var unaware: bool = i != null and (i.state in ["idle", "lying", "rising"] or i.state in ["come", "linger", "beat"] and i.reel <= 0.0
+		and absf(angle_difference(i.facing, (h.at - i.at).angle())) > 1.7)
 	w.noise.make(w, "blow", h.at, w.numbers.loud.blow, h.id)
 	if i == null:
 		return

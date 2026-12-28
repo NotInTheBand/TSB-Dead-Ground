@@ -7,7 +7,7 @@ var P := Vector2.ZERO
 
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
-	for t in [_walking, _breath, _sight, _hearing, _seen_by_them, _grab, _friend_frees, _helmet, _quiet_end, _pistol, _down, _back_at_stove, _everybody_down,
+	for t in [_walking, _breath, _sight, _hearing, _seen_by_them, _grab, _friend_frees, _helmet, _chase, _quiet_end, _pistol, _down, _back_at_stove, _everybody_down,
 			_stim, _search, _table, _doors, _bar_and_beating, _bench, _roles, _throw, _talks, _handset, _tide, _memory, _same_again]:
 		t.call()
 	kit.done(self)
@@ -161,6 +161,39 @@ func _helmet() -> void:
 		kit.until(w, 3.0, func(): return w.s.infected.a.health < 114.9)
 		var lost: float = w.kinds.stander_helmet.health - w.s.infected.a.health
 		kit.ok("Helmet hit from %s: %.0f" % ["the front" if front else "behind", lost], lost < 20.0 if front else lost > 60.0)
+
+
+	# awake and in front of somebody alone: a step round it, and two blows
+	var w = kit.world(kit.field({"infected": [_dead("a", 1.6, 0, PI, {"kind": "stander_helmet"})]}))
+	w.things.give(w, w.s.heroes.p1, "spade", 1)
+	w.noise.make(w, "test", Vector2.ZERO, 9.0)
+	kit.until(w, 5.0, func(): return _state(w, "a") == "hunt")
+	w.body.bodies.p1.at = w.s.infected.a.at + Vector2.from_angle(w.s.infected.a.facing + PI) * 1.3
+	w.wish("p1", {"do": "look", "at": w.s.infected.a.at})
+	kit.run(w, 0.3)
+	w.wish("p1", {"do": "attack", "target": "a"})
+	kit.run(w, 0.8)
+	var after: float = w.s.infected.a.health
+	kit.ok("it turns slowly, so that a blow from behind lands (%.0f left)" % after, after < 75.0)
+	w = kit.world(kit.field({"infected": [_dead("a", 1.4, 0, 0.0, {"kind": "stander_helmet"})]}))
+	w.things.give(w, w.s.heroes.p1, "spade", 1)
+	w.wish("p1", {"do": "attack", "target": "a"})
+	kit.run(w, 1.2)
+	kit.ok("one blow from behind ends one that knows nothing", _state(w, "a") == "dead")
+
+
+func _chase() -> void:
+	var n: Dictionary = kit.lib.json("data/numbers").walk
+	var kind: Dictionary = kit.lib.json("data/infected").stander
+	kit.ok("whoever walks on gets away in the end", kind.trudge * kind.paces[0] < n.walk and kind.trudge < n.walk and kind.hurry > n.walk)
+	var w = kit.world(kit.field({"infected": [_dead("a", 1.3, 0, 0)]}))
+	w.things.give(w, w.s.heroes.p1, "spade", 1)
+	w.s.infected.a.state = "come"
+	w.s.infected.a.place = Vector2(20, 0)
+	kit.run(w, 0.3)
+	w.wish("p1", {"do": "attack", "target": "a"})
+	kit.run(w, 1.2)
+	kit.ok("one that goes to a noise doesn't expect a blow from behind", _state(w, "a") == "dead")
 
 
 func _quiet_end() -> void:

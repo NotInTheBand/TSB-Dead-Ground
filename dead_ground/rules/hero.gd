@@ -11,7 +11,7 @@ static func add(w, player: Dictionary, start: Array) -> void:
 		"weapon": {}, "other": {}, "bag": [], "overshoes": false, "torch": false, "bandaged": false,
 		"look": null, "want": {}, "doing": {}, "choice": {}, "cool": 0.0, "aim": 0.0, "reload": 0.0, "moved": 0.0, "held": [], "free": 0.0,
 		"struggled": 0.0, "rest": 0.0, "scope": false, "set": {}, "drags": "", "called": 0.0,
-		"step": 0.0, "from": Vector2(start[0], start[1]), "seen": {}, "spots": {}, "things": {}, "doors": {}, "heard": {}, "mode": "walk"}
+		"step": 0.0, "from": Vector2(start[0], start[1]), "seen": {}, "spots": {}, "things": {}, "doors": {}, "heard": {}, "told": {}, "mode": "walk"}
 	for i in int(w.numbers.bag.places):
 		h.bag.append({})
 	w.s.heroes[h.id] = h

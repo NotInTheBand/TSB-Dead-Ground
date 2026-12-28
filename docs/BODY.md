@@ -65,7 +65,7 @@ Townspeople and cars need more words for `act` (talk look carry limp knock cower
   "course": [{"id", "when": {...}, "do": [...]}] }
 ```
 Course, `when` (all of them have to be true, each entry comes once): `start`, `after` (seconds, since `from` another entry), `enters` [who|"any"|"all_up", place], `done` spot id, `has` thing, `talk_over` id, `awake` [place, at_least], `players` at_least, `flag`.
-Course, `do`: `{"talk": id}`, `{"goal": id, "text"}`, `{"goal_done": id}`, `{"rise": infected id}`, `{"noise": [kind, x, z]}`, `{"offer": id, "label", "do": [...]}`, `{"flag": name}`, `{"choice": id, "for": "whoever", "answers": [...]}`, `{"end": "through"}`.
+Course, `do`: `{"talk": id}`, `{"goal": id, "text"}`, `{"goal_done": id}`, `{"rise": infected id}`, `{"noise": [kind, x, z]}`, `{"sound": [kind, x, z], "loud"}` (only people hear it), `{"offer": id, "label", "do": [...]}`, `{"flag": name}`, `{"choice": id, "for": "whoever", "answers": [...]}`, `{"end": "through"}`.
 Talks are in `data/scenes/<id>.words.json` as `[who, how, text]`; `{me}`, `{p1}` to `{p4}` are filled in when shown.
 
 ### What the pieces of a scene mean exactly
