@@ -621,3 +621,64 @@ func test_each_looks_to_another_side() -> void:
 	ok(looks.size() == 4, "four pairs of eyes")
 	for i in looks.size() - 1:
 		ok(looks[i + 1] - looks[i] > 40.0, "each to another side %s" % [looks])
+
+
+## One player does every job there is, hires all four and walks out by the south gate. How long that takes is in the report.
+func test_does_everything() -> void:
+	start()
+	var ask := func(giver: String, job: String) -> void:
+		ok(go("p1", w.at(giver), 2.0), "reaches %s" % giver)
+		for what in ["ask", "take"]:
+			var o: Array = jobs.offers("p1").filter(func(x): return x.do == what and x.job == job)
+			ok(o.size() == 1 and jobs.wish("p1", o[0]), "%s: %s" % [job, what])
+	var carry := func(from: String, to: String) -> void:
+		ok(go("p1", w.place(from), 1.5) and do("p1", "lift"), "lifts at %s" % from)
+		ok(go("p1", w.place(to), 1.5), "carries to %s" % to)
+		run(0.2)
+	ask.call("cook", "soup")
+	carry.call("west_kitchen", "ru_tents")
+	ask.call("marsh", "generator")
+	go("p1", w.place("generator_belt"), 1.0)
+	jobs.wish("p1", jobs.offers("p1").filter(func(x): return x.get("spot") == "generator_belt")[0])
+	run(4.5)
+	carry.call("bus", "generator")
+	do("p1", "work")
+	run(11.0)
+	ask.call("mother", "medic")
+	var end: float = w.time + 120.0
+	while jobs.m.jobs.medic.is == "open" and w.time < end:
+		w.walk("p1", w.place("medic_tent"), 1.0)
+		run(0.25)
+	ask.call("belova", "names")
+	ask.call("belova", "rucksack")
+	carry.call("last_position", "pay_table")
+	jobs.happened("roll_heard", ["p1"])
+	go("p1", w.place("ru_tents"), 3.0)
+	run(0.3)
+	ask.call("kostya", "wire")
+	for i in 2:
+		carry.call("wire_store", "wire_gap")
+	do("p1", "work")
+	run(25.0)
+	ask.call("ru_guard", "watch")
+	run(121.0)
+	ok(jobs.m.jobs.values().all(func(x): return x.is == "done"), "every job is done")
+	ok(jobs.m.rubles == 2000, "%d rubles, enough for four" % jobs.m.rubles)
+	for man in ["zakhar", "timur", "lyosha", "kostya"]:
+		ok(hiring.pick("p1", man, true), "chooses %s" % man)
+	for man in hiring.buy("p1"):
+		hired.join(man)
+	hired.order("p1", hired.m.keys(), "come")
+	ok(go("p1", w.place("gate_south") + Vector2(6, 2), 1.0), "out by the south gate")
+	run(12.0)
+	ok(hired.m.size() == 4 and hired.m.keys().all(func(man): return w.at(man).distance_to(w.at("p1")) < 9.0), "with all four")
+	print("  all jobs and all four men: %d s" % w.time)
+
+
+## Whoever wants nothing of it walks straight through, and nobody stops them.
+func test_skips_everything() -> void:
+	start()
+	w.who.p1.at = w.place("gate_town") + Vector2(3, 0)
+	ok(go("p1", w.place("gate_south") + Vector2(6, 2), 1.0), "through and out")
+	ok(jobs.m.rubles == 0 and jobs.m.done == 0 and hiring.m.hired.is_empty(), "with nothing done")
+	print("  straight through the safehouse: %d s" % w.time)

@@ -10,10 +10,12 @@ extends RefCounted
 ## Somebody who was bitten falls sooner or later, and stands up again as one of the infected in the same clothes.
 
 const MOODS := ["calm", "uneasy", "afraid", "panic"]
+const SAME_AFTER := 12.0  ## s until somebody may say what another one just said
 
 var w
 var traffic  ## traffic.gd, or null where there are no cars
 var d := {}  ## data/people.json
+var _lately := {}  ## words -> when somebody last said them
 var lines := {}  ## mood -> [[words, small]], and the same for single people under their id
 var exits := []  ## names of places at which people are out of it
 var known := false  ## whether people of this scene already know about the infected
@@ -484,9 +486,19 @@ func _say(id: String, about: String, how: String) -> void:
 	var all: Array = mine if not mine.is_empty() else lines.get(now.get("zone", ""), {}).get(about, lines.get(about, []))
 	if all.is_empty():
 		return
-	var i := mini(int(w.roll() * all.size()), all.size() - 1)
-	if all.size() > 1 and i == int(now.get("said", -1)):
-		i = (i + 1) % all.size()
+	var first := mini(int(w.roll() * all.size()), all.size() - 1)
+	var i := -1
+	for j in all.size():
+		var next := (first + j) % all.size()
+		var fresh: bool = next != int(now.get("said", -1)) and w.time - _lately.get(all[next][0], -99.0) > SAME_AFTER
+		if fresh:
+			i = next
+			break
+	if i < 0:
+		if about != "asks":
+			return  # everybody has just heard it
+		i = first
+	_lately[all[i][0]] = w.time
 	now.said = i
 	w.say(id, str(all[i][0]), str(all[i][1]), how, 0.0)
 
