@@ -103,7 +103,7 @@ static func look(w, h: Dictionary) -> void:
 		for g in w.guests:
 			if g.has_method("ids"):
 				for id in g.ids():
-					if not now.has(id) and id != e.who and sees(w, e, w.body.where(id)):
+					if not now.has(id) and (id == e.who or sees(w, e, w.body.where(id))):		# whoever sees for a player is known to them
 						now[id] = was.get(id, w.time)
 						if not own:
 							by[id] = e.who

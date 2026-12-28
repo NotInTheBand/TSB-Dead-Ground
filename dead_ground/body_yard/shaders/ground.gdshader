@@ -12,6 +12,9 @@ uniform vec4 tint : source_color = vec4(0.29, 0.30, 0.295, 1.0);
 uniform bool inside = false;	// under a roof: no snow
 uniform vec4 box;		// x, z, width, depth: for what lies along the edge
 
+uniform sampler2D beyond : filter_linear, repeat_disable, hint_default_black;	// where nobody can get to, see beyond.gd
+uniform vec4 beyond_area = vec4(0.0, 0.0, 1.0, 1.0);
+
 varying vec3 at;
 
 void vertex() {
@@ -116,6 +119,12 @@ void fragment() {
 	float nearest;
 	float live = sight_all(p, 0.05, vec2(0.0), nearest);
 	float known = sight_seen_before(p);
+	if (!inside) {
+		// behind the last wall snow lies to be made out at first and is lost in the dark further on, in drifts
+		float left = texture(beyond, (p - beyond_area.xy) / beyond_area.zw).r;
+		float drift = texture(rubble, p * vec2(0.021, 0.034)).r * 0.6 + b.g * 0.4;
+		known = max(known, left * (0.18 + 0.27 * smoothstep(0.36, 0.66, drift)));
+	}
 	// in shade everything loses its fine marks, as in something remembered
 	c = sight_shade(c, live, known);
 	// thin fog that moves, only where one looks: what is remembered stands still
