@@ -31,6 +31,7 @@ var _memory
 var _figures := {}		# id -> {fig, a, b, fa, fb, live}
 var _leaving := []
 var _grips				# body_yard/grips.gd: who holds whom
+var _tracks				# body_yard/tracks.gd
 var _held := {}			# id of whoever is held: [ids of those who hold them]
 var _things := {}		# id -> node
 var _spots := {}		# id -> node
@@ -62,6 +63,9 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	_grips = lib.of("body_yard/grips").new()
 	add_child(_grips)
 	_grips.setup(lib)
+	_tracks = lib.of("body_yard/tracks").new()
+	add_child(_tracks)
+	_tracks.setup(0.006 + 0.004 * scene.get("ground", []).size())		# above all plates of the ground
 	_memory = lib.of("rules/memory").new()
 	camera = Camera3D.new()
 	camera.fov = 35.0
@@ -378,6 +382,8 @@ func news(list: Array) -> void:
 				if _figures.has(n.get("who", "")):
 					_figures[n.who].fig.act("hit", 0.0)
 				sounds.moment("hit", at)
+			"tracks":
+				_tracks.told(n, _time)
 			"blood":
 				effects.stain(_v(n.at))
 			"break":
