@@ -12,6 +12,7 @@ class Car:
 	var facing := 0.0
 	var nose := Vector2.RIGHT          # where it points
 	var speed := 0.0
+	var last := Vector2.ZERO           # where one that nobody steers was a moment ago
 	var half := 2.0                    # half its length
 	var wide := 0.85                   # half its width
 	var top := 13.0
@@ -436,6 +437,13 @@ func tick(dt: float) -> void:
 			_look_after(c, dt * EVERY)
 		if c.mode == "back":
 			_roll_back(c, dt)
+			continue
+		if c.mode == "wild":
+			c.at = _body.where(c.id)
+			c.facing = _body.facing(c.id)
+			c.nose = Vector2.from_angle(c.facing)
+			c.speed = c.at.distance_to(c.last) / dt
+			c.last = c.at
 			continue
 		if c.mode != "drive":
 			continue
@@ -1151,7 +1159,7 @@ func _get_out(c: Car, held_by := "") -> void:
 	c.marks = []
 	c.doors = true
 	c.players = c.health > 0.0 and _d.kinds[c.kind].get("players", false)
-	c.engine = _dice.randf() < _d.stays_running
+	c.engine = _dice.randf() < float(_net.get("stays_running", _d.stays_running))
 	if c.alarm and _dice.randf() < 0.5:
 		c.alarm_until = _time + _between(_d.alarm_seconds)
 	elif c.crashed > 0.0 and _dice.randf() < 0.3:
@@ -1733,6 +1741,25 @@ func put_back(from: Dictionary, exact := false) -> void:
 ## One more car that comes in at a point of the net and wants to go to another.
 func bring(kind: String, from: String, goal: String) -> void:
 	_put_on_road(false, kind, from, goal)
+
+
+## One that nobody steers: drives straight from here to there, whatever is in the way, and stays where it stops.
+func ride(id: String, kind: String, from: Vector2, to: Vector2, speed: float) -> void:
+	var c := _make(id, kind, from, (to - from).angle())
+	c.engine = true
+	c.mode = "wild"
+	c.last = from
+	c.speed = speed
+	_body.drive(id, [from, to], speed)
+
+
+func stands(id: String) -> void:
+	var c: Car = cars.get(id)
+	if c:
+		c.mode = "left"
+		c.speed = 0.0
+		c.engine = false
+		c.doors = true
 
 
 func change(car: String, what: Dictionary) -> void:

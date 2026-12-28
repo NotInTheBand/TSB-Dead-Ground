@@ -6,6 +6,7 @@ var w
 var town
 var crew
 var refugees
+var defence
 
 
 func _init() -> void:
@@ -14,7 +15,7 @@ func _init() -> void:
 	for method in get_method_list():
 		if method.name.begins_with("_try_") and (only.is_empty() or only[0] in method.name):
 			call(method.name)
-			for part in [refugees, crew, town]:
+			for part in [defence, refugees, crew, town]:
 				part.close()
 	kit.done(self)
 
@@ -22,9 +23,11 @@ func _init() -> void:
 func _start(players := 1, seed_ := 1) -> void:
 	var made: Array = kit.scene_with_all("echo_eve", players, seed_)
 	w = made[0]
+	w.scene.course = w.scene.course.slice(0, 1)      # the waves have a test of their own
 	town = made[1]
 	crew = made[2]
 	refugees = made[3]
+	defence = made[4]
 
 
 func _report(what: String) -> void:

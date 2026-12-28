@@ -142,6 +142,9 @@ static func _think(w, i: Dictionary, dt: float) -> void:
 					i.state = "come"
 					i.place = i.last
 					i.target = ""
+			elif i.lost < 0.5 and i.at.distance_to(i.last) > w.numbers.fight.grab_reach and not w.body.is_going(i.id):
+				# sees somebody through wire: beats at what is in the way
+				_at_a_door(w, i, i.last)
 		"come":
 			w.body.go(i.id, i.place, kind.walk * i.pace * (1.35 if i.quick else 1.0))
 			if w.body.is_going(i.id):
@@ -266,6 +269,9 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 		return
 	if idle:
 		wake(w, i)
+	if i.state == "beat" and best_at.distance_to(w.body.nearest(i.at, best_at)) > w.numbers.fight.grab_reach:
+		i.place = best_at        # still behind the wire
+		return
 	i.state = "hunt"
 	i.target = best
 	i.last = best_at

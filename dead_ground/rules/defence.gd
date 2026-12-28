@@ -1,0 +1,407 @@
+extends RefCounted
+## A place that is held: sides with something in front of them that keeps the infected out for a while, soldiers who have so many
+## rounds, boxes that somebody has to carry to them, a horn that calls more, a medic who is bitten and hides it, a car that goes
+## through the wire, and soldiers of the other side who come running.
+##   var defence = lib.of("rules/defence").new()
+##   defence.setup(w, town, crew)     # after both of them, if the scene has a part "defence". Puts itself into w.guests
+##   "defence": {"sides": {name: {"at": [x, z], "door": id, "men": [ids], "box": [x, z]}},
+##               "boxes": {"at": [x, z], "many": 4, "for_players": 48}, "rounds": 14, "box_rounds": 60,
+##               "horn": {"by": infected id, "at": [x, z], "loud": 60, "every": 2.5, "label": "The bus"},
+##               "medic": {"who": id, "sits": [x, z], "turns": [x, z], "tells": id of whom one tells, "look": {...}}}
+## Soldiers, refugees and cars belong to the crew, refugees.gd and the town. All of ours lies in w.s.defence, as plain data.
+
+const KIND := "defence"
+const REACH := 2.4               # metres, to do something here
+const CLOSE := 4.5               # so near nobody waits for an order any more
+
+var town
+var crew
+var d := {}
+var words := {}
+
+var _w
+
+
+func setup(w, town_, crew_) -> void:
+	_w = w
+	town = town_
+	crew = crew_
+	d = w.scene.defence
+	words = w.words.get("defence", {})
+	var sides := {}
+	for name in d.sides:
+		sides[name] = {"box": false, "left": 0}
+	var rounds := {}
+	for name in d.sides:
+		for id in d.sides[name].get("men", []):
+			rounds[id] = int(d.get("rounds", 14))
+	w.s.defence = {"sides": sides, "boxes": int(d.get("boxes", {}).get("many", 0)), "carries": {}, "doing": {}, "rounds": rounds, "hold": false, "shots": 0, "horn": false, "beep": 0.0,
+		"medic": {"is": "", "to": "", "told": false, "saw": {}}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}}
+	w.saved.defence = w.s.defence.duplicate(true)      # the world made its first copy before we were there
+	crew.may_fire = _may_fire
+	w.guests.append(self)
+
+
+func close() -> void:
+	crew.may_fire = Callable()
+	_w.guests.erase(self)
+	_w = null
+	town = null
+	crew = null
+
+
+func save() -> Dictionary:
+	return {}
+
+
+func unfit(_from: Dictionary, s: Dictionary) -> String:
+	var shape = load("res://dead_ground/rules/shape.gd")
+	var no: String = shape.wrong(s.get("defence"), _w.s.defence)
+	if no == "":
+		no = shape.each(s.defence.sides, _w.s.defence.sides.values()[0], _w.s.defence.sides.keys())
+	return no if no != "" else shape.wrong(s.defence.medic, _w.s.defence.medic)
+
+
+func load(_from: Dictionary, _whole: bool) -> void:
+	pass
+
+
+func tick(w, dt: float) -> void:
+	var m: Dictionary = w.s.defence
+	_hands(m)
+	_horn(m, dt)
+	if d.has("medic"):
+		_medic(m.medic)
+	_ram(m)
+	if m.press and w.turn % 40 == 0:
+		_press()
+	for id in m.runs.keys():
+		_run(m, id)
+
+
+# ---------------------------------------------------------------- what players do here
+
+## What somebody with a box does, and what comes of the work once it is done.
+func _hands(m: Dictionary) -> void:
+	for id in _w.s.heroes:
+		var h: Dictionary = _w.s.heroes[id]
+		if m.carries.has(id):
+			h.tired = true         # nobody runs with a box of rounds
+			if h.state != "up":
+				m.carries.erase(id)
+				m.boxes += 1       # somebody else finds it where the others are. A box is never lost
+		var now: Dictionary = h.doing
+		if now.get("target", "") == KIND:
+			m.doing[id] = {"how": now.how, "left": now.seconds - now.done}
+		elif m.doing.has(id):
+			var was: Dictionary = m.doing[id]
+			m.doing.erase(id)
+			if was.left <= 0.11 and h.state == "up":
+				_done(m, h, was.how)
+
+
+func _done(m: Dictionary, h: Dictionary, how: String) -> void:
+	var part := how.split(" ")
+	match part[0]:
+		"box":
+			if m.boxes > 0 and not m.carries.has(h.id):
+				m.boxes -= 1
+				m.carries[h.id] = true
+		"leave":
+			var side: Dictionary = m.sides[part[1]]
+			if m.carries.erase(h.id):
+				side.box = true
+				side.left += int(d.boxes.get("for_players", 48))
+				for id in d.sides[part[1]].get("men", []):
+					m.rounds[id] += int(d.get("box_rounds", 60))
+				_w.noise.make(_w, "door", h.at, 6.0, h.id)
+		"rounds":
+			var side: Dictionary = m.sides[part[1]]
+			var n := mini(16, side.left)
+			if n > 0:
+				side.left -= n
+				_w.things.give(_w, h, "pistol_rounds", n)
+				_w.tell(h.id, {"kind": "found", "thing": "pistol_rounds", "count": n})
+		"horn":
+			_w.infected.rise(_w, d.horn.by)
+		"tell":
+			if not m.medic.told:
+				m.medic.told = true
+				_w.course.do(_w, [{"talk": "tell_marsh", "at": _w.plain(crew.world.at(d.medic.tells)), "hear": 25}], h.id)
+
+
+func _offers(h: Dictionary) -> Array:
+	var m: Dictionary = _w.s.defence
+	var out := []
+	if d.has("boxes"):
+		if m.boxes > 0 and not m.carries.has(h.id) and _near(h, d.boxes.at):
+			out.append(_verb("box", 1.0))
+	for name in d.sides:
+		if d.sides[name].has("box") and _near(h, d.sides[name].box):
+			if m.carries.has(h.id):
+				out.append(_verb("leave " + name, 1.0))
+			elif m.sides[name].left > 0:
+				out.append(_verb("rounds " + name, 1.5))
+	if m.horn and _near(h, d.horn.at):
+		out.append(_verb("horn", 4.0))
+	if d.has("medic") and m.medic.saw.has(h.id) and not m.medic.told and m.medic.is == "back" and crew.world.is_up(d.medic.tells) and h.at.distance_to(crew.world.at(d.medic.tells)) < REACH + 0.6:
+		out.append(_verb("tell", 1.0))
+	return out
+
+
+func _near(h: Dictionary, at) -> bool:
+	return h.at.distance_to(_w.from_plain(at)) < REACH
+
+
+func _verb(how: String, seconds: float) -> Dictionary:
+	return {"how": how, "label": words.get("do", {}).get(how.get_slice(" ", 0), how), "seconds": seconds, "loud": 0.0, "can": true, "why": ""}
+
+
+func at_hand(_w2, h: Dictionary):
+	if h.state != "up":
+		return null
+	var all := _offers(h)
+	return null if all.is_empty() else {"target": KIND, "label": words.get("at", {}).get(all[0].how.get_slice(" ", 0), ""), "verbs": all}
+
+
+func wish(w, h: Dictionary, what: Dictionary):
+	if what.get("do", "") != "use" or what.get("target", "") != KIND:
+		return null
+	if h.state != "up":
+		return "Not now"
+	for v in _offers(h):
+		if v.how == what.get("how", "") or what.get("how", "") == "":
+			h.want = {}
+			w.body.stop(h.id)
+			w.things._do(w, h, v.how, v.label, v.seconds, KIND, h.at)
+			return ""
+	return "Not here"
+
+
+func me(w, h: Dictionary) -> Dictionary:
+	return {"hands": "rounds"} if w.s.defence.carries.has(h.id) else {}
+
+
+# ---------------------------------------------------------------- the soldiers
+
+## Whether this soldier shoots at this infected now. While fire is held, only once a player has shot or it is nearly there.
+func _may_fire(id: String, foe: String) -> bool:
+	var m: Dictionary = _w.s.defence
+	if m.hold:
+		if _w.count.shots == m.shots and not _is_close(foe):
+			return false
+		m.hold = false
+	if not m.rounds.has(id):
+		return true
+	if m.rounds[id] <= 0:
+		return false
+	m.rounds[id] -= 1
+	return true
+
+
+func _is_close(foe: String) -> bool:
+	var at: Vector2 = _w.s.infected[foe].at
+	for name in d.sides:
+		if at.distance_to(_w.from_plain(d.sides[name].at)) < CLOSE:
+			return true
+	return false
+
+
+## Those who come running stand and turn round once they are there. Whoever comes for them on the way is shot at all the same.
+func _run(m: Dictionary, id: String) -> void:
+	var run: Dictionary = m.runs[id]
+	if not crew.world.is_up(id):
+		m.runs.erase(id)
+		return
+	var to: Vector2 = _w.from_plain(run.to)
+	if crew.world.at(id).distance_to(to) < 1.6:
+		m.runs.erase(id)
+		crew.world.stop(id)
+		_w.body.turn(id, float(run.get("look", 0.0)), 5.0)
+	elif not _w.s.crew.holds.has(id) and _w.turn % 5 == 0:
+		crew.world.walk(id, to, float(run.get("speed", 3.6)))
+
+
+## Whoever has lost the way goes on to one of the sides, so that nobody waits for the last one behind a house.
+func _press() -> void:
+	for i in _w.s.infected.values():
+		if i.state == "idle":
+			var side: Dictionary = d.sides.values()[_w.rng.randi() % d.sides.size()]
+			_w.infected.wake(_w, i)
+			i.place = _w.from_plain(side.at)
+
+
+# ---------------------------------------------------------------- the horn
+
+## It sounds as long as somebody lies on the wheel.
+func _horn(m: Dictionary, dt: float) -> void:
+	if not m.horn:
+		return
+	var i = _w.s.infected.get(d.horn.by)
+	if i == null or i.state != "lying":
+		m.horn = false
+		return
+	m.beep -= dt
+	if m.beep <= 0.0:
+		m.beep = float(d.horn.get("every", 2.5))
+		# only people hear it here: whom it calls from the land is in the scene's course. They would only stand round the bus
+		_w.noise.only_players(_w, "horn", i.at, float(d.horn.loud), i.id)
+
+
+# ---------------------------------------------------------------- the medic who wants to help
+
+## "" stands around, goes: to one of them, back: bitten, on the way back or there, sits: was sent away from the others, turned
+func _medic(m: Dictionary) -> void:
+	var id: String = d.medic.who
+	var world = crew.world
+	if m.is == "turned" or not world.men.has(id):
+		return
+	if not world.is_up(id):
+		return
+	var at: Vector2 = world.at(id)
+	match m.is:
+		"goes":
+			var i = _w.s.infected.get(m.to)
+			if i == null or i.state == "dead":
+				m.is = ""          # somebody was quicker
+				world.walk(id, _w.from_plain(d.medic.stands), 1.8)
+				return
+			var reach: Vector2 = _w.body.nearest(at, i.at)
+			if at.distance_to(i.at) < 1.5:
+				m.is = "back"
+				_w.s.crew.holds.erase(id)
+				_w.infected.hurt(_w, i, 45.0, at, id, 1.6, 0.8)
+				_w.noise.make(_w, "shot", at, 60.0, id)
+				_w.tell_who_sees(at, {"kind": "hit", "who": id, "at": _w.plain(at), "by": m.to})
+				_w.course.do(_w, [{"talk": "doyle_back", "at": _w.plain(at), "hear": 30}], "")
+				world.walk(id, _w.from_plain(d.medic.stands), 2.4)
+			elif at.distance_to(reach) > 0.7 and _w.turn % 5 == 0:
+				world.walk(id, reach, 2.2)
+		"back":
+			var to: Vector2 = _w.from_plain(d.medic.sits if m.told else d.medic.stands)
+			if at.distance_to(to) > 1.2:
+				if _w.turn % 10 == 0 and not _w.s.crew.holds.has(id):
+					world.walk(id, to, 1.6)
+			else:
+				world.stop(id)
+				_w.act(id, "sit" if m.told else "hides_hand")
+			for h in _w.s.heroes.values():
+				if h.seen.has(id) and h.at.distance_to(at) < 14.0:
+					m.saw[h.id] = true
+
+
+## He gets up as one of them. Where, depends on whether anybody has told.
+func _turns() -> void:
+	var m: Dictionary = _w.s.defence.medic
+	var id: String = d.medic.who
+	if m.is != "back" or not crew.world.is_up(id):
+		return
+	m.is = "turned"
+	var at: Vector2 = crew.world.at(id) if m.told else _w.from_plain(d.medic.turns)
+	var look: Dictionary = crew.world.men[id].look.duplicate()
+	look.name = crew.world.men[id].name
+	_w.body.take(id)
+	_w.s.crew.men.erase(id)
+	_w.infected.add(_w, {"id": id + "_dead", "kind": "stander", "at": crew.world.nearest_free(at), "facing": 0.0, "look": look, "lying": true})
+	_w.infected.rise(_w, id + "_dead")
+	_w.s.infected[id + "_dead"].left = 2.0
+	if not m.told:
+		_w.noise.make(_w, "break", at, 25.0, id + "_dead")
+		_w.course.do(_w, [{"talk": "inside", "at": _w.plain(at), "hear": 60}, {"flag": "set_broken"}], "")
+
+
+# ---------------------------------------------------------------- a car that doesn't stop
+
+func _ram(m: Dictionary) -> void:
+	if m.ram.is_empty():
+		return
+	var c = town.traffic.cars.get(m.ram.car)
+	if c == null:
+		m.ram = {}
+		return
+	var door = _w.s.doors.get(m.ram.breaks)
+	if door != null and not door.broken and c.at.distance_to(door.at) < c.half + 1.5:
+		_w.doors.fall(_w, m.ram.breaks)
+		town.traffic.hit(c.id, 40.0)
+	for part in [_w.s.infected.values(), _w.s.heroes.values()]:
+		for o in part:
+			if o.state != "dead" and absf(c.speed) > 3.0 and o.at.distance_to(c.at + c.nose * c.half) < 1.5 and not m.ram.hit.has(o.id):
+				m.ram.hit[o.id] = true
+				if _w.s.heroes.has(o.id):
+					_w.hero.hurt(_w, o, 35.0, c.id)
+				else:
+					_w.infected.hurt(_w, o, 120.0, c.at, c.id, 2.0, 2.0)
+	if not _w.body.is_going(c.id) and c.at.distance_to(_w.from_plain(m.ram.to)) < 4.0:
+		town.traffic.stands(c.id)
+		m.rode[c.id] = true
+		m.ram = {}
+
+
+# ---------------------------------------------------------------- the scene's course
+
+## `do`: {"horn": true}, {"medic": "goes", "to": infected id} or {"medic": "turns"}, {"hold_fire": true}, {"keep": true}: everybody down begins here again,
+## {"press": true}: those who lose the way go on to a side, {"come": [{"id", "at", "look", "to", "lying"}]}, {"rides": kind, "id", "from", "to", "speed", "breaks": door},
+## {"run": {id: {"at", "side", "look", "to"}}, "speed"}, {"swing": door, "open": true}, {"gives": [[thing, count]]} to everybody
+func do(w, e: Dictionary, _who: String) -> bool:
+	var m: Dictionary = w.s.defence
+	if e.has("horn"):
+		m.horn = e.horn
+	elif e.has("medic"):
+		if e.medic == "turns":
+			_turns()
+		elif m.medic.is == "" and crew.world.is_up(d.medic.who):
+			m.medic.is = "goes"
+			m.medic.to = e.to
+	elif e.has("hold_fire"):
+		m.hold = e.hold_fire
+		m.shots = w.count.shots
+	elif e.has("press"):
+		m.press = e.press
+	elif e.has("keep"):
+		w.safe.keep(w, "")
+	elif e.has("come"):
+		for one in e.come:
+			w.infected.add(w, {"id": one.id, "kind": one.get("kind", "stander"), "at": one.at, "facing": float(one.get("facing", 0.0)), "look": one.get("look", {}), "lying": one.get("lying", false)})
+			if one.has("to"):
+				w.infected.wake(w, w.s.infected[one.id])
+				w.s.infected[one.id].place = w.from_plain(one.to)
+	elif e.has("rides"):
+		town.traffic.ride(e.id, e.rides, w.from_plain(e.from), w.from_plain(e.to), float(e.speed))
+		m.ram = {"car": e.id, "to": e.to, "breaks": e.get("breaks", ""), "hit": {}}
+	elif e.has("run"):
+		for id in e.run:
+			var one: Dictionary = e.run[id]
+			if not crew.world.men.has(id):
+				crew.world.put(id, {"at": one.at, "side": one.side, "look": one.look, "name": one.get("name", "")})
+			m.runs[id] = {"to": one.to, "speed": float(e.get("speed", 3.6)), "look": float(one.get("look_to", 0.0))}
+	elif e.has("swing"):
+		if not w.s.doors[e.swing].broken and w.s.doors[e.swing].open != e.open:
+			w.doors.swing(w, e.swing, e.open, "")
+	elif e.has("gives"):
+		for h in w.s.heroes.values():
+			for g in e.gives:
+				w.things.give(w, h, g[0], int(g[1]))
+	else:
+		return false
+	return true
+
+
+## `when`: "left": at most so many infected are on their feet and nobody is still to come, "fallen": [ids], "near": [infected id, [x, z], metres],
+## "sounds": whether the horn does, "side": [name, "open"], "rode": the car that has come to a stop
+func when(w, k: String, v):
+	match k:
+		"left":
+			return w.s.crew.sending.is_empty() and w.s.infected.values().filter(func(i): return i.state != "dead" and i.state != "lying").size() <= int(v)
+		"fallen":
+			return v.all(func(id): return w.s.infected.has(id) and w.s.infected[id].state == "dead")
+		"near":
+			var i = w.s.infected.get(v[0])
+			return i != null and i.state != "dead" and i.at.distance_to(w.from_plain(v[1])) < float(v[2])
+		"sounds":
+			return w.s.defence.horn == v
+		"rode":
+			return w.s.defence.rode.has(v)
+		"side":
+			var door: Dictionary = w.s.doors[d.sides[v[0]].door]
+			return door.open or door.broken
+	return null

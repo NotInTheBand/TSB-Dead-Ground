@@ -63,6 +63,9 @@ func scene_with_all(id: String, players := 1, seed_ := 1, kept := {}) -> Array:
 	if scene.has("refugees"):
 		out[3] = lib.of("rules/refugees").new()
 		out[3].setup(w, out[1])
+	if scene.has("defence"):
+		out.append(lib.of("rules/defence").new())
+		out[4].setup(w, out[1], out[2])
 	return out
 
 

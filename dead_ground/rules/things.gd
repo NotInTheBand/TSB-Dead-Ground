@@ -302,11 +302,12 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 	if w.s.doors.has(target) and h.doors.has(target):
 		var d: Dictionary = w.s.doors[target]
 		var dn: Dictionary = n.doors
-		if d.broken:
+		if d.broken or d.kind == "wire":
 			return []
+		var swings: Array = d.swings if d.swings.size() == 2 else [dn.open, dn.open]
 		var bar: bool = d.bar and w.body.is_inside(h.at) != ""
 		if d.open:
-			var out := [_verb("close", "Close", dn.open, n.loud.door, not w.doors.is_blocked(w, target), "Somebody stands in it")]
+			var out := [_verb("close", "Close", swings[1], n.loud.door, not w.doors.is_blocked(w, target), "Somebody stands in it")]
 			if bar:
 				out.append(_verb("bar", "Close and bar", dn.bar, n.loud.door, out[0].can, out[0].why))
 			return out
@@ -324,7 +325,7 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 				out.append(_verb("pick", "Open it quietly", dn.pick, 0.0))
 			out.append(_verb("force", "Break it open", dn.crowbar, n.loud.crowbar, has(h, "crowbar") > 0, "Locked. You need a crowbar"))
 			return out
-		var both := [_verb("open", "Open", dn.open, n.loud.gate if d.kind == "gate" else n.loud.door)]
+		var both := [_verb("open", "Open", swings[0], n.loud.gate if d.kind == "gate" else n.loud.door)]
 		if bar:
 			both.append(_verb("bar", "Bar it", dn.bar, n.loud.door))
 		return both
@@ -379,7 +380,7 @@ static func at_hand(w, h: Dictionary):
 			best = id
 	for id in h.doors:
 		var far: float = h.at.distance_to(w.doors.beside(w, id, h.at)) + 0.1
-		if far < least and not w.s.doors[id].broken:
+		if far < least and not w.s.doors[id].broken and w.s.doors[id].kind != "wire":
 			least = far
 			best = id
 	if doing != "":

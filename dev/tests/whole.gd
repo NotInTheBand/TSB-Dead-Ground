@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script dev/tests/whole.gd [-- day_before or day_before_damaged]
 
 const HOW := {  # scene: [players, seconds before, seconds after]
-	"cooper_street": [2, [20, 75], 25], "day_before": [2, [12, 60], 25], "echo_home": [4, [30, 65], 30], "echo_eve": [2, [55, 110], 30], "front": [2, [95, 160], 25]}
+	"cooper_street": [2, [20, 75], 25], "day_before": [2, [12, 60], 25], "echo_home": [4, [30, 65], 30], "echo_eve": [2, [55, 215], 30], "front": [2, [95, 160], 25]}
 
 var kit
 var saving

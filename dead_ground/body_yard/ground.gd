@@ -111,7 +111,7 @@ func setup(s: Dictionary) -> void:
 		var cells := _cells_of_line(_v(d.from), _v(d.to))
 		var seg := _add_line(_v(d.from), _v(d.to), 0)
 		# where a wall already stands beside the door, its cells stay shut whatever the door does
-		_doors[d.id] = {"open": true, "cells": cells, "seg": seg, "joins": [], "part": -1}
+		_doors[d.id] = {"open": true, "cells": cells, "seg": seg, "joins": [], "part": -1, "hides": d.get("hides", true)}
 	_find_parts()
 	_grid = AStarGrid2D.new()
 	_grid.region = Rect2i(0, 0, _w, _h)
@@ -668,7 +668,7 @@ func door(id: String, open: bool) -> void:
 		return
 	d.open = open
 	_fill(d.cells, -1 if open else 1)
-	_does[d.seg] = 0 if open else HIDES | STOPS
+	_does[d.seg] = 0 if open or not d.hides else HIDES | STOPS
 	_join()
 	# whoever is on the way may have to go round now, or can go through
 	for b: OurBody in bodies.values():
