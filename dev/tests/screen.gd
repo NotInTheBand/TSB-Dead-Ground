@@ -366,7 +366,6 @@ func _cost() -> void:
 	check("a view costs little", still < 300.0, still)
 
 
-## A mod is loaded from plain files, not from the project.
 ## Put away, the twelve orders leave only the few that do something now.
 func _few() -> void:
 	var told := []
@@ -393,6 +392,7 @@ func _few() -> void:
 	same("the face, once and twice", faces, [false, true])
 
 
+## A mod is loaded from plain files, not from the project.
 func _plain_files() -> void:
 	var lib = load("res://dead_ground/lib.gd").new(ProjectSettings.globalize_path("res://dead_ground"))
 	var other = lib.of("screen/screen").new()
