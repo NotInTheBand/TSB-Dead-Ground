@@ -40,6 +40,7 @@ var _last_at := Vector2.ZERO
 var _over: CanvasLayer
 var _drag := Vector2.INF	# where the left button went down on the ground
 var _drag_more := false
+var _drag_when := 0.0
 var _box: Panel				# the frame that chooses several
 var _click_id := ""			# the last left click, for a double one
 var _click_when := -10.0
@@ -514,7 +515,7 @@ func _hold_buttons(dt: float, on: Vector2, inside: bool) -> void:
 				hand.box(picture.own_in(box, hand.mine), _drag_more)
 				_show_chosen()
 			else:
-				_left(_drag, _drag_more)
+				_left(_drag, _drag_more, _drag_when)
 			_drag = Vector2.INF
 	if _walk_held:
 		_walk_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
@@ -527,9 +528,8 @@ func _hold_buttons(dt: float, on: Vector2, inside: bool) -> void:
 				wish({"do": "go", "at": [snappedf(to.x, 0.01), snappedf(to.y, 0.01)], "run": _walk_run})
 
 
-func _left(on: Vector2, more: bool) -> void:
+func _left(on: Vector2, more: bool, now := Time.get_ticks_msec() / 1000.0) -> void:
 	var id: String = picture.own_at(on, hand.mine)
-	var now := Time.get_ticks_msec() / 1000.0
 	if id != "" and id == _click_id and now - _click_when < 0.4 and on.distance_to(_click_on) < 40.0:
 		hand.double(id)
 	else:
@@ -613,7 +613,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					var hit: Dictionary = picture.pick(event.position)
 					screen.place_given(picture.ground_at(event.position), hit.get("id", ""))
 				elif not paused and not _over_plate(event.position):
+					if _drag != Vector2.INF:		# a slow PC: two clicks in one picture
+						_left(_drag, _drag_more, _drag_when)
 					_drag = event.position
+					_drag_when = Time.get_ticks_msec() / 1000.0
 					_drag_more = event.shift_pressed
 			MOUSE_BUTTON_RIGHT:
 				if not paused and not _over_plate(event.position):

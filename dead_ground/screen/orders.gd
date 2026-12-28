@@ -103,29 +103,26 @@ func _show_few() -> void:
 	if state == "up" and look.text(look.dict(s.me, "other"), "id") != "":
 		few.append(["now.swap", look.say("keys.tab"), look.say("few.swap"), false, false])
 	var gap: int = m.g
-	var h: int = floori((m.h - 2 * m.pad - 3 * gap - m.LS - 8 - gap) / 4.0)
-	h = maxi(h, m.L + 4)
+	var h: int = roundi(m.L * 1.55)		# there is nothing above them, so they may be large
 	var w: int = s.ow - 2 * m.pad
-	var two: bool = 4 * (h + gap) + m.LS + 8 > m.h		# little room: two beside each other
-	var high: int = (ceili(few.size() / 2.0) if two else few.size()) * (h + gap)
+	var high: int = few.size() * (h + gap)
 	var low: int = m.H - m.pad
 	var fold: int = m.LS + 8
 	p.begin(Rect2(s.ox, low - fold - high - gap, s.ow, fold + high + gap + m.pad))
-	var each: int = (w - gap) / 2 if two else w
 	var cap := 0
 	for f in few:
 		cap = maxi(cap, look.wide(f[1], m.body, true) + 12)
 	cap = maxi(cap, h - 8)
 	for i in few.size():
 		var f: Array = few[i]
-		var x: int = s.ox + m.pad + ((i % 2) * (each + gap) if two else 0)
-		var y: int = low - fold - high - gap + (i / 2 if two else i) * (h + gap)
+		var x: int = s.ox + m.pad
+		var y: int = low - fold - high - gap + i * (h + gap)
 		var near: bool = p.hovered == f[0]
-		p.plate(x, y, each, h, look.CAN if f[4] else look.CAN_FILL if f[3] else look.CELL, look.CAN if f[3] or f[4] or near else look.CELL_EDGE, {"line": 2 if f[3] or f[4] else 1, "cut": roundi(m.cut / 2.0)})
+		p.plate(x, y, w, h, look.CAN if f[4] else look.CAN_FILL if f[3] else look.CELL, look.CAN if f[3] or f[4] or near else look.CELL_EDGE, {"line": 2 if f[3] or f[4] else 1, "cut": roundi(m.cut / 2.0)})
 		p.plate(x + 4, y + 4, cap, h - 8, look.INK, look.CAN, {"line": 1, "cut": 3})
 		p.text(f[0] + ".key", x + 4, y + 4, cap, h - 8, f[1], m.body, {"bold": true, "a": "center", "c": look.TEXT})
-		p.text(f[0] + ".word", x + cap + 14, y, each - cap - 18, h, f[2] + (look.say("few.on") if f[3] else ""), m.body, {"bold": f[4], "c": look.INK if f[4] else look.TEXT})
-		p.spot(f[0], x, y, each, h)
+		p.text(f[0] + ".word", x + cap + 14, y, w - cap - 18, h, f[2] + (look.say("few.on") if f[3] else ""), m.body, {"bold": f[4], "c": look.INK if f[4] else look.TEXT})
+		p.spot(f[0], x, y, w, h)
 	_fold(s.ox + m.pad, low - fold, w, fold, look.say("orders.unfold"))
 	p.done()
 

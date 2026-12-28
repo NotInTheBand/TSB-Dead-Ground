@@ -57,12 +57,16 @@ func _make() -> Dictionary:
 	add_child(node)
 	var paint := _colour(REST, 3)
 	var dark := _colour(Color(DARK, 0.85), 2)
+	var through := _colour(Color(CHOSEN, 0.28), 1)		# whoever is chosen is never lost behind a wall
+	through.no_depth_test = true
 	var out := {"node": node, "paint": paint}
 	for how in [["thin", 0.60, 0.65, 0.045, 0.0], ["thick", 0.62, 0.74, 0.06, 0.26]]:
 		var both := Node3D.new()
 		node.add_child(both)
 		_part(both, _ring(how[1] - how[3], how[2] + how[3], how[4], how[3]), dark, 0.0)
 		_part(both, _ring(how[1], how[2], how[4], 0.0), paint, 0.006)
+		if how[0] == "thick":
+			_part(both, _ring(how[1], how[2], how[4], 0.0), through, 0.0)
 		out[how[0]] = both
 	return out
 
