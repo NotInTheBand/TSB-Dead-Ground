@@ -8,6 +8,8 @@ const UNEASY := 1
 const AFRAID := 2
 const PANIC := 3
 const EVERY := 3                       # each person thinks in every third tick, looks about in every sixth
+const FAR := 130.0                     # metres. Whoever is calm and so far from every player rests: thinks a fifth as often
+const RESTS := 5
 
 class Person:
 	var id := ""
@@ -316,7 +318,11 @@ func tick(dt: float) -> void:
 				if c:
 					p.at = c.at
 					p.way = c.nose
-			_live(p, dt * EVERY, turn % (EVERY * 2) == 0)
+			if p.mood == 0 and p.state != "held" and p.plan != "story" and not _heroes.is_empty() and not _heroes_near(p.at, FAR):
+				if turn % (EVERY * RESTS) == 0:
+					_live(p, dt * EVERY * RESTS, true)
+			else:
+				_live(p, dt * EVERY, turn % (EVERY * 2) == 0)
 
 
 func _live(p: Person, dt: float, looks: bool) -> void:

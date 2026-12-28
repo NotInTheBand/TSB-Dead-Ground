@@ -66,6 +66,7 @@ class Car:
 	var born := 0.0
 
 const EVERY := 3                       # each car thinks in every third tick
+const FAR := 180.0                     # metres. So far from every player a car thinks half as often
 
 var cars := {}                         # id -> Car
 var all: Array[Car] = []
@@ -463,8 +464,15 @@ func tick(dt: float) -> void:
 			var ab := c.path[c.seg + 1] - a
 			var l := ab.length_squared()
 			c.s = c.far[c.seg] + (clampf((c.at - a).dot(ab) / l, 0.0, 1.0) * sqrt(l) if l > 0.0 else 0.0)
-		if (i + _n) % EVERY == 0:
-			_mind(c, dt * EVERY)
+		if (i + _n) % EVERY == 0 and ((i + _n) % (EVERY * 2) == 0 or c.hero or not _is_far(c.at)):
+			_mind(c, dt * EVERY * (2 if _is_far(c.at) else 1))
+
+
+func _is_far(at: Vector2) -> bool:
+	if not _parts.has("heroes"):
+		return false
+	var players: Array = _parts.heroes.call()
+	return not players.is_empty() and players.all(func(h): return h.at.distance_squared_to(at) > FAR * FAR)
 
 
 ## A player backs up a few metres: stops before cars and people.
