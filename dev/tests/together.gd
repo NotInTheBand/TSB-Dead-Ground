@@ -10,7 +10,7 @@ var _groups := []
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
 	var only := OS.get_cmdline_user_args()
-	for t in ["_wire", "_same_view", "_room", "_street", "_square", "_smooth", "_hears_only", "_help", "_drag", "_dead", "_typed", "_handset", "_away", "_nonsense_to_host", "_nonsense_to_guest"]:
+	for t in ["_wire", "_same_view", "_room", "_street", "_square", "_smooth", "_hears_only", "_help", "_drag", "_car", "_dead", "_typed", "_handset", "_away", "_nonsense_to_host", "_nonsense_to_guest"]:
 		if only.is_empty() or t in only:
 			var began := Time.get_ticks_msec()
 			call(t)
@@ -382,6 +382,34 @@ func _drag() -> void:
 	kit.ok("and has them up on the way", t < 12.0 and a.wounds == 1)
 
 
+func _car() -> void:
+	var g = load(Group).new()
+	_groups.append(g)
+	g.town = true
+	g.setup(kit, kit.lib.json("data/scenes/square_try"), ["driver", "medic"], 2, {"delay": 0.05})
+	var q = g.guests[0]
+	g.w.body.bodies.p2.at = Vector2(7, -20)
+	g.pass_time(0.5)
+	q.wish("", {"do": "look", "at": [4.7, -20.5]})
+	g.pass_time(0.8)
+	q.wish("", {"do": "use", "target": "beige_car", "how": "drive"})
+	var t: float = g.until(12.0, func(): return q.view("").me.get("car") != null and q.view("").me.car.engine)
+	kit.ok("a friend gets in and starts it (%.1f s)" % t, t < 12.0)
+	q.wish("", {"do": "go", "at": [1.6, -50]})
+	var last := Vector2.INF
+	var worst := 0.0
+	for k in 160:
+		g.step()
+		var v: Dictionary = q.view("")
+		var at := Vector2(v.me.at[0], v.me.at[1])
+		if last != Vector2.INF:
+			worst = maxf(worst, at.distance_to(last))
+		last = at
+	kit.ok("drives (%s)" % last, last.distance_to(Vector2(4.7, -20.5)) > 8.0 and last.distance_to(g.w.s.heroes.p2.at) < 3.0)
+	kit.ok("evenly (%.2f m)" % worst, worst < 0.9)
+	kit.ok("no view refused", q._strange == 0)
+
+
 const STOVE := {"id": "field", "buildings": [{"id": "hut", "name": "Hut", "rect": [10, -5, 10, 10], "enter": true}],
 	"props": [{"id": "s", "kind": "stove", "at": [18, 0], "size": [1, 1], "height": 1, "blocks": "walk", "light": true}],
 	"spots": [{"id": "stove", "kind": "stove", "at": [18, 0], "label": "Stove", "seconds": 5, "holds": []}]}
@@ -558,10 +586,12 @@ func _nonsense_to_host() -> void:
 	# too many
 	g = _group(kit.field(), ["driver", "medic"], 1)
 	var began := Time.get_ticks_msec()
+	var before: int = g.host.told.refused
 	for k in 3000:
 		g.guests[0].wish("", {"do": "go", "at": [k % 20, k % 13]})
 	g.pass_time(0.5)
 	kit.ok("3000 orders at once don't hold anybody up (%d ms)" % (Time.get_ticks_msec() - began), Time.get_ticks_msec() - began < 1500)
+	kit.ok("most aren't even read (%d)" % (g.host.told.refused - before), g.host.told.refused - before > 2500)
 	kit.ok("one's own person only", g.host.clean_wish(g.host._shape, {"do": "go", "at": [1.0, 2.0], "player": "p1", "who": "p1"}).keys() == ["do", "at"])
 
 

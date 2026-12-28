@@ -17,7 +17,7 @@ signal changed				# the seats have changed
 
 const MOST := 4
 const SEAT := {"id": "", "name": "", "role": "", "ready": false, "here": true, "token": "", "from": null, "quiet": 0.0, "loaded": false,
-	"n": 0, "base": 0, "sent": {}, "whole_at": -99.0, "looked": 0, "done": 0, "wishes": 0.0, "says": 0.0, "looks": 0.0, "bad": 0}
+	"n": 0, "base": 0, "sent": {}, "whole_at": -99.0, "looked": 0, "done": 0, "wishes": 0.0, "says": 0.0, "looks": 0.0, "packets": 150.0, "bad": 0}
 const BIG := 2048			# nobody has more to say to the host
 const KEPT := 60			# views that may be under way before one waits for an answer
 const QUIET := 8.0			# seconds without a word after which somebody counts as gone
@@ -197,6 +197,11 @@ func came(from, bytes: PackedByteArray) -> void:
 		_hello(from, h)
 		return
 	s.quiet = 0.0
+	# nobody has more than some 25 a second to say. The rest isn't even read, or reading it would hold up the host
+	if s.packets < 1.0:
+		told.refused += 1
+		return
+	s.packets -= 1.0
 	match kind:
 		"S":
 			var v = _wire.read(bytes, 1)
@@ -433,6 +438,7 @@ func tick(dt: float) -> void:
 			_hang_up(from)
 	for i in range(seats.size() - 1, 0, -1):
 		var s: Dictionary = seats[i]
+		s.packets = minf(s.packets + dt * 60.0, 150.0)
 		s.wishes = minf(s.wishes + dt * 12.0, 16.0)
 		s.says = minf(s.says + dt * 1.5, 5.0)
 		s.looks = minf(s.looks + dt * 15.0, 15.0)
