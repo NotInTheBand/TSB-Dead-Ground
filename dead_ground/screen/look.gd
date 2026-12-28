@@ -281,6 +281,8 @@ func _painted(where: String, n: String) -> Image:
 
 ## A painted face, cut for exactly this place, before cold daylight. `how`: "", "grey" (down) or "away" (out of earshot).
 func face(who: String, w: int, h: int, how := "") -> Texture2D:
+	if w < 1 or h < 1:
+		return null
 	var key := "face|%s|%d|%d|%s" % [who, w, h, how]
 	if not _pictures.has(key):
 		var image := _painted("faces", who)
