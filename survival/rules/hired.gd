@@ -1,8 +1,10 @@
 extends RefCounted
 ## The men somebody has hired: they take orders, walk, watch, shoot, call out what they see, fall and get up again.
-## They never widen a player's sight. What they see they say, and it shows roughly where.
+## Their eyes add to the sight of the player they belong to, and of nobody else, unless the scenario shares them with all (`eyes`).
+## What they see they say as well, and it shows roughly where.
 ## An order is spoken. Near by it is quiet, far away it has to be shouted, and too far off nobody hears it.
 
+const EAR := 3.0  ## m, what somebody notices all around
 const ORDERS := ["come", "hold", "watch", "fire", "hold_fire", "get_in", "get_out"]
 const SPOKEN := 12.0  ## m that an order carries without a shout
 const SHOUTED := 40.0
@@ -15,6 +17,8 @@ var kinds := {}  ## data: sniper, gunner, rifleman
 var men := {}  ## data: id -> {kind, ...}
 ## man -> {order, at, look, fire, health, is: "up" | "down" | "dead", left, rounds, next, seen, called, still, lost}
 var m := {}
+## Whom a man's eyes serve, as the scene says: "owner" (only the player he belongs to), "everyone", or for single men {man: ...}.
+var sight: Variant = "owner"
 
 
 func setup(world, barks_, hiring_, kinds_: Dictionary, men_: Dictionary, saved := {}) -> void:
@@ -168,6 +172,23 @@ func tick(dt: float) -> void:
 			barks.say(man, "idle", "say", {"rest": 240.0})
 
 
+## One man as a pair of eyes: {who, x, z, look, width: degrees, far: m, ear: m all around, owner, sight, can_see}.
+func eye(man: String) -> Dictionary:
+	var at: Vector2 = w.at(man)
+	return {"who": man, "x": at.x, "z": at.y, "look": w.look(man), "width": float(kind(man).wide), "far": float(kind(man).sees), "ear": EAR,
+		"owner": leader(man), "sight": sight.get(man, "owner") if sight is Dictionary else sight, "can_see": m[man].is == "up" and w.is_there(man)}
+
+
+## The eyes that a player has besides those of their own person. What they see goes to this player's screen and to no other.
+func eyes(hero: String) -> Array:
+	return m.keys().map(eye).filter(func(e): return e.can_see and (e.owner == hero or e.sight == "everyone"))
+
+
+## Whether a player sees this through one of their men.
+func sees_for(hero: String, what: String) -> bool:
+	return eyes(hero).any(func(e): return w.sees(e.who, e.look, what, e.far, e.width) or w.sees(e.who, e.look, what, e.ear, 360.0))
+
+
 ## One look around about four times a second, each man at a time of his own.
 func _look_about(man: String, now: Dictionary) -> void:
 	if w.time < float(now.get("looks_at", 0.0)):
@@ -178,7 +199,7 @@ func _look_about(man: String, now: Dictionary) -> void:
 	var look: float = w.look(man)
 	var seen := {}
 	for foe in w.foes_near(at, float(kind(man).sees)):
-		if w.sees(man, look, foe, float(kind(man).sees), float(kind(man).wide)) or w.sees(man, look, foe, 3.0, 360.0):
+		if w.sees(man, look, foe, float(kind(man).sees), float(kind(man).wide)) or w.sees(man, look, foe, EAR, 360.0):
 			seen[foe] = now.seen.get(foe, w.time)
 	var new := seen.keys().filter(func(f): return not now.seen.has(f))
 	now.seen = seen
@@ -190,7 +211,8 @@ func _look_about(man: String, now: Dictionary) -> void:
 		return
 	new.sort_custom(func(a, b): return w.at(a).distance_squared_to(from) < w.at(b).distance_squared_to(from))
 	for foe in new:
-		# Each one is called once for a while, by one man, and only if the player doesn't see it anyway.
+		# Each one is called once for a while, by one man, and only if the player's own person
+		# doesn't see it. They have it on the screen through his eyes then, and the call says where to look.
 		if w.sees(hero, w.look(hero), foe, 32.0, 100.0) or w.time < float(_called(hero).get(foe, 0.0)):
 			continue
 		_called(hero)[foe] = w.time + 25.0
@@ -286,6 +308,13 @@ func _place_behind(man: String, hero: String) -> Vector2:
 	return place
 
 
+## Men without a direction of their own look where the player doesn't, each to another side.
+func _spread(man: String) -> float:
+	var mine: Array = hiring.men_of(leader(man)).filter(func(id): return m.has(id) and m[id].is == "up")
+	var sides: Array = [[180], [110, -110], [90, 180, -90], [75, 145, -145, -75]][clampi(mine.size(), 1, 4) - 1]
+	return w.look(leader(man)) + deg_to_rad(sides[maxi(mine.find(man), 0) % sides.size()])
+
+
 func _beside(to: Vector2, i: int) -> Vector2:
 	return to if i == 0 else w.nearest_free(to + Vector2.from_angle(i * TAU / 3.0) * 1.6)
 
@@ -310,7 +339,7 @@ func _fight(man: String, now: Dictionary, dt: float) -> void:
 		if now.get("watch", false):
 			w.turn(man, now.look, dt)
 		elif now.order == "come" and float(now.still) > 1.0 and leader(man) != "":
-			w.turn(man, w.look(leader(man)) + PI, dt)  # looks where the player doesn't
+			w.turn(man, _spread(man), dt)
 		return
 	var to: Vector2 = w.at(best)
 	var far := at.distance_to(to)

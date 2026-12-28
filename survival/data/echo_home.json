@@ -1,5 +1,6 @@
 {
   "note": "Echo as a safehouse, in metres around the stove. x to the east, y to the south. Drawn after the story's sketch.",
+  "sight": "owner",
   "places": {
     "stove": [0, 0], "gate_town": [-32, -4], "gate_south": [31, 12], "pay_table": [10, 14], "counter": [10, 12],
     "west_kitchen": [-14, -3], "ru_tents": [16, -9], "medic_tent": [21, -5], "mother_tent": [-18, 5],

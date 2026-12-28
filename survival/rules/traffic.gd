@@ -15,6 +15,7 @@ var exits := []  ## crossings at which a car is out of the town
 var _pieces := {}  ## lane or turn -> {points, at: metres to each point, long}
 ## cars: id -> all that is to be remembered of one. streams: cars that keep coming from outside.
 var m := {"cars": {}, "claims": {}, "streams": [], "made": 0}
+var _heroes := []  ## where the players are, once a tick
 var _on := {}  ## lane or turn -> ids of the cars on it, foremost first
 
 
@@ -289,6 +290,7 @@ func _segs(route: Array) -> Array:
 ## ---- Driving
 
 func tick(dt: float) -> void:
+	_heroes = w.heroes().map(func(hero): return w.at(hero))
 	_sort()
 	for one in m.streams:
 		_stream(one, dt)
@@ -350,15 +352,23 @@ func _drive(id: String, car: Dictionary, dt: float) -> void:
 	var mood := _mood(car)
 	var own := kind(id)
 	var here := at(id)
+	# Far from every player a car only minds other cars, and moves in larger steps.
+	var far: bool = not _heroes.is_empty() and _heroes.all(func(p): return p.distance_squared_to(here) > d.rests * d.rests)
 	car.looks -= dt
-	if car.looks <= 0.0:
+	if car.looks <= 0.0 and not far:
 		car.looks = 0.4 + 0.2 * w.roll()
 		_driver_looks(id, car, here)
+	if far:
+		car.saves = car.get("saves", 0.0) + dt
+		if car.saves < 0.25:
+			return
+		dt = car.saves
+	car.saves = 0.0
 	var turning: bool = car.segs[car.i].count(">") == 2
 	var wants: float = d.speed[mood] * (0.92 + 0.16 * (float(hash(id) % 100) / 100.0))
 	if turning:
 		wants = minf(wants, 8.0 if mood == "panic" else 5.0)
-	var ahead := _ahead(id, car, mood, here)
+	var ahead := _ahead(id, car, mood, here, far)
 	var gap: float = ahead.gap
 	var speed: float = ahead.v
 	# Give way at the next crossing.
@@ -428,7 +438,7 @@ func _claim(id: String, car: Dictionary, mood: String) -> bool:
 
 
 ## What is in front on the way: the next car, or somebody in the road.
-func _ahead(id: String, car: Dictionary, mood: String, here: Vector2) -> Dictionary:
+func _ahead(id: String, car: Dictionary, mood: String, here: Vector2, alone := false) -> Dictionary:
 	var best := {"gap": INF, "v": 0.0, "id": "", "what": ""}
 	var own := kind(id)
 	var far: float = -car.s
@@ -447,6 +457,8 @@ func _ahead(id: String, car: Dictionary, mood: String, here: Vector2) -> Diction
 		far += _piece(car.segs[i]).long
 		if far > d.looks_ahead:
 			break
+	if alone:
+		return best
 	# People and infected in the road. A frightened driver no longer brakes for the infected.
 	var way := Vector2.from_angle(look(id))
 	var reach: float = own.long / 2.0 + 4.0 + car.v * 2.0

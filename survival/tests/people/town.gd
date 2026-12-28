@@ -272,3 +272,43 @@ func test_cost() -> void:
 		spent.traffic += Time.get_ticks_usec() - u
 	print("  a tick with %d people, %d cars, 20 infected: people %.2f ms, traffic %.2f ms" % [w.who.size() - 20, traffic.m.cars.size(), spent.people / 600000.0, spent.traffic / 600000.0])
 	ok(spent.people + spent.traffic < 600 * 4000, "not over 4 ms a tick")
+
+
+## A whole land: 400 people and 120 cars on roads of 4 km, one player. Only what is near him may cost much.
+func test_cost_large() -> void:
+	start(0, 5, false)
+	var nodes := {}
+	var roads := []
+	for i in 9:
+		nodes["n%d" % i] = [0, i * 500]
+		nodes["e%d" % i] = [400, i * 500]
+		roads.append(["n%d" % i, "e%d" % i])
+		if i > 0:
+			roads.append(["n%d" % (i - 1), "n%d" % i])
+			roads.append(["e%d" % (i - 1), "e%d" % i])
+	traffic.nodes.clear()
+	traffic.next.clear()
+	traffic.setup(w, people, read("traffic"), {"nodes": nodes, "roads": roads, "exits": ["n0", "e8"]})
+	w.put("p1", Vector2(10, 2000), "hero")
+	for i in 400:
+		w.put("t%d" % i, Vector2((i % 20) * 20, (i / 20) * 200), "town")
+		w.places["home_%d" % i] = w.at("t%d" % i)
+		people.add("t%d" % i, {"day": [["home_%d" % i, 9999]]})
+	var made := 0
+	for i in 9:
+		for j in 9:
+			if i != j and made < 120:
+				made += int(traffic.drive("a%d_%d" % [i, j], "small_car", "n%d" % i, "e%d" % j, "da%d_%d" % [i, j]))
+				for k in 30:
+					traffic.tick(0.05)
+	var spent := {"people": 0, "traffic": 0}
+	for i in 400:
+		w.time += 0.05
+		var t := Time.get_ticks_usec()
+		people.tick(0.05)
+		var u := Time.get_ticks_usec()
+		traffic.tick(0.05)
+		spent.people += u - t
+		spent.traffic += Time.get_ticks_usec() - u
+	print("  a large land, a tick with %d people, %d cars: people %.2f ms, traffic %.2f ms" % [people.m.size(), traffic.m.cars.size(), spent.people / 400000.0, spent.traffic / 400000.0])
+	ok(spent.people + spent.traffic < 400 * 5000, "not over 5 ms a tick")

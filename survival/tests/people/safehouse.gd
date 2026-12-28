@@ -52,6 +52,7 @@ func start(heroes := 1, seed_ := 1) -> void:
 	barks.setup(w, words.barks)
 	hired = load(DIR + "rules/hired.gd").new()
 	hired.setup(w, barks, hiring, men.kinds, men.men)
+	hired.sight = scene.get("sight", "owner")
 	chatter = load(DIR + "rules/chatter.gd").new()
 	var folk := {"west": [], "ru": []}
 	for id in scene.folk:
@@ -584,3 +585,39 @@ func test_random_wishes() -> void:
 			if jobs.m.rubles != jobs.m.earned - spent:
 				ok(false, "rubles add up")
 				return
+
+
+## A man's eyes serve the player he belongs to, and nobody else, unless the scenario says so.
+func test_eyes() -> void:
+	start(2)
+	hire(1000, ["lyosha", "timur"])
+	hiring.m.hired = {"lyosha": "p1", "timur": "p2"}
+	var mine := func(hero): return hired.eyes(hero).map(func(e): return e.who)
+	ok(mine.call("p1") == ["lyosha"] and mine.call("p2") == ["timur"], "each has the eyes of their own man")
+	w.put("foe", w.at("lyosha") + Vector2(6, 0), "foe")
+	w.who.foe.deaf = true
+	w.who.lyosha.look = 0.0
+	w.who.timur.look = PI
+	w.who.timur.at = w.at("lyosha") + Vector2(-1, 0)
+	ok(hired.sees_for("p1", "foe") and not hired.sees_for("p2", "foe"), "only his player sees what he sees")
+	hired.sight = {"lyosha": "everyone"}
+	ok(mine.call("p2").size() == 2 and mine.call("p1").size() == 1, "one man shared with all")
+	hired.sight = "everyone"
+	ok(mine.call("p1").size() == 2 and hired.sees_for("p2", "foe"), "all shared")
+	hired.sight = "owner"
+	hiring.m.hired.lyosha = "p2"
+	ok(mine.call("p1").is_empty() and mine.call("p2").size() == 2, "handed on, his eyes go along")
+	hired.hurt("lyosha", 500.0)
+	ok(mine.call("p2") == ["timur"], "who is down sees nothing for anybody")
+
+
+func test_each_looks_to_another_side() -> void:
+	start(1)
+	hire(2000, ["lyosha", "timur", "zakhar", "kostya"])
+	go("p1", Vector2(0, 8))
+	run(12.0)
+	var looks: Array = hired.eyes("p1").map(func(e): return rad_to_deg(angle_difference(w.look("p1"), e.look)))
+	looks.sort()
+	ok(looks.size() == 4, "four pairs of eyes")
+	for i in looks.size() - 1:
+		ok(looks[i + 1] - looks[i] > 40.0, "each to another side %s" % [looks])

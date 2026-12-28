@@ -25,6 +25,7 @@ var silent := {}  ## names of zones in which nobody says a word any more
 var m := {}
 var _order := []
 var _turn := 0
+var _heroes := []  ## where the players are, once a tick
 
 
 func setup(world, data: Dictionary, words := {}, leave_by := [], saved := {}) -> void:
@@ -81,8 +82,8 @@ func hear(at: Vector2, reach: float, kind: String, by: String) -> void:
 		if far <= reach:
 			if kind == "scream" and far < reach * 0.7:
 				m[id].knows = true
-			if kind not in ["shot", "scream", "crash"]:  # a horn makes nobody panic
-				frighten(id, minf(worth * (1.0 - 0.6 * far / reach), maxf(0.0, d.panic - 5.0 - m[id].fear)))
+			if kind not in ["shot", "scream", "crash"]:  # a horn alone makes people uneasy, no more
+				frighten(id, minf(worth * (1.0 - 0.6 * far / reach), maxf(0.0, d.afraid - 3.0 - m[id].fear)))
 				continue
 			frighten(id, worth * (1.0 - 0.6 * far / reach), at if kind in ["shot", "scream", "crash"] else Vector2.INF)
 
@@ -135,7 +136,16 @@ func calm(id: String, to := "") -> bool:
 	return true
 
 
+## Metres to the nearest player. Whoever is far from all of them rests: thinks seldom and says nothing.
+func _far(p: Vector2) -> float:
+	var best := INF
+	for q in _heroes:
+		best = minf(best, p.distance_squared_to(q))
+	return sqrt(best)
+
+
 func tick(dt: float) -> void:
+	_heroes = w.heroes().map(func(hero): return w.at(hero))
 	for id in m.keys():
 		var now: Dictionary = m[id]
 		if now.does == "dead":
@@ -165,6 +175,11 @@ func tick(dt: float) -> void:
 			_think(id, now)
 			if now.does == "gone":
 				continue
+			now.rests = now.in == "" and not _heroes.is_empty() and mood(id) in ["calm", "uneasy"] and _far(w.at(id)) > d.rests
+			if now.rests:
+				now.thinks *= 4.0
+		if now.get("rests", false):
+			continue
 		_speak(id, now, dt)
 
 
@@ -195,6 +210,8 @@ func _look(id: String, now: Dictionary) -> void:
 		frighten(id, d.fear_of.foe_near * 0.35)
 	elif nearest < INF:
 		frighten(id, d.fear_of.foe_far * 0.12)
+	if now.get("rests", false):
+		return
 	# Fear is catching, but nobody runs only because somebody else hurries.
 	for other in w.people_near(at, 9.0):
 		if other == id or not m.has(other) or now.saw.has(other):
@@ -261,7 +278,7 @@ func _day(id: String, now: Dictionary, at: Vector2) -> void:
 	var to: Vector2 = w.place(stop[0]) + Vector2.from_angle(float(hash(id) % 628) / 100.0) * 1.5
 	if at.distance_to(to) < 1.5:
 		w.stop(id)
-		now.wait += now.thinks
+		now.wait += now.thinks * (4.0 if now.get("rests", false) else 1.0)
 		if now.wait >= float(stop[1]) * (0.6 if mood(id) == "uneasy" else 1.0):
 			now.wait = 0.0
 			now.i = int(now.i) + 1

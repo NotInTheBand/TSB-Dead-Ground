@@ -1,5 +1,6 @@
 {
   "note": "Cars that drive by themselves. Every number is a guess to be changed. m, s, m/s.",
+  "rests": 180,
   "lane": 1.7, "corner": 6.0, "looks_ahead": 45,
   "gap": 2.0, "headway": 1.3,
   "speed": {"calm": 9.0, "uneasy": 11.0, "afraid": 14.0, "panic": 17.0},

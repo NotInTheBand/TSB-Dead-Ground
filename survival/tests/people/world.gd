@@ -18,6 +18,8 @@ var noises := []
 var trails := {}
 var grid := AStarGrid2D.new()
 var blocks := []
+var _foes := []
+var _foes_at := -1.0
 var keen := true  ## the infected see all around. Without it only in front of them, and badly whoever walks softly
 var men := []  ## the hired ones
 var listens := []  ## Callables that want to know of everything told
@@ -37,8 +39,8 @@ func build(scene: Dictionary, area := Rect2(-80, -45, 170, 90)) -> void:
 		for i in line.size() - 1:
 			fences.append([Vector2(line[i][0], line[i][1]), Vector2(line[i + 1][0], line[i + 1][1])])
 	grid.region = Rect2i(Vector2i(area.position / cell), Vector2i(area.size / cell))
-	grid.cell_size = Vector2(cell, cell)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.cell_size = Vector2.ONE * cell
 	grid.update()
 	for box in boxes:
 		grid.fill_solid_region(Rect2i(Vector2i((box.position / cell).floor()), Vector2i((box.size / cell).ceil()) + Vector2i.ONE))
@@ -186,6 +188,11 @@ func is_after(id: String) -> bool:
 
 
 func foes_near(p: Vector2, reach: float) -> Array:
+	if who.size() > 200 and _foes_at != time:  # a large land looks through everybody only once a tick
+		_foes_at = time
+		_foes = who.keys().filter(is_foe)
+	if who.size() > 200:
+		return _foes.filter(func(id): return is_foe(id) and who[id].at.distance_to(p) <= reach)
 	return who.keys().filter(func(id): return is_foe(id) and who[id].at.distance_to(p) <= reach)
 
 
