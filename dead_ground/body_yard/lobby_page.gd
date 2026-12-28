@@ -92,7 +92,8 @@ func ask(no := "") -> void:
 	menu._say("It works within one house, or over the internet if the host's router sends this port (UDP) on to their computer. Nothing is encrypted, so only play with people you know.", 13, menu.SOFT)
 	menu._button("Back", false, func():
 		shown = ""
-		back.emit(), menu._in).grab_focus.call_deferred()
+		back.emit(), menu._in)
+	e.grab_focus.call_deferred()
 
 
 func _name(otherwise: String) -> String:

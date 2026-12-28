@@ -20,6 +20,8 @@ const ROLES := [
 
 var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "lean": true, "edge": false}
 
+var others := false		# plays with others: the match doesn't wait for a break
+
 var _box: PanelContainer
 var _in: VBoxContainer
 var _first: Control
@@ -184,6 +186,8 @@ func pause_page(go_on: Callable) -> void:
 	_again = pause_page.bind(go_on)
 	_begin(560)
 	_say("A break", 28)
+	if others:
+		_say("Only for you. The match goes on, and your person stands where you left them.", 15, Color("#e0a060"))
 	_row("Your person looks", [["pointer", "to the pointer"], ["walk", "where they walk"]], set.steer, func(v): set.steer = v)
 	_row("Shakes when hit", [[true, "yes"], [false, "no"]], set.shake, func(v): set.shake = v)
 	_row("Camera", [[true, "leans"], [false, "stays on you"]], set.lean, func(v): set.lean = v)

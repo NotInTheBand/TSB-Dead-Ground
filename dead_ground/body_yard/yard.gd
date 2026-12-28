@@ -143,6 +143,7 @@ func join(_scene: String) -> void:
 
 func _show(s: Dictionary) -> void:
 	menu.shut()
+	menu.others = party.kind != ""
 	lobby.shut()
 	party.driven = true
 	_picture()

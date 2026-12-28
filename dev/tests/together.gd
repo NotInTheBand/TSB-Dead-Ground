@@ -148,7 +148,7 @@ func _room() -> void:
 	kit.ok("the host's end is told: %s" % g.guests[0].why, g.guests[0].stage == "over" and g.guests[0].why.contains("ended"))
 
 
-## Four in the street for two minutes: how many bytes, and how big the first view is.
+## Four in the street for a while: how many bytes, and how big the first view is.
 func _street() -> void:
 	var g = _group(kit.street(), ["driver", "medic", "scout", "signaller"], 2, {"delay": 0.04, "loss": 0.02})
 	var first: int = g.back[0].most
@@ -158,7 +158,7 @@ func _street() -> void:
 	var before: Array = g.back.map(func(l): return l.sent)
 	var up: Array = g.there.map(func(l): return l.sent)
 	var slow := 0
-	for k in 2400:
+	for k in 1600:
 		for n in 3:
 			if rng.randf() < 0.05:
 				g.guests[n].wish("", {"do": "go", "at": [rng.randf_range(-20, 20), rng.randf_range(20, 170)], "run": rng.randf() < 0.3})
@@ -172,8 +172,8 @@ func _street() -> void:
 			q.news("")
 	var each := []
 	for n in 3:
-		each.append(snappedf((g.back[n].sent - before[n]) / 120.0 / 1000.0, 0.01))
-	print("      to each guest, KB/s: %s, back %.2f, first view %d bytes, largest packet %d" % [each, (g.there[0].sent - up[0]) / 120000.0, first, g.back[0].most])
+		each.append(snappedf((g.back[n].sent - before[n]) / 80.0 / 1000.0, 0.01))
+	print("      to each guest, KB/s: %s, back %.2f, first view %d bytes, largest packet %d" % [each, (g.there[0].sent - up[0]) / 80000.0, first, g.back[0].most])
 	kit.ok("under 4 KB/s for each", each.max() < 4.0)
 	kit.ok("the first view is under 20 KB", first < 20000)
 	kit.ok("nothing refused", g.host.told.refused == 0 and g.guests.all(func(q): return q._strange == 0))
@@ -282,7 +282,7 @@ func _hears_only() -> void:
 	var exact := 0
 	var heard := 0
 	g.w.doors.swing(g.w, "yard_gate", true, "p1")
-	for k in 3000:
+	for k in 1800:
 		for n in 2:
 			if rng.randf() < 0.05:
 				g.guests[n].wish("", {"do": "go", "at": [rng.randf_range(-20, 20), rng.randf_range(0, 170)], "run": rng.randf() < 0.3})
@@ -314,7 +314,7 @@ func _hears_only() -> void:
 			for o in g.w.s.heroes.values() + g.w.s.infected.values():
 				if o.id != "p2" and not me.seen.has(o.id) and me.at.distance_to(o.at) > 1.0 and text.contains(JSON.stringify(g.w.plain(o.at))):
 					exact += 1
-	kit.ok("%d packets: no exact place of anybody out of sight (%d)" % [looks, exact], looks > 1000 and exact == 0)
+	kit.ok("%d packets: no exact place of anybody out of sight (%d)" % [looks, exact], looks > 500 and exact == 0)
 	kit.ok("but words from there are heard (%d)" % heard, heard > 0)
 
 

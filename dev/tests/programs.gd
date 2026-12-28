@@ -38,6 +38,7 @@ func _init() -> void:
 		kit.ok("the friend stands where they believe", Vector2(a[0], a[1]).distance_to(Vector2(got.guest.me[0], got.guest.me[1])) < 0.3)
 	kit.ok("both heard both", got.host.said.size() == 2 and got.guest.said.size() == 2)
 	kit.ok("the host heard the friend behind them only about there", got.host.said.any(func(n): return n.name == "Lena" and n.off >= 3.0))
+	kit.ok("and the friend, who looks away, the host as well", got.guest.said.any(func(n): return n.name == "Hartley" and n.off >= 3.0))
 	kit.ok("nothing refused", got.host.told.refused == 0 and got.guest.told.snaps == 0)
 	kit.ok("who leaves is noticed", got.end.get("noticed", false))
 	kit.done(self)
