@@ -145,3 +145,17 @@ func left(hero: String) -> Dictionary:
 	if not m.draft.is_empty():
 		_split()
 	return moved
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	return true

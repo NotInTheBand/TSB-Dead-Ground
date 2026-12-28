@@ -312,3 +312,15 @@ func test_cost_large() -> void:
 		spent.traffic += Time.get_ticks_usec() - u
 	print("  a large land, a tick with %d people, %d cars: people %.2f ms, traffic %.2f ms" % [people.m.size(), traffic.m.cars.size(), spent.people / 400000.0, spent.traffic / 400000.0])
 	ok(spent.people + spent.traffic < 400 * 5000, "not over 5 ms a tick")
+
+
+func test_saved_in_the_middle() -> void:
+	var saving = load(DIR + "tests/people/saving.gd").new()
+	start()
+	w.put("p1", Vector2(5, 5), "hero")
+	for i in 3:
+		run(40.0)
+		w.put("late_%d" % i, Vector2(12, 8 * i), "foe")
+		people.bite("vera", 5.0)
+		var wrong: String = saving.twice(func(): return {"world": w, "people": people, "traffic": traffic}, start, func(_i): run(0.051), 600)
+		ok(wrong == "", "goes on the same, time %d: %s" % [i, wrong])

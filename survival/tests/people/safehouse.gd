@@ -682,3 +682,28 @@ func test_skips_everything() -> void:
 	ok(go("p1", w.place("gate_south") + Vector2(6, 2), 1.0), "through and out")
 	ok(jobs.m.rubles == 0 and jobs.m.done == 0 and hiring.m.hired.is_empty(), "with nothing done")
 	print("  straight through the safehouse: %d s" % w.time)
+
+
+func test_saved_in_the_middle() -> void:
+	var saving = load(DIR + "tests/people/saving.gd").new()
+	start(2)
+	hire(2000, ["timur", "zakhar", "kostya"], {"timur": "p2"})
+	go("p1", w.at("marsh"), 2.0)
+	do("p1", "ask")
+	do("p1", "take")
+	go("p1", w.place("generator_belt"), 1.0)
+	go("p2", w.at("mother"), 2.0)
+	do("p2", "ask")
+	do("p2", "take")
+	jobs.wish("p1", jobs.offers("p1").filter(func(x): return x.get("spot") == "generator_belt")[0])
+	run(1.0)
+	for i in 3:
+		w.put("foe_%d" % i, Vector2(-10 + 8 * i, 12), "foe")
+		hired.hurt("zakhar", 45.0)
+		w.who.zakhar.up = hired.m.zakhar.is == "up"
+		var wrong: String = saving.twice(func(): return {"world": w, "jobs": jobs, "hiring": hiring, "hired": hired, "barks": barks, "chatter": chatter}, start.bind(2), func(k):
+			if k % 100 == 0:
+				hired.order("p1", ["kostya", "zakhar"], ["come", "hold", "watch"][k / 100 % 3], Vector2(0, 5))
+				w.walk("p2", w.place("medic_tent"), 1.0)
+			run(0.051), 600)
+		ok(wrong == "", "goes on the same, time %d: %s" % [i, wrong])

@@ -136,3 +136,16 @@ func test_infected_behind_them() -> void:
 		run(110.0)
 		report("infected behind them, %s" % ("open" if open else "shut"))
 		ok(refugees.m.lost < 20, "not all are lost (%d)" % refugees.m.lost)
+
+
+func test_saved_in_the_middle() -> void:
+	var saving = load(DIR + "tests/people/saving.gd").new()
+	start()
+	for i in 3:
+		run(50.0)
+		if i == 1:
+			refugees.wish("p1", {"do": "shut"})
+			for k in 6:
+				w.put("late_%d" % k, w.at("p1") + Vector2(-40, 3 * k), "foe")
+		var wrong: String = saving.twice(func(): return {"world": w, "people": people, "traffic": traffic, "refugees": refugees}, start, func(_i): run(STEP * 1.01), 300)
+		ok(wrong == "", "goes on the same, time %d: %s" % [i, wrong])

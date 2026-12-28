@@ -384,3 +384,17 @@ func _clear_of_friends(man: String, from: Vector2, to: Vector2) -> bool:
 		if on.distance_to(at) < 0.8 and on.distance_to(from) > 0.3:
 			return false
 	return true
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	return true

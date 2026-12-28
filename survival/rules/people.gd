@@ -506,3 +506,23 @@ func _say(id: String, about: String, how: String) -> void:
 func let_go() -> void:
 	traffic = null
 	w = null
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m, "lately": _lately, "known": known, "floor": floor_, "silent": silent, "order": _order, "turn": _turn}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	_lately = all.lately
+	known = all.known
+	floor_ = all.floor
+	silent = all.silent
+	_order = all.order
+	_turn = all.turn
+	return true

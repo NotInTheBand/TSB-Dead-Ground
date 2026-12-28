@@ -245,3 +245,17 @@ func test_straight_through() -> void:
 	ok(told("scene_done").size() == 1, "the scene ends")
 	ok(told("goal").any(func(n): return n.goal == "echo"), "and they knew where to go")
 	print("  straight through: %.0f s" % w.time)
+
+
+func test_saved_in_the_middle() -> void:
+	var saving = load(DIR + "tests/people/saving.gd").new()
+	start(2)
+	for at in [[Vector2(-84, -184), 40.0], [Vector2(92, -62), 60.0], [Vector2(230, 6), 25.0]]:
+		w.who.p1.at = at[0]
+		w.who.p2.at = at[0] + Vector2(2, 3)
+		run(at[1])
+		var wrong: String = saving.twice(func(): return {"world": w, "people": people, "traffic": traffic, "beats": beats}, start.bind(2), func(i):
+			if i % 100 == 0:
+				w.walk("p1", w.at("p1") + Vector2(3, 3), 1.8)
+			run(STEP * 1.01), 250)
+		ok(wrong == "", "goes on the same at %s: %s" % [at[0], wrong])

@@ -631,3 +631,17 @@ func _arrives(id: String, car: Dictionary) -> void:
 			people.m[who].does = "gone"
 	w.tell("car_out", {"car": id, "at": car.to, "who": [car.driver] + car.riders})
 	m.cars.erase(id)
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	return true

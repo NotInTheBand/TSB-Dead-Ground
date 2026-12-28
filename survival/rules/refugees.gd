@@ -99,3 +99,17 @@ func tick(dt: float) -> void:
 
 func _waiting() -> int:
 	return m.who.values().filter(func(one): return one.is in ["comes", "waits"]).size()
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	return true

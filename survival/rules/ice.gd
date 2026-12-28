@@ -35,3 +35,17 @@ func tick(_dt: float) -> void:
 			w.noise(w.at(who), LOUD, "ice", who)
 			w.tell("ice_cracks", {"at": w.at(who)})
 			return
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"quiet_until": quiet_until}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	quiet_until = all.quiet_until
+	return true

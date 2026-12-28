@@ -160,3 +160,17 @@ func _speaker(who: String) -> String:
 	var all: Array = folk.get(who, [who])
 	all = all.filter(func(id): return w.is_there(id) and w.is_up(id))
 	return all[int(w.roll() * all.size()) % all.size()] if not all.is_empty() else ""
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	return true

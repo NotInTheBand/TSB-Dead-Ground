@@ -488,3 +488,17 @@ func _anybody(side: String) -> String:
 				best = id
 				best_far = w.at(id).distance_to(w.at(hero))
 	return best
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	return true

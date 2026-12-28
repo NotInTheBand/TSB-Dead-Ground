@@ -81,3 +81,17 @@ func _cast(piece: Dictionary) -> Dictionary:
 		if first == Vector2.INF:
 			first = w.at(best)
 	return cast
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	return true

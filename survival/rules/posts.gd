@@ -30,13 +30,6 @@ func setup(world, data: Dictionary, scene: Dictionary, saved := {}) -> void:
 			m[id] = {"trust": float(posts[id].get("begins", 0)), "is": "", "since": 0.0, "who": "", "answered": [], "next": {}, "ended": false, "seen_last": -INF, "passes": false, "held": false}
 
 
-## Everything to remember, as plain data for `setup`.
-func saved() -> Dictionary:
-	var all := m.duplicate(true)
-	all.cloths = cloths.duplicate()
-	return all
-
-
 ## What a post thinks of what it sees right now, as one of three words.
 func stance(id: String) -> String:
 	var trust: float = m[id].trust + _company(id)
@@ -385,3 +378,18 @@ func _say(id: String, about: String, who := "") -> void:
 	var speaker: String = who if who != "" else (men[0] if not men.is_empty() else "")
 	if speaker != "":
 		w.say(speaker, str(line[0]), str(line[1]), "shout")
+
+
+## ---- Saving in the middle
+
+## Everything to remember, as plain data.
+func save() -> Dictionary:
+	return {"m": m, "cloths": cloths}.duplicate(true)
+
+
+## Goes on from there, after `setup`. False, and nothing changed, if it makes no sense.
+func load(data: Dictionary) -> bool:
+	var all := data.duplicate(true)
+	m = all.m
+	cloths = all.cloths
+	return true

@@ -12,6 +12,7 @@ var boxes: Array[Rect2] = []
 var fences := []  ## lines that stop feet, not eyes
 var who := {}  ## id -> {at, look, side: "hero" | "west" | "ru" | "town" | "foe", up, speed, to, way, health, after}
 var the_host := ""
+var _from := 0
 var words := []  ## everything said: {t, who, words, small, how}
 var news := []  ## everything told: {t, what, ...}
 var noises := []
@@ -378,3 +379,20 @@ func _foe(id: String, p: Dictionary, dt: float, bites: Callable) -> void:
 			walk(id, who[near].at, 1.3 if p.get("limps", false) else 2.0)
 	elif p.has("goes_to"):
 		walk(id, p.goes_to, 1.4)
+
+
+func save() -> Dictionary:
+	return {"time": time, "dice": dice.state, "who": who, "trails": trails, "men": men, "said": words.size() - _from, "last": words.back() if not words.is_empty() else {}, "blocks": blocks}.duplicate(true)
+
+
+func load(data: Dictionary) -> bool:
+	time = data.time
+	dice.state = data.dice
+	who = data.who
+	trails = data.trails
+	men = data.men
+	blocks = data.blocks
+	_foes_at = -1.0
+	words = [data.last]
+	_from = 1 - int(data.said)
+	return true

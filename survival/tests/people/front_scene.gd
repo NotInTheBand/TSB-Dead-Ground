@@ -285,3 +285,24 @@ func test_war_goes_on() -> void:
 	run(260.0)
 	report("only watches")
 	ok(w.who.keys().filter(func(id): return id.begins_with("wave_")).size() == 18, "the same wave comes")
+
+
+func test_saved_in_the_middle() -> void:
+	var saving = load(DIR + "tests/people/saving.gd").new()
+	var men := ["kostya", "timur"]
+	start(2, men)
+	w.who.p1.bag = ["white_cloth"]
+	for goal in [Vector2(0, 60), Vector2(3, 95), Vector2(2, 520), Vector2(1, 545)]:
+		if goal.y > 500.0:
+			for id in ["p1", "p2"] + men:
+				w.who[id].at = Vector2(w.who[id].at.x, 500)
+				w.stop(id)
+			do("raise")
+		go(goal)
+		hired.hurt("timur", 30.0)
+		w.who.timur.up = hired.m.timur.is == "up"
+		var wrong: String = saving.twice(func(): return {"world": w, "people": people, "posts": posts, "beats": beats, "ice": ice, "hired": hired, "hiring": hiring, "barks": hired.barks}, start.bind(2, men), func(i):
+			if i % 50 == 0:
+				w.walk("p1", w.at("p1") + Vector2(0, 5), 1.8)
+			run(STEP * 1.01), 300)
+		ok(wrong == "", "goes on the same at %s: %s" % [goal, wrong])
