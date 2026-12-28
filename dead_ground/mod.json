@@ -1,0 +1,9 @@
+{
+	"id": "dead_ground",
+	"name": "Dead Ground",
+	"version": "0.1.0",
+	"author": "NotInTheBand",
+	"description": "Survival for one to four players in a town where the dead get up again. Needs The Scenario Box, and Dead Ground - Missions to have something to play.",
+	"entry": "main.gd",
+	"depends": ["scenario_box"]
+}

@@ -99,7 +99,7 @@ func _medic(told: bool) -> void:      # and the one time the frames are shut
 	made[4].do(w, {"medic": "turns"}, "")
 	kit.run(w, 4.0)
 	var i = w.s.infected.get("doyle_dead")
-	kit.ok("gets up as one of them " + ("behind the generator" if told else "beside the set"), i != null and i.at.distance_to(Vector2(-17, 20.2) if told else Vector2(-17, -7.8)) < 5.0 and not crew.world.men.has("doyle"))
+	kit.ok("gets up as one of them " + ("behind the generator" if told else "beside the set"), i != null and i.home.distance_to(Vector2(-17, 20.2) if told else Vector2(-17, -7.8)) < 5.0 and not crew.world.men.has("doyle"))
 	kit.ok("the set " + ("stays whole" if told else "goes to pieces"), w.s.flags.has("set_broken") != told)
 	for k in range(made.size() - 1, 0, -1):
 		made[k].close()

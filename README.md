@@ -11,6 +11,9 @@ You lead one person, seen from above. You see only what this person looks at. Ev
 - `dead_ground/data/`: every number, name and scene, as `.json`.
 - `dead_ground/screen/`: the card, map, commands and voices.
 - `dead_ground/together/`: one to four players. The host runs the rules, the others get only what their own person knows.
+- `dead_ground/body_defilade/`, `main.gd`, `mod.json`: Dead Ground as a mod for Defilade, over a battle of The Scenario Box. Tried only outside the game (28 December 2026).
+- `dev/pack_mod.py` packs both mods for the `mods` folder.
+- `dead_ground_missions/`: its scenarios, a mod of its own because a pack for The Scenario Box holds nothing but data. *Try yard* is the first.
 - `dead_ground/body_yard/`: the Yard, a small town of our own in plain Godot, to try the rules without Defilade.
 - `docs/BODY.md`: how these parts talk to each other.
 
