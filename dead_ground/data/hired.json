@@ -6,9 +6,9 @@
     "sniper": {"walks": 1.7, "runs": 3.8, "sees": 60, "wide": 60, "reach": 60, "rounds": 24, "burst": 1, "every": 3.2, "damage": 150, "aim": 1.0, "loud": 120, "settles": 1.2, "butt": 35, "bleeds": 60, "triage": 5}
   },
   "men": {
-    "zakhar": {"kind": "sniper", "price": 500},
-    "timur": {"kind": "gunner", "price": 500},
-    "lyosha": {"kind": "rifleman", "price": 500},
-    "kostya": {"kind": "rifleman", "price": 500}
+    "zakhar": {"look": {"model": "man_b", "coat": "#646049", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "sniper", "price": 500},
+    "timur": {"look": {"model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "gunner", "price": 500},
+    "lyosha": {"look": {"model": "man_b", "coat": "#56543f", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "price": 500},
+    "kostya": {"look": {"model": "man_b", "coat": "#6a6348", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "price": 500}
   }
 }

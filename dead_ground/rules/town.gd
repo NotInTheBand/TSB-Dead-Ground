@@ -4,8 +4,10 @@ extends RefCounted
 ##   town.setup(w, seed)          # after w.setup. Puts itself into w.guests
 ## people.gd and traffic.gd know nothing of the world. All they get and give goes through here.
 
+const KIND := "town"
 const HEAR := ["engine"]         # too many for the players' news. They see and hear the car itself
 
+var Shape = load("res://dead_ground/rules/shape.gd")
 var people
 var traffic
 
@@ -45,49 +47,6 @@ func setup(w, seed_: int, kept := {}) -> void:
 	_state = w.s
 	_copy = {"people": people.save(), "traffic": traffic.save()}
 	_gather()
-
-
-## Under this name the town's part lies in a save (rules/keeping.gd).
-func part() -> String:
-	return "town"
-
-
-func save() -> Dictionary:
-	return {"people": people.save(), "traffic": traffic.save(), "holds": _holds.duplicate(), "coming": _coming.duplicate(true), "copy": _copy.duplicate(true),
-		"infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true), "ids": _ids.duplicate()}
-
-
-## Once the world has its state back. "" or why not.
-func load_state(from: Dictionary) -> String:
-	for x in ["people", "traffic", "holds", "coming", "copy", "infected"]:
-		if not from.get(x) is Dictionary:
-			return "the town isn't in the save"
-	for x in ["heroes", "prey", "ids"]:
-		if not from.get(x) is Array:
-			return "the town isn't in the save"
-	if not ["people", "traffic"].all(func(x): return from.copy.get(x) is Dictionary):
-		return "the town of the last stove isn't in the save"
-	if not from.ids.all(func(id): return id is String) or not (from.heroes + from.prey + from.infected.values()).all(func(e): return e is Dictionary and e.get("at") is Vector2) \
-			or not from.prey.all(func(e): return e.get("id") is String and (e.get("loud") is float or e.get("loud") is int)) or not from.holds.values().all(func(id): return id is String) \
-			or not from.coming.values().all(func(e): return e is Dictionary and e.get("car") is String and e.get("how") is String):
-		return "the town can't be as the save says"
-	# the copy of the last stove first: whatever is wrong in it shows now, not when everybody has fallen
-	for x in [from.copy, from]:
-		var why: String = people.load_state(x.people)
-		if why == "":
-			why = traffic.load_state(x.traffic)
-		if why != "":
-			return why
-	_holds = from.holds.duplicate()
-	_coming = from.coming.duplicate(true)
-	_copy = from.copy.duplicate(true)
-	_infected = from.infected.duplicate(true)
-	_heroes = from.heroes.duplicate(true)
-	_prey = from.prey.duplicate(true)
-	_ids = from.ids.duplicate()
-	_kept = _w.saved
-	_state = _w.s
-	return ""
 
 
 ## The scene is over. World, town, people and cars hold on to each other, so nobody would ever be let go of otherwise.
@@ -156,6 +115,43 @@ func _back() -> void:
 	_look()
 	_gather()
 	_kept = _w.saved
+
+
+# ---------------------------------------------------------------- saving in the middle (rules/keeping.gd)
+
+func save() -> Dictionary:
+	return {"people": people.save(true), "traffic": traffic.save(true), "copy": _copy.duplicate(true), "holds": _holds.duplicate(), "coming": _coming.duplicate(true),
+		"infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true), "ids": _ids.duplicate()}
+
+
+func unfit(from: Dictionary, _s: Dictionary) -> String:
+	var now := save()
+	var no: String = Shape.wrong(from, now, ["people", "traffic", "copy"])
+	for one in [from, from.get("copy")]:
+		if no == "" and (not one is Dictionary or not one.get("people") is Dictionary or not one.get("traffic") is Dictionary):
+			no = "people or cars are missing"
+		if no == "":
+			no = people.unfit(one.people, one == from)
+		if no == "":
+			no = traffic.unfit(one.traffic, one == from)
+	if no == "" and not from.ids.all(func(id): return id is String):
+		no = "somebody without a name"
+	return no
+
+
+## `whole`: the body has put itself back.
+func load(from: Dictionary, whole: bool) -> void:
+	_state = _w.s
+	_kept = _w.saved
+	_copy = from.copy
+	people.put_back(from.people, whole)
+	traffic.put_back(from.traffic, whole)
+	_holds = from.holds if whole else {}
+	_coming = from.coming
+	_infected = from.infected
+	_heroes = from.heroes
+	_prey = from.prey
+	_ids = from.ids
 
 
 # ---------------------------------------------------------------- what the world asks
@@ -426,7 +422,8 @@ func do(_w2, d: Dictionary, _who: String) -> bool:
 	return true
 
 
-## `when`: "fled": true, "afraid": 0.0 to 1.0 (share of the town), "fate": [id, "infected" | "dead" | "away"], "in_car": id or "any"
+## `when`: "fled": true, "afraid": 0.0 to 1.0 (share of the town), "fate": [id, "infected" | "dead" | "away"], "in_car": id or "any",
+## "person_at": [id, [x, z], metres]
 func when(w, k: String, v):
 	match k:
 		"fled":
@@ -435,6 +432,8 @@ func when(w, k: String, v):
 			return people.share_afraid() >= float(v)
 		"fate":
 			return people.fates.get(v[0], "") == v[1]
+		"person_at":
+			return people.by_id.has(v[0]) and people.by_id[v[0]].state == "up" and people.by_id[v[0]].at.distance_to(Vector2(v[1][0], v[1][1])) <= v[2]
 		"in_car":
 			return w.s.heroes.values().any(func(h): return h.get("car", "") != "" and (v is String and v == "any" or h.car == v))
 	return null

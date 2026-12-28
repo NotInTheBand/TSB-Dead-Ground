@@ -5,6 +5,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 TOOLS = {"small_world", "saving", "plays", "bot", "kit", "other_body", "try_out", "duels"}   # lie among the tests, but are none
+# Long ones, in parts of their own that run side by side.
+PARTS = {"whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "front", "forgetful"], "damaged": ["_harm_street", "_harm_town"]}
+PARTS["whole"] += [n + "_damaged" for n in PARTS["whole"][:5]]
 SLOW = {"bots", "leak", "speed"}
 
 p = argparse.ArgumentParser()
@@ -15,12 +18,13 @@ a = p.parse_args()
 
 names = sorted(f.stem for f in (HERE / "dev/tests").glob("*.gd") if f.stem not in TOOLS)
 names = [n for n in names if (a.only in n if a.only else not (a.quick and n in SLOW))]
+names = [n + part for n in names for part in ([" " + x for x in PARTS[n]] if n in PARTS else [""])]
 
 
 def run(name):
     began = time.time()
     try:
-        got = subprocess.run([a.godot, "--headless", "--path", str(HERE), "--script", f"dev/tests/{name}.gd"],
+        got = subprocess.run([a.godot, "--headless", "--path", str(HERE), "--script", f"dev/tests/{name.split()[0]}.gd", "--"] + name.split()[1:],
                              capture_output=True, text=True, timeout=300, errors="replace")
         out, bad = got.stdout + got.stderr, got.returncode != 0
     except subprocess.TimeoutExpired as late:

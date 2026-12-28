@@ -114,8 +114,3 @@ func _on(s: float) -> Vector2:
 	var a := _points[_seg]
 	var b := _points[_seg + 1]
 	return a + (b - a) * ((s - _far[_seg]) / (_far[_seg + 1] - _far[_seg]))      # also straight on behind the last point
-
-
-## Whether the points out of a save fit together.
-func is_whole() -> bool:
-	return _points.is_empty() or _points.size() > 1 and _far.size() == _points.size() and _seg >= 0 and _seg < _points.size() - 1

@@ -28,9 +28,9 @@ static func save(w, shades := {}) -> Dictionary:
 	if w.body.has_method("save"):
 		out["body"] = w.body.save()
 	for g in w.guests:
-		if g.has_method("part"):
-			out.guests[g.part()] = g.save()
-	return out
+		if g.has_method("save"):
+			out.guests[g.KIND] = g.save()
+	return _keep().plainly(out)
 
 
 ## Names are only shown while somebody plays, never kept.
@@ -91,12 +91,22 @@ static func load_state(w, d: Dictionary) -> String:
 		return why + "somebody or something in it can't be."
 	if not d.acts.keys().all(func(id): return id is String and d.acts[id] is String):
 		return why + "nobody moves like that."
-	for id in now.doors:
-		w.body.door(id, now.doors[id].open)
-	if w.body.has_method("load_state") and d.has("body"):
-		var no: String = w.body.load_state(d.body) if d.body is Dictionary else "nobody stands anywhere"
+	# everybody looks through their own part before anything is changed
+	var whole: bool = w.body.has_method("load")
+	for g in w.guests:
+		if g.has_method("load"):
+			for state in [now, stove]:
+				var no: String = g.unfit(d.guests[g.KIND], state) if d.guests.get(g.KIND) is Dictionary else "it is missing"
+				if no != "":
+					return why + "%s: %s." % [g.KIND, no]
+	if whole:
+		var no: String = w.body.unfit(d.get("body"))
 		if no != "":
 			return why + no + "."
+	for id in now.doors:
+		w.body.door(id, now.doors[id].open)
+	if whole:
+		w.body.load(d.body)
 	else:
 		_put_all(w, now, d.acts)
 	w.s = now
@@ -108,10 +118,8 @@ static func load_state(w, d: Dictionary) -> String:
 	w.count = count
 	w._acts = d.acts.duplicate()
 	for g in w.guests:
-		if g.has_method("part"):
-			var no: String = g.load_state(d.guests[g.part()].duplicate(true)) if d.guests.get(g.part()) is Dictionary else "a part is missing"
-			if no != "":
-				return why + no + "."
+		if g.has_method("load"):
+			g.load(d.guests[g.KIND], whole)
 	for p in w.players:
 		for list in [now.heroes, now.get("away", {}), stove.heroes, stove.get("away", {})]:
 			if list.has(p.id):
@@ -119,88 +127,18 @@ static func load_state(w, d: Dictionary) -> String:
 	return ""
 
 
-## As text for a file, and back: {} if it can't be read. JSON has no word for "endless", and writes numbers with a digit too
-## few, after which a match would go another way. So those that wouldn't come back are written as their bytes: "#" and 16 letters.
-## Nothing of ours is a StringName, and `from_native` puts a sign in front of every text, so neither can be anything else.
+## As one line of text for a file, exact to the last digit, and back: {} if it can't be read (rules/keep.gd).
 static func to_text(d: Dictionary) -> String:
-	return JSON.stringify(_exact(JSON.from_native(_held(d)), JSON.new()), "", false, true)
+	return _keep().to_text(d)
 
 
 static func from_text(text: String) -> Dictionary:
-	var json := JSON.new()
-	if text.length() > 16000000 or json.parse(text) != OK:
-		return {}
-	var d = _let_go(JSON.to_native(_numbers(json.data)))
+	var d = _keep().from_text(text)
 	return d if d is Dictionary else {}
 
 
-## The numbers that stand for themselves, before `from_native` makes texts of them. What it gives back is a copy.
-static func _held(x):
-	if x is Dictionary and not x.is_typed():
-		var out := {}
-		for k in x:
-			out[k] = _held(x[k])
-		return out
-	if x is Array and not x.is_typed():
-		return x.map(_held)
-	if x is float and is_finite(x) and str(x).to_float() != x:
-		return StringName(_as_bytes(x))
-	return x
-
-
-static func _let_go(x):
-	if x is Dictionary and not x.is_typed():
-		for k in x:
-			x[k] = _let_go(x[k])
-	elif x is Array and not x.is_typed():
-		for i in x.size():
-			x[i] = _let_go(x[i])
-	elif x is StringName:
-		return _from_bytes(x)
-	return x
-
-
-static func _as_bytes(x: float) -> String:
-	return "#" + PackedFloat64Array([x]).to_byte_array().hex_encode()
-
-
-## null if it is no number.
-static func _from_bytes(x: String):
-	if x.length() != 17 or x[0] != "#" or not x.substr(1).is_valid_hex_number():
-		return null
-	var n: float = x.substr(1).hex_decode().decode_double(0)
-	return n if is_finite(n) else null
-
-
-## The numbers inside places and the like, which `from_native` leaves as they are.
-static func _exact(x, reader: JSON):
-	if x is Dictionary:
-		for k in x:
-			x[k] = _exact(x[k], reader)
-	elif x is Array:
-		for i in x.size():
-			x[i] = _exact(x[i], reader)
-	elif x is float:
-		if x == INF:
-			return "inf"
-		if x != roundf(x) and (reader.parse(JSON.stringify(x, "", false, true)) != OK or reader.data != x):
-			return _as_bytes(x)
-	return x
-
-
-static func _numbers(x):
-	if x is Dictionary:
-		for k in x:
-			x[k] = _numbers(x[k])
-	elif x is Array:
-		for i in x.size():
-			x[i] = _numbers(x[i])
-	elif x is String:
-		if x == "inf":
-			return INF
-		if x.begins_with("#"):
-			return _from_bytes(x)
-	return x
+static func _keep():
+	return load("res://dead_ground/rules/keep.gd").new()
 
 
 static func shade(d: Dictionary, player: String) -> Dictionary:
@@ -228,12 +166,18 @@ static func _put_all(w, s: Dictionary, acts: Dictionary) -> void:
 static func _pattern(w) -> Dictionary:
 	var out: Dictionary = w.s.duplicate(true)
 	var id := "a pattern"
+	var kept := [w.s.next, w.rng.state]
 	w.infected.add(w, {"id": id, "kind": "stander", "at": w.scene.start[0].slice(0, 2)})
 	out["_infected"] = w.s.infected[id].duplicate(true)
 	w.s.infected.erase(id)
+	# a new hero, because one who has played has fields that others may do without
+	w.hero.add(w, {"id": id, "role": w.players[0].role}, [0, 0, 0])
+	out["_hero"] = w.s.heroes[id]
+	w.s.heroes.erase(id)
 	w.body.take(id)
 	w._acts.erase(id)
-	out["_hero"] = w.s.heroes.values()[0].duplicate(true)
+	w.s.next = kept[0]
+	w.rng.state = kept[1]
 	return out
 
 
@@ -248,9 +192,16 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 	for n in MOST_EACH:
 		if (from.get(n) is Dictionary or from.get(n) is Array) and from[n].size() > MOST_EACH[n]:
 			return null
-	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors"])
-	if s == null:
+	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees"])
+	if s == null or not s.get("course") is Dictionary or not s.course.keys().all(func(id): return id is String):
 		return null
+	# what guests keep in the state they look through themselves (`unfit`). A part that is newer than the save begins as in a new match
+	for n in ["crew", "refugees"]:
+		if pattern.has(n):
+			if not from.get(n, {}) is Dictionary:
+				return null
+			s[n] = from.get(n, {}).duplicate(true)
+			s[n].merge(pattern[n].duplicate(true))
 	for list in ["heroes", "away"]:
 		if not from.get(list, {}) is Dictionary or from.get(list, {}).size() > 4:
 			return null
@@ -395,7 +346,7 @@ static func _count(x, deep: int) -> int:
 					break
 		TYPE_FLOAT, TYPE_INT:
 			# INF is "never" and "nowhere" for rules
-			if is_nan(x) or absf(x) > HUGE and x != INF:
+			if is_nan(x) or absf(x) > HUGE and absf(x) != INF:
 				return MOST + 1
 		TYPE_VECTOR2:
 			if x != Vector2.INF and not (absf(x.x) < HUGE and absf(x.y) < HUGE):

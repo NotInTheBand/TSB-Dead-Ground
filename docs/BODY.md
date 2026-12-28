@@ -91,7 +91,7 @@ bodies: id -> {id, kind, look, at, facing, act, going}
 ```
 
 ### Further parts
-Other rules (people, traffic) join through `w.guests.append(part)`. What a guest remembers outside of `w.s` has to be saved too: docs/SAVING.md. All are optional: `tick(w, dt)` each tick; `ids() -> Array` who can be seen, and `shown(w, id) -> Dictionary` their entry in `seen`; `prey(w) -> [{"id", "at"}]` whom the infected may go for, and `caught(w, id, by)`; `hear(w, what, at, loud, by)` every noise. They make noises with `w.noise.make(w, what, at, loud, by)` and new infected with `w.infected.add(w, {...})`. They keep nothing in `w.s` that isn't plain data, and what is there comes back when a stretch begins again.
+Other rules (people, traffic) join through `w.guests.append(part)`. All are optional: `tick(w, dt)` each tick; `ids() -> Array` who can be seen, and `shown(w, id) -> Dictionary` their entry in `seen`; `prey(w) -> [{"id", "at"}]` whom the infected may go for, and `caught(w, id, by)`; `hear(w, what, at, loud, by)` every noise. They make noises with `w.noise.make(w, what, at, loud, by)` and new infected with `w.infected.add(w, {...})`. They keep nothing in `w.s` that isn't plain data, and what is there comes back when a stretch begins again.
 
 ## Wishes
 | `do` | with | |
@@ -229,3 +229,33 @@ Lines of `how` = `near` and `typed` hang above heads, so whoever draws the groun
 - **`reach`** of a mesh says how far into a wall it may be and still count as seen. Too much, and it lights up through the wall; -1 means always live, for what the rules only send while it is seen.
 - **While a page is open** the card is switched off (`_rest_screen` in `yard.gd`), because it takes keys, Enter among them.
 - **Sounds:** every moment that wants one goes through `body_yard/sounds.gd`, which does nothing yet.
+
+Further for `town`: `"zones": [{"name", "at", "reach", "floor", "words"}]`, parts of a scene with a mood of their own (`floor`: never calmer than that) and words of their own (a pool of `data/people_words.json`). Course, `do`: `{"tell": id or "all", "what": {"walk", "fear", "floor", "calm", "act", "falls", "day", "says"}, "near": [x, z, metres]}`, `{"silence": zone, "seconds"}`, `{"hush": true}` (ends every talk that goes on, such as the radio). Course, `when`: `"fled"`, `"afraid": share`, `"fate": [id, how]`, `"in_car": id or "any"`, `"person_at": [id, [x, z], metres]`. A line of a talk may have a fourth part, the small English under it: `[who, how, text, under]`, in the news as `under`.
+
+A town, crew or refugees that aren't needed any more: `close()`, the last one first. They and the world hold on to each other.
+
+## The crew: safehouse, hired men, posts
+`rules/crew.gd` joins jobs, rubles, hiring, orders, triage, soldiers who stand around, posts with stances and thin ice, for a scene with a part `crew`:
+```
+var crew = lib.of("rules/crew").new()
+crew.setup(w, kept = {})                       # after w.setup. kept: what crew.keep() of the scene before gave (rubles, who comes along with whom)
+"crew": {
+  "sight": "owner" | "all",                    # who gets the eyes of hired men
+  "points": {name: [x, z]}, "jobs": "jobs_echo",                  # data/<jobs>.json
+  "folk": {id: {"at", "side": "west|ru", "facing", "look", "talks": false}},      # soldiers. They shoot at the infected near them
+  "posts": {id: {...}}, "ice": [x, z, wide, deep], "deck": [...] }                # as in data/scenes/front.json
+```
+- **At hand:** target `crew`, with the verbs that fit (`how` is a key such as `take soup`, `counter`, `post raise`). A man who is down: his id, verb `triage`, needs a `triage_kit`.
+- **Wishes:** `{"do": "men", "who": "a,b", "how": order, "at"}` for one's own hired men. `{"do": "counter", "how": "pick|drop|give|buy|close", "target": man, "to": player}`; only the host picks and buys.
+- **`me`:** `men` [{id, name, does, fire, health, is, ...}], `rubles`, `hands` (what one carries), `counter` (null: not there), `cloth`.
+- **`eyes(player)`:** [{at, facing, ...}] of the men whose eyes this player gets.
+- **Course, `when`:** `"job": id`, `"hired": n`, `"post": [post, "may_pass|truce|post_fell|warning_shot|called_out"]`, `"peace": true`. **`do`:** `{"happened": event}`, `{"give": thing, "near": [x, z, metres]}`, `{"send": n, "each_more", "from": [[x, z]], "to", "within": seconds}` for infected who come.
+- **News:** kinds `hands`, `rubles`, `job`, `nod`, `called`, `no`. What hired men say is a `say` with `under`.
+- `crew.listener`: a Callable(what, more) that hears all of it, for tests.
+
+`rules/refugees.gd` (`setup(w, town)`, scene part `refugees`, see its top) brings people to a gate. Course, `when`: `"refugees": ["in|round|lost", n]`.
+
+Scenes: `dev/make_day.py`, `dev/make_echo.py` and `dev/make_front.py` write `day_before`, `echo_home`, `echo_eve` and `front`. Change them there. `scene_with_all` in `dev/tests/kit.gd` sets up a scene with everything it asks for.
+
+## Saving in the middle
+`docs/SAVING.md` has all of it, also what a body and a guest have to do for it.

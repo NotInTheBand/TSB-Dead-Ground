@@ -1,8 +1,0 @@
-{
-  "note": "What people in the street say above their heads, by mood: [their words, English]. The story lead's file replaces this.",
-  "calm": [["Телефон опять молчит.", "The phone's dead again."], ["По радио одно и то же.", "The same thing on every station."]],
-  "asks": [["Вам плохо?", "Are you ill?"], ["Эй. Вы меня слышите?", "Hey. Can you hear me?"]],
-  "uneasy": [["Вы что-нибудь слышали?", "Have you heard anything?"], ["Аптека закрыта. Среди дня.", "The chemist's shut. In the middle of the day."]],
-  "afraid": [["Садись. Садись в машину.", "Get in. Get in the car."], ["Не оглядывайся.", "Don't look back."]],
-  "panic": [["Бегите!", "Run!"], ["Они кусаются!", "They bite!"]]
-}

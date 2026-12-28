@@ -1678,26 +1678,42 @@ func fright_off(car: String) -> void:
 const KEPT := ["broken", "gone", "_time", "_n", "_made", "_held", "_asks", "_parking", "_next_in", "_next_out", "_more", "_lines", "_struck"]
 
 
-func save() -> Dictionary:
+func unfit(from: Dictionary, exact: bool) -> String:
+	var no: String = _people._unfit(self, from, "cars", Car.new(), exact)
+	if no == "" and from.cars.any(func(c): return not _d.kinds.has(c.kind)):
+		no = "a car of no kind"
+	return no
+
+
+func save(exact := false) -> Dictionary:
 	var out := {"dice": _dice.state, "cars": all.map(func(c): return _people.copy_of(c))}
 	for k in KEPT:
 		var v = get(k)
 		out[k] = v.duplicate(true) if v is Dictionary or v is Array else v
+	if exact:
+		out.infected = _infected.duplicate(true)
 	return out
 
 
-func put_back(from: Dictionary) -> void:
+func put_back(from: Dictionary, exact := false) -> void:
 	for c in all:
-		_body.take(c.id)
+		if not exact:
+			_body.take(c.id)
 	all = []
 	cars = {}
 	_dice.state = from.dice
 	for k in KEPT:
 		var v = from[k]
 		set(k, v.duplicate(true) if v is Dictionary or v is Array else v)
+	if exact:
+		_infected = from.infected.duplicate(true)
 	for e in from.cars:
 		var c := Car.new()
 		_people.fill(c, e)
+		if exact:
+			all.append(c)
+			cars[c.id] = c
+			continue
 		if c.hero:
 			c.hero = false
 			c.driver = ""
@@ -1710,30 +1726,6 @@ func put_back(from: Dictionary) -> void:
 		_body.put(c.id, "car", c.at, c.facing, c.look)
 		if c.mode == "drive" and c.path.size() > 1:
 			_anew(c)
-
-
-## A save in the middle, as in rules/people.gd, which has to be asked first.
-func load_state(from: Dictionary) -> String:
-	var back := []
-	var ids := {}
-	for e in from.get("cars") if from.get("cars") is Array else []:
-		var c := Car.new()
-		if not e is Dictionary or not _people.fits(c, e) or ids.has(e.id) or not _d.kinds.has(e.kind):
-			return "one of the cars can't be as the save says"
-		_people.fill(c, e)
-		if not c.path.is_empty() and (c.path.size() != c.far.size() or c.path.size() != c.lim.size() or c.path.size() != c.on.size() or c.seg >= c.path.size()) or c.seg < 0 or not Array(c.on).all(func(i): return i >= -1 and i < roads.pieces.size()):
-			return "one of the cars can't drive as the save says"
-		ids[c.id] = c
-		back.append(c)
-	if not from.get("dice") is int or not KEPT.all(func(k): return typeof(from.get(k)) == typeof(get(k))) or not gone.keys().all(func(k): return from.gone.get(k) is int) or not _parking.keys().all(func(k): return from._parking.has(k)):
-		return "the traffic can't be as the save says"
-	_dice.state = from.dice
-	for k in KEPT:
-		var v = from[k]
-		set(k, v.duplicate(true) if v is Dictionary or v is Array else v)
-	all.assign(back)
-	cars = ids
-	return ""
 
 
 # --- For the scene's course ------------------------------------------------------------------------------------------

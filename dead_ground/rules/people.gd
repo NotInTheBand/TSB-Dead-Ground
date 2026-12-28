@@ -1434,17 +1434,45 @@ static func fill(o: Object, from: Dictionary) -> void:
 		o.set(k, x.duplicate(true) if x is Dictionary or x is Array else x)
 
 
-func save() -> Dictionary:
+## What is wrong with a save, "" for nothing.
+func unfit(from: Dictionary, exact: bool) -> String:
+	return _unfit(self, from, "people", Person.new(), exact)
+
+
+static func _unfit(rule, from: Dictionary, list: String, model: Object, exact: bool) -> String:
+	var shape = load("res://dead_ground/rules/shape.gd")
+	var no: String = shape.wrong(from, rule.save(exact), [list])
+	if no != "":
+		return no
+	if from[list].size() > 500:
+		return "too many"
+	var like := copy_of(model)
+	var known := {}
+	for e in from[list]:
+		no = shape.wrong(e, like)
+		if no == "" and (known.has(e.id) or e.size() != like.size()):
+			no = "twice, or with other fields"
+		if no != "":
+			return no
+		known[e.id] = true
+	return ""
+
+
+func save(exact := false) -> Dictionary:
 	var out := {"dice": _dice.state, "people": all.map(func(p): return copy_of(p))}
 	for k in KEPT:
 		var v = get(k)
 		out[k] = v.duplicate(true) if v is Dictionary or v is Array else v
+	if exact:
+		out.infected = _infected.duplicate(true)
+		out.heroes = _heroes.duplicate(true)
 	return out
 
 
-func put_back(from: Dictionary) -> void:
+## `exact`: for a match that was saved in the middle. Everything goes on in the middle of a step, and the body puts itself back.
+func put_back(from: Dictionary, exact := false) -> void:
 	for p in all:
-		if p.state != "car" and p.state != "inside":
+		if not exact and p.state != "car" and p.state != "inside":
 			_body.take(p.id)
 	all = []
 	by_id = {}
@@ -1452,11 +1480,16 @@ func put_back(from: Dictionary) -> void:
 	for k in KEPT:
 		var v = from[k]
 		set(k, v.duplicate(true) if v is Dictionary or v is Array else v)
+	if exact:
+		_infected = from.infected.duplicate(true)
+		_heroes = from.heroes.duplicate(true)
 	for e in from.people:
 		var p := Person.new()
 		fill(p, e)
 		all.append(p)
 		by_id[p.id] = p
+		if exact:
+			continue
 		if p.state == "held":
 			p.state = "up"
 		if p.state in ["up", "down"]:
@@ -1464,41 +1497,6 @@ func put_back(from: Dictionary) -> void:
 			_body.act(p.id, p.act, 0.0)
 			if p.goes:
 				_body.go(p.id, p.goal, _pace(p))
-
-
-## A save in the middle (rules/keeping.gd): all of `save`, and nobody is moved, because the body brings back its own part. "" or why not.
-func load_state(from: Dictionary) -> String:
-	var back := []
-	var ids := {}
-	for e in from.get("people") if from.get("people") is Array else []:
-		var p := Person.new()
-		if not e is Dictionary or not fits(p, e) or ids.has(e.id) or e.zone != "" and not _zones.has(e.zone):
-			return "one of the townspeople can't be as the save says"
-		fill(p, e)
-		ids[p.id] = p
-		back.append(p)
-	if not from.get("dice") is int or not KEPT.all(func(k): return typeof(from.get(k)) == typeof(get(k))) or not count.keys().all(func(k): return from.count.get(k) is int) or not _homes.keys().all(func(k): return from._homes.has(k)) or not _queues.keys().all(func(k): return from._queues.has(k)):
-		return "the town can't be as the save says"
-	_dice.state = from.dice
-	for k in KEPT:
-		var v = from[k]
-		set(k, v.duplicate(true) if v is Dictionary or v is Array else v)
-	all.assign(back)
-	by_id = ids
-	# the body was handed the looks themselves, so it notices when somebody picks something up. After a save there are two of each
-	if "bodies" in _body:
-		for p: Person in all:
-			if _body.bodies.has(p.id) and _body.bodies[p.id].look == p.look:
-				_body.bodies[p.id].look = p.look
-	return ""
-
-
-## Whether each field of `o` is there, and of its own kind.
-static func fits(o: Object, from: Dictionary) -> bool:
-	for v in o.get_property_list():
-		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and typeof(from.get(v.name)) != typeof(o.get(v.name)):
-			return false
-	return true
 
 
 # --- For the scene's course ------------------------------------------------------------------------------------------
@@ -1520,6 +1518,8 @@ func tell(who: String, what: Dictionary, near := []) -> void:
 			_go(p, _spot(p, what.walk))
 		if what.has("act") and p.state == "up":
 			p.plan = "story"
+			p.goes = false
+			_body.stop(p.id)
 			_do(p, what.act)
 		if what.get("calm", false):
 			p.fear = p.floor_
