@@ -27,6 +27,7 @@ var token := ""
 var seats: Array = []
 var mine := 0				# which of the seats is ours
 var me := ""				# id of our person
+var players: Array = []		# as world.setup got them
 var ground = null			# optional: the place, as docs/BODY.md, "Body", says it
 var over := {}
 var time := 0.0				# of the scene, as shown now
@@ -185,6 +186,9 @@ func came(bytes: PackedByteArray) -> void:
 				return
 			_round = clampi(v.round, 0, 255)
 			me = v.you
+			players = v.players
+			for p in players:
+				p.name = _shape.name_of(p.name, "Friend")
 			_loaded = false
 			stage = "match"
 			changed.emit()
@@ -263,7 +267,7 @@ func _news_came(v) -> void:
 	for e in v[1]:
 		if not _shape.fits_news(e):
 			_strange_one()
-		elif e.kind in ["no", "found"]:
+		elif e.kind in ["no", "found", "own"]:
 			_told_at_once.append(e)
 			if e.kind == "no" and _guess.get("till", 0.0) > 0.0:
 				_guess = {}

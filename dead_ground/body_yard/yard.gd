@@ -15,8 +15,12 @@ var screen
 var voices
 var sounds
 var players := []
+var me := "p1"				# our person. A friend who joined is another one
+var party					# body_yard/party.gd: who plays with us
+var lobby					# body_yard/lobby_page.gd
 var running := false
 var paused := false
+var last_news := []			# for tries that watch
 var fast := 1.0				# only for tries
 
 var _late := 0.0
@@ -49,9 +53,20 @@ func _ready() -> void:
 	top.add_child(_fps)
 	menu.started.connect(begin)
 	menu.left.connect(func():
+		party.stop()
 		_stop()
 		_behind()
 		menu.start_page())
+	party = lib.of("body_yard/party").new()
+	add_child(party)
+	party.setup(lib)
+	party.begins.connect(join)
+	party.changed.connect(_party_changed)
+	lobby = lib.of("body_yard/lobby_page").new()
+	lobby.setup(menu, party)
+	lobby.begin.connect(begin)
+	lobby.back.connect(menu.start_page)
+	menu.together.connect(lobby.ask)
 	menu.changed.connect(_settings)
 	_settings()
 	if OS.get_cmdline_user_args().has("--begin"):
@@ -95,16 +110,41 @@ func scene() -> Dictionary:
 	return lib.json("data/scenes/" + SCENE)
 
 
+## Alone, or as the host.
 func begin() -> void:
-	_stop()
-	menu.shut()
+	if party.kind == "guest":
+		return
 	var name_of: String = menu.set.name if menu.set.name != "" else "You"
-	players = [{"id": "p1", "name": name_of, "role": menu.set.role}]
+	players = party.side.players() if party.kind == "host" else [{"id": "p1", "name": name_of, "role": menu.set.role}]
+	me = "p1"
 	var s := scene()
+	_stop()
 	ground = lib.of("body_yard/ground").new()
 	ground.setup(s)
 	world = lib.of("rules/world").new()
 	world.setup(lib, ground, s, players, randi())
+	if party.kind == "host":
+		party.side.begin(world, s.id)
+	_show(s)
+
+
+## The host has begun: their rules, our ground for the own steps and for what hides what.
+func join(_scene: String) -> void:
+	var s := scene()
+	_stop()
+	world = party.side
+	me = world.me
+	ground = lib.of("body_yard/ground").new()
+	ground.setup(s)
+	world.ground = ground
+	world.loaded(s)
+	_show(s)
+
+
+func _show(s: Dictionary) -> void:
+	menu.shut()
+	lobby.shut()
+	party.driven = true
 	_picture()
 	if FileAccess.file_exists("res://dead_ground/screen/screen.gd") or ResourceLoader.exists("res://dead_ground/screen/screen.gd"):
 		screen = lib.of("screen/screen").new()
@@ -131,14 +171,33 @@ func _stop() -> void:
 		screen = null
 	world = null
 	ground = null
+	party.driven = false
+
+
+## The line to the host is gone, or the host has gone back to the room.
+func _party_changed() -> void:
+	if party.kind != "guest" or world != party.side:
+		return
+	if party.stage() != "match":
+		_stop()
+		_behind()
+		if party.stage() == "over":
+			lobby.lost()
+		else:
+			lobby.room()
 
 
 ## One tick of the rules and what the player gets to know of it.
 func _step() -> void:
 	ground.tick(TICK)
 	world.tick(TICK)
-	var view: Dictionary = world.view("p1")
-	var list: Array = world.news("p1")
+	if party.kind == "host":
+		party.side.tick(TICK)
+	var view: Dictionary = world.view(me)
+	if view.is_empty():
+		return					# joined, and the first view is still on its way
+	var list: Array = world.news(me)
+	last_news = list
 	picture.show_view(view, ground.sees)
 	picture.news(_with_names(list, view))
 	if screen != null:
@@ -146,9 +205,10 @@ func _step() -> void:
 		screen.news(list)
 	if not world.over.is_empty():
 		running = false
+		party.driven = false
 		voices.wipe()
 		_rest_screen(true)
-		menu.end_page(world.over, "p1")
+		menu.end_page(world.over, me, "" if party.kind == "guest" else "Again")
 
 
 func _with_names(list: Array, view: Dictionary) -> Array:
@@ -171,7 +231,7 @@ func wish(w: Dictionary) -> void:
 		_kept_look = w.at
 	elif w.get("do", "") in ["go", "attack", "use", "help"]:
 		_kept_look = null
-	var no: String = world.wish("p1", w)
+	var no: String = world.wish(me, w)
 	if no != "":
 		if screen != null:
 			screen.news([{"kind": "no", "text": no}])
@@ -185,15 +245,17 @@ func _process(dt: float) -> void:
 		_fps.text = "%d pictures a second" % Engine.get_frames_per_second()
 	if picture == null:
 		return
-	if running and not paused:
+	# with others the match doesn't wait for whoever takes a break
+	if running and (not paused or party.kind != ""):
 		_late = minf(_late + dt * fast, 0.25)
 		while _late >= TICK and running:
 			_late -= TICK
 			_step()
-		_steer(dt)
+		if not paused and picture.view.has("me"):
+			_steer(dt)
 	if world != null and picture != null:
 		picture.bottom = _card_top()
-		picture.frame(dt if not paused else 0.0, clampf(_late / TICK, 0.0, 1.0))
+		picture.frame(dt if not paused or party.kind != "" else 0.0, clampf(_late / TICK, 0.0, 1.0))
 
 
 func _card_top() -> float:
@@ -238,12 +300,12 @@ func _steer(dt: float) -> void:
 				_looked = at
 				_looks = true
 				_look_in = LOOK_EVERY
-				world.wish("p1", {"do": "look", "at": [snappedf(at.x, 0.01), snappedf(at.y, 0.01)]})
+				world.wish(me, {"do": "look", "at": [snappedf(at.x, 0.01), snappedf(at.y, 0.01)]})
 		elif _looks:
 			_looks = false
 			_looked = Vector2.INF
 			_look_in = LOOK_EVERY
-			world.wish("p1", {"do": "look"})		# without a place: looks where it walks
+			world.wish(me, {"do": "look"})		# without a place: looks where it walks
 	# what is under the pointer
 	if inside:
 		var hit: Dictionary = picture.pick(on)

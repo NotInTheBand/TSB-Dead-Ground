@@ -112,7 +112,10 @@ static func fits_answer(v) -> bool:
 
 
 static func fits_news(v) -> bool:
-	return v is Dictionary and v.get("kind") is String and NEWS.has(v.kind) and fits(v, NEWS[v.kind])
+	if not v is Dictionary or not v.get("kind") is String:
+		return false
+	# a kind that nobody has written down here yet: plain things only
+	return fits(v, NEWS[v.kind]) if NEWS.has(v.kind) else fits(v, "f")
 
 
 ## An id as our own files write them.

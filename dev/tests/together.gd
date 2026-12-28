@@ -10,7 +10,7 @@ var _groups := []
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
 	var only := OS.get_cmdline_user_args()
-	for t in ["_wire", "_same_view", "_room", "_street", "_smooth", "_hears_only", "_help", "_drag", "_dead", "_typed", "_handset", "_away", "_nonsense_to_host", "_nonsense_to_guest"]:
+	for t in ["_wire", "_same_view", "_room", "_street", "_square", "_smooth", "_hears_only", "_help", "_drag", "_dead", "_typed", "_handset", "_away", "_nonsense_to_host", "_nonsense_to_guest"]:
 		if only.is_empty() or t in only:
 			var began := Time.get_ticks_msec()
 			call(t)
@@ -176,6 +176,39 @@ func _street() -> void:
 	print("      to each guest, KB/s: %s, back %.2f, first view %d bytes, largest packet %d" % [each, (g.there[0].sent - up[0]) / 120000.0, first, g.back[0].most])
 	kit.ok("under 4 KB/s for each", each.max() < 4.0)
 	kit.ok("the first view is under 20 KB", first < 20000)
+	kit.ok("nothing refused", g.host.told.refused == 0 and g.guests.all(func(q): return q._strange == 0))
+
+
+## The same among people and cars, the most that there is to tell.
+func _square() -> void:
+	var g = load(Group).new()
+	_groups.append(g)
+	g.town = true
+	kit.ok("everybody gets in", g.setup(kit, kit.lib.json("data/scenes/square_try"), ["driver", "medic", "scout", "signaller"], 2, {"delay": 0.04, "loss": 0.02}))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var before: Array = g.back.map(func(l): return l.sent)
+	var most := 0
+	var size: Array = g.scene.size
+	var began := Time.get_ticks_msec()
+	for k in 1200:
+		for n in 3:
+			if rng.randf() < 0.05:
+				g.guests[n].wish("", {"do": "go", "at": [rng.randf_range(size[0], size[2]) * 0.4, rng.randf_range(size[1], size[3]) * 0.4], "run": rng.randf() < 0.3})
+			if rng.randf() < 0.2:
+				g.guests[n].wish("", {"do": "look", "at": [rng.randf_range(size[0], size[2]) * 0.3, rng.randf_range(size[1], size[3]) * 0.3]})
+		for h in g.w.s.heroes.values():
+			h.health = 100.0
+		if k == 700:
+			for i in 6:
+				g.w.infected.add(g.w, {"id": "x%d" % i, "kind": "stander", "at": Vector2(i, 3), "facing": 0.0, "look": {}})
+		g.step()
+		for q in g.guests:
+			most = maxi(most, q.view("").seen.size())
+			q.news("")
+	var each: Array = g.back.map(func(l): return snappedf((l.sent - before[g.back.find(l)]) / 60000.0, 0.01))
+	print("      among people and cars, KB/s: %s, up to %d in sight, largest packet %d, a step of all four takes %.1f ms" % [each, most, g.back[0].most, (Time.get_ticks_msec() - began) / 1200.0])
+	kit.ok("under 4 KB/s for each", each.max() < 4.0)
 	kit.ok("nothing refused", g.host.told.refused == 0 and g.guests.all(func(q): return q._strange == 0))
 
 

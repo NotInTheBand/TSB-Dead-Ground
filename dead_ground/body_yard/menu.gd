@@ -4,6 +4,7 @@ extends Control
 signal started
 signal changed			# a switch that counts at once: text size, whole screen
 signal left
+signal together			# the page for playing with others (lobby_page.gd)
 
 const FILE := "user://yard.json"
 const PLATE := Color("#0e1213")
@@ -173,6 +174,9 @@ func start_page() -> void:
 	_first = _button("Begin", true, func():
 		save()
 		started.emit(), _in)
+	_button("Play together", false, func():
+		save()
+		together.emit(), _in)
 	_first.grab_focus.call_deferred()
 
 
@@ -192,8 +196,9 @@ func pause_page(go_on: Callable) -> void:
 
 
 ## `over`: as the rules say it at the end.
-func end_page(over: Dictionary, me: String) -> void:
-	_again = end_page.bind(over, me)
+## `again`: what the first button says. "" for whoever has to wait for the host.
+func end_page(over: Dictionary, me: String, again := "Again") -> void:
+	_again = end_page.bind(over, me, again)
 	_begin(560)
 	var c: Dictionary = over.get("count", {})
 	_say("ROLL CALL" if over.get("how", "") == "through" else "NOBODY ANSWERED", 32)
@@ -214,7 +219,10 @@ func end_page(over: Dictionary, me: String) -> void:
 		_say(l[0], 17, SOFT, row)
 		var v := _say(l[1], 17, INK, row)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_button("Again", true, func(): started.emit(), _in).grab_focus.call_deferred()
+	if again != "":
+		_button(again, true, func(): started.emit(), _in).grab_focus.call_deferred()
+	else:
+		_say("The host decides whether it begins again.", 15, SOFT)
 	_button("To the first page", false, func(): left.emit(), _in)
 
 

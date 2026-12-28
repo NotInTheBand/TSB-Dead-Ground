@@ -11,6 +11,7 @@ var back: Array = []		# lines to the guests
 var grounds: Array = []
 var w						# the host's world
 var scene := {}
+var town := false			# with people and cars
 
 
 func setup(kit_, scene_: Dictionary, roles: Array, seed_ := 1, line := {}) -> bool:
@@ -61,8 +62,12 @@ func add(name_: String, role: String, line: Dictionary, seed_: int, token := "")
 func _world(seed_: int):
 	var body = kit.lib.of("body_yard/ground").new()
 	body.setup(scene)
+	if town:
+		body.wheels = kit.lib.of("body_yard/wheels")
 	var world = kit.lib.of("rules/world").new()
 	world.setup(kit.lib, body, scene, host.players(), seed_)
+	if town:
+		kit.lib.of("rules/town").new().setup(world, seed_)
 	return world
 
 
