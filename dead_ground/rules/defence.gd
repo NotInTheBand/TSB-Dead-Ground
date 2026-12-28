@@ -55,7 +55,7 @@ func save() -> Dictionary:
 
 
 func unfit(_from: Dictionary, s: Dictionary) -> String:
-	var shape = load("res://dead_ground/rules/shape.gd")
+	var shape = _w.lib.of("rules/shape")
 	var no: String = shape.wrong(s.get("defence"), _w.s.defence)
 	if no == "":
 		no = shape.each(s.defence.sides, _w.s.defence.sides.values()[0], _w.s.defence.sides.keys())

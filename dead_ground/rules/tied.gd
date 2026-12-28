@@ -26,7 +26,7 @@ func save() -> Dictionary:
 
 
 func unfit(_from: Dictionary, s: Dictionary) -> String:
-	var no: String = load("res://dead_ground/rules/shape.gd").wrong(s.get("tied"), _w.s.tied)
+	var no: String = _w.lib.of("rules/shape").wrong(s.get("tied"), _w.s.tied)
 	return no if no != "" or s.tied.is in ["looks", "calls", "torch", "ended"] else "somebody tied who does something unknown"
 
 

@@ -7,7 +7,7 @@ extends RefCounted
 const KIND := "town"
 const HEAR := ["engine"]         # too many for the players' news. They see and hear the car itself
 
-var Shape = load("res://dead_ground/rules/shape.gd")
+var Shape
 var people
 var traffic
 
@@ -26,6 +26,7 @@ var _state                       # the world's state itself, to notice when it w
 
 func setup(w, seed_: int, kept := {}) -> void:
 	_w = w
+	Shape = w.lib.of("rules/shape")
 	_parts = {
 		"body": w.body,
 		"noise": func(kind, at, loud, by): w.noise.make(w, kind, at, loud, by, not kind in HEAR),

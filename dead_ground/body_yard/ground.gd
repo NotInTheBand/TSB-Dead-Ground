@@ -40,6 +40,7 @@ class OurBody:
 	var restless := 1.0             # seconds in which they still make room for others, though they stand
 
 
+static var library              # lib.gd, which puts itself here
 var wheels: GDScript = null     # lib.of("body_yard/wheels"), handed over before cars are put here
 var scene := {}
 var bodies := {}            # id -> OurBody
@@ -442,7 +443,7 @@ func save() -> Dictionary:
 
 
 func unfit(from) -> String:
-	var shape = load("res://dead_ground/rules/shape.gd")
+	var shape = library.of("rules/shape")
 	var no: String = shape.wrong(from, save(), ["bodies"])
 	if no == "" and (from.doors.keys() != _doors.keys() or not from.doors.values().all(func(x): return x is bool) or from.bodies.size() > 3000):
 		no = "other doors"

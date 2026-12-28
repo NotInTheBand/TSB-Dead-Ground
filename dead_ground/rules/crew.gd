@@ -149,7 +149,7 @@ func save() -> Dictionary:
 
 
 func unfit(from: Dictionary, s: Dictionary) -> String:
-	var shape = load("res://dead_ground/rules/shape.gd")
+	var shape = _w.lib.of("rules/shape")
 	var no: String = shape.wrong(from, save())
 	if no == "":
 		no = shape.wrong(s.get("crew"), _w.s.crew)
