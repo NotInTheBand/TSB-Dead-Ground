@@ -143,7 +143,7 @@ func join(_scene: String) -> void:
 
 func _show(s: Dictionary) -> void:
 	menu.shut()
-	menu.others = party.kind != ""
+	menu.others = party.is_shared()
 	lobby.shut()
 	party.driven = true
 	_picture()
@@ -247,7 +247,7 @@ func _process(dt: float) -> void:
 	if picture == null:
 		return
 	# with others the match doesn't wait for whoever takes a break
-	if running and (not paused or party.kind != ""):
+	if running and (not paused or party.is_shared()):
 		_late = minf(_late + dt * fast, 0.25)
 		while _late >= TICK and running:
 			_late -= TICK
@@ -256,7 +256,7 @@ func _process(dt: float) -> void:
 			_steer(dt)
 	if world != null and picture != null:
 		picture.bottom = _card_top()
-		picture.frame(dt if not paused or party.kind != "" else 0.0, clampf(_late / TICK, 0.0, 1.0))
+		picture.frame(dt if not paused or party.is_shared() else 0.0, clampf(_late / TICK, 0.0, 1.0))
 
 
 func _card_top() -> float:

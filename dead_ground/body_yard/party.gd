@@ -83,6 +83,11 @@ func stop() -> void:
 	_host_is = 0
 
 
+## Whether somebody else is in it, too, so that nobody can make it stand still.
+func is_shared() -> bool:
+	return kind == "guest" or kind == "host" and side.seats.size() > 1
+
+
 func seats() -> Array:
 	return side.seats if side != null else []
 
