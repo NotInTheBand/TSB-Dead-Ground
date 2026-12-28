@@ -33,7 +33,8 @@ const WORDS := ["at", "facing", "seen", "me", "time", "act", "state", "friends",
 	"noise", "say", "who", "step", "groan", "voice", "call", "shot", "to", "blood", "by", "hard", "no", "typed", "found", "goal", "back", "safe", "throw", "break", "radio", "under", "shout", "shuffle", "door", "beat", "go", "use", "attack", "hold", "help", "do", "n", "pocket", "drop", "swap", "choose", "keep",
 	"move", "take", "ride", "drive", "quiet", "off", "clothes", "sits", "sheet", "blanket", "tin", "model", "coat", "hat", "paint", "long", "mood", "carries", "speed", "engine", "alarm", "horn", "players", "brakes", "drives", "starting", "fuel", "seats", "limps",
 	"driver", "medic", "scout", "signaller", "Nothing here", "Nobody is down", "Your bag is empty", "No car here", "You are down", "Something has hold of you", "You are dead", "tired", "wounded", "bandaged", "overshoes", "pistol", "spade", "stim", "dressing", "bottle",
-	"ready", "here", "seat", "token", "game", "wire", "print", "round", "you", "again", "running"]
+	"ready", "here", "seat", "token", "game", "wire", "print", "round", "you", "again", "running",
+	"tracks", "points", "all", "steps", "drag", "even", "snow", "x", "z", "width", "ear", "harm", "bags", "wrecked", "lamp"]
 
 var bad := false			# what was read last made no sense
 
