@@ -21,6 +21,8 @@ var goes := {}			# spot -> what stands there until somebody takes it
 var props := {}			# id: node
 var big := []			# what hides itself: {node, at, points, most, reach}
 
+var beyond				# body_yard/beyond.gd: the land behind the last wall
+
 var _dice := RandomNumberGenerator.new()
 var _stuff
 
@@ -32,6 +34,8 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 	_stuff.K = K
 	_dice.seed = hash(scene.id)
 	_noise()
+	beyond = lib.of("body_yard/beyond").new()
+	beyond.make(self, scene, K, _stuff)
 	_ground(scene)
 	_houses = scene.get("buildings", [])
 	for b in scene.get("buildings", []):
@@ -105,6 +109,8 @@ func _plate(kind: String, r: Array, y: float, inside := false) -> void:
 	paint.set_shader_parameter("kind", how[0])
 	paint.set_shader_parameter("tint", how[1])
 	paint.set_shader_parameter("inside", inside)
+	paint.set_shader_parameter("beyond", beyond.picture)
+	paint.set_shader_parameter("beyond_area", Vector4(beyond.area.position.x, beyond.area.position.y, beyond.area.size.x, beyond.area.size.y))
 	paint.set_shader_parameter("box", Vector4(r[0], r[1], r[2], r[3]))
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -492,7 +498,7 @@ func frame(dt: float, time: float, sight) -> void:
 	if sight != null:
 		for b in big:
 			var to := 0.3
-			if b.at.distance_to(sight.at) < sight.far + 6.0:
+			if sight.may_reach(Rect2(b.at, Vector2.ZERO).grow(6.0)):
 				for p in b.points:
 					if sight.has(p, 0.12):
 						to = b.most
@@ -510,7 +516,7 @@ func frame(dt: float, time: float, sight) -> void:
 
 
 func _was_seen(r: Rect2, sight) -> bool:
-	if r.grow(sight.far).has_point(sight.at):
+	if sight.may_reach(r):
 		for t in [0.08, 0.5, 0.92]:
 			for p in [Vector2(r.position.x, lerpf(r.position.y, r.end.y, t)), Vector2(r.end.x, lerpf(r.position.y, r.end.y, t)),
 					Vector2(lerpf(r.position.x, r.end.x, t), r.position.y), Vector2(lerpf(r.position.x, r.end.x, t), r.end.y)]:

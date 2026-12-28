@@ -123,11 +123,9 @@ void fragment() {
 	if (shade > 0.001) {
 		live = 1.0 - shade;
 	} else if (reach >= 0.0) {
-		live = sight_live(at.xz, reach);
 		// a wall is only seen from the side it faces
-		if (!lies && one_sided > 0.5 && sight_how.z > 0.5) {
-			live *= smoothstep(-0.02, 0.08, dot(normalize(sight_me.xy - at.xz), n.xz));
-		}
+		float nearest;
+		live = sight_all(at.xz, reach, !lies && one_sided > 0.5 ? n.xz : vec2(0.0), nearest);
 		live *= 1.0 - known_all;
 		known = max(known_all, max(sight_seen_before(at.xz + n.xz * 0.45), sight_seen_before(at.xz)));
 	}

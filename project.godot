@@ -37,6 +37,10 @@ sight_rays={
 "type": "sampler2D",
 "value": ""
 }
+sight_eyes={
+"type": "sampler2D",
+"value": ""
+}
 sight_known={
 "type": "sampler2D",
 "value": ""
