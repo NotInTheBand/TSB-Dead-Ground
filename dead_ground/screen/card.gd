@@ -17,7 +17,7 @@ func show(fresh: bool) -> void:
 	var me: Dictionary = s.me
 	var look = s.look
 	var now := [me.get("name"), me.get("role"), me.get("traits"), roundi(look.num(me, "health")), me.get("most"), me.get("wounds"), snappedf(look.num(me, "breath", 1.0), 0.02),
-		me.get("state"), ceili(look.num(me, "left")), me.get("conditions"), me.get("weapon"), me.get("other"), me.get("car"), me.get("ability"), s.stim_at(), s.hurt, s.asking == "ability", p.hovered == "ability"]
+		me.get("state"), ceili(look.num(me, "left")), me.get("conditions"), me.get("weapon"), me.get("other"), me.get("car"), me.get("ability"), s.stim_at(), s.hurt, s.me_chosen, s.chosen.is_empty(), s.asking == "ability", p.hovered == "ability"]
 	if not fresh and now == _last:
 		return
 	_last = now.duplicate(true)
@@ -49,6 +49,12 @@ func _fill() -> void:
 		p.icon("sign-lost" if dead else "sign-down", cx + P + roundi((m.face - d) / 2.0), fy + fh - d - 8, d, look.DOWN)
 	if s.hurt or state == "grabbed":
 		p.frame(cx + P, fy, m.face, fh, look.DOWN, 4)
+	elif s.me_chosen:
+		p.frame(cx + P, fy, m.face, fh, look.CAN, 2)
+	if not s.me_chosen:			# an order would go to somebody else, or to nobody
+		var says: String = look.say("card.nobody" if s.chosen.is_empty() else "card.not_chosen")
+		p.block(cx + P, fy, m.face, m.LS + 6, look.INK)
+		p.text("chosen", cx + P + 2, fy + 3, m.face - 4, m.LS, says, m.small, {"bold": true, "a": "center", "c": look.WARN})
 	p.spot("face", cx + P, fy, m.face, fh)
 
 	# name and role
@@ -328,7 +334,8 @@ func _pressed(id: String, button: int) -> void:
 		"other": s.swap()
 		"weapon": s.open_ways()
 		"ability": s.ability()
-		"face", "traits": s.show_traits()
+		"face": s.press_face()
+		"traits": s.show_traits()
 		"help.shot": s.use_pocket(s.stim_at())
 		"help.call": s.order("call")
 		"help.crawl": s.order("move")

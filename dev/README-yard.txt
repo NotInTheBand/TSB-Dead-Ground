@@ -13,20 +13,27 @@ You see only what your person looks at. The rest stays as you last saw it, in sh
 Noise wakes them. The living breathe in the cold, and the dead don't.
 Our test player, who never stops to think, takes 5 minutes for it.
 
+EASY, NORMAL, HARD
+On the first page, and in a break (Esc). Begin with Easy.
+
 KEYS (F1 shows them in the program, too)
 Pointer            your person looks there
-Right click        walk, hit, search, open, take: whatever you click
+Right click        walk, hit, search, open, take: whatever you click. Held: walk after the pointer
 Twice, or Shift    run. It is loud
+Left click         choose who gets your orders: your person, or somebody you hired. A box chooses several, Shift one more
+Double left click  the camera follows that one
 F                  hit or shoot. Held: again and again, to get free
 Tab                the other weapon
-E, T, X            take or search, use, help up. It stands beside the thing
+C, T, X            take or search, use, help up. A right click does the same
 J, Enter           call out, say something
 Z                  quiet: slow, and hardly anybody hears you
+L                  your torch, if you have one
 N                  what only your person can do
 1 to 6             use what is in that pocket
-H, R               stay, and look somewhere until you say otherwise
-W A S D, wheel     the camera: move, nearer, farther
-Space              back to your person
+M, H, R            move, stay, and look somewhere until you say otherwise
+W A S D, wheel     the camera: move, nearer, farther. It stays where you leave it
+Q, E               turn the camera left and right
+Space              the camera follows again
 F11, Esc           whole screen, a break
 F3                 pictures a second
 

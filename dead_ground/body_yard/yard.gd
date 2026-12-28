@@ -4,6 +4,8 @@ extends Node
 
 const TICK := 0.05
 const LOOK_EVERY := 0.1		# seconds between two looks at the most
+const WALK_EVERY := 0.15	# the same for walking after the pointer while the right button is held
+const TURNS := 1.7			# how fast Q and E turn the camera, in radians a second
 
 var lib
 var menu
@@ -24,6 +26,7 @@ var party					# body_yard/party.gd: who plays with us
 var lobby					# body_yard/lobby_page.gd
 var running := false
 var paused := false
+var hand					# screen/hand.gd: who is chosen, whom the camera follows, who gets an order
 var last_news := []			# for tries that watch
 var fast := 1.0				# only for tries
 
@@ -35,15 +38,38 @@ var _kept_look = null
 var _last_click := -10.0
 var _last_at := Vector2.ZERO
 var _over: CanvasLayer
-var _drag := Vector2.INF
+var _drag := Vector2.INF	# where the left button went down on the ground
+var _drag_more := false
+var _box: Panel				# the frame that chooses several
+var _click_id := ""			# the last left click, for a double one
+var _click_when := -10.0
+var _click_on := Vector2.ZERO
+var _walk_held := false		# the right button went down on bare ground and is still held
+var _walk_run := false
+var _walk_in := 0.0
+var _walk_to := Vector2.INF
+var _turning := 0.0
+var _was_dead := false
 var _fps: Label
 
 
 func _ready() -> void:
 	lib = load("res://dead_ground/lib.gd").new()
 	sounds = lib.of("body_yard/sounds").new()
+	hand = lib.of("screen/hand").new()
 	_over = CanvasLayer.new()
 	add_child(_over)
+	_box = Panel.new()
+	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color("#7cc0ff", 0.12)
+	frame.border_color = Color("#a8d6ff")
+	frame.set_border_width_all(2)
+	frame.shadow_color = Color(0, 0, 0, 0.6)
+	frame.shadow_size = 2
+	_box.add_theme_stylebox_override("panel", frame)
+	_box.visible = false
+	_over.add_child(_box)
 	marks = lib.of("body_yard/marks").new()
 	_over.add_child(marks)
 	beside = lib.of("body_yard/beside").new()
@@ -55,6 +81,14 @@ func _ready() -> void:
 	plates = lib.of("body_yard/crew_screen").new()
 	_over.add_child(plates)
 	plates.wished.connect(wish)
+	plates.chosen.connect(func(ids: Array):
+		hand.click("")
+		for id in ids:
+			hand.click(id, true)
+		_show_chosen())
+	plates.followed.connect(func(id: String):
+		hand.double(id)
+		_show_chosen())
 	var top := CanvasLayer.new()
 	top.layer = 5
 	add_child(top)
@@ -83,6 +117,7 @@ func _ready() -> void:
 	lobby.back.connect(menu.start_page)
 	menu.together.connect(lobby.ask)
 	menu.changed.connect(_settings)
+	menu.level_wanted.connect(func(to: String): if running: world.wish(me, {"do": "level", "to": to}))
 	_settings()
 	if OS.get_cmdline_user_args().has("--begin"):
 		begin()
@@ -96,7 +131,8 @@ func _behind() -> void:
 	scenes.playing = scenes.FIRST
 	_picture()
 	picture.sight.show_all(true)
-	picture.focus = Vector2(4, 62)
+	picture.go_to(Vector2(4, 62))
+	picture.focus = picture.spot
 	picture.zoom = 44.0
 	picture._move_camera(0.0, Vector2(4, 62))
 
@@ -114,6 +150,7 @@ func _settings() -> void:
 	voices.text_size = menu.set.text / 100.0
 	if screen != null:
 		screen.set_text(menu.set.text)
+		screen.fold_orders(not menu.set.orders)
 
 
 func _picture() -> void:
@@ -146,11 +183,18 @@ func begin() -> void:
 	ground.wheels = lib.of("body_yard/wheels")
 	ground.setup(s)
 	world = lib.of("rules/world").new()
-	world.setup(lib, ground, s, players, randi())
+	if _takes(world, "setup", 6):
+		world.setup(lib, ground, s, players, randi(), menu.set.level)
+	else:
+		world.setup(lib, ground, s, players, randi())
 	scenes.fill(lib, world, randi())
 	if party.kind == "host":
 		party.side.begin(world, s.id)
 	_show(s)
+
+
+static func _takes(what: Object, name_of: String, n: int) -> bool:
+	return what.get_method_list().any(func(m): return m.name == name_of and m.args.size() >= n)
 
 
 ## The host has begun: their rules, our ground for the own steps and for what hides what.
@@ -170,6 +214,11 @@ func join(which: String) -> void:
 func _show(s: Dictionary) -> void:
 	menu.shut()
 	menu.others = party.is_shared()
+	menu.guest = party.kind == "guest"
+	hand.begin(me)
+	_was_dead = false
+	_drag = Vector2.INF
+	_walk_held = false
 	lobby.shut()
 	party.driven = true
 	_picture()
@@ -180,9 +229,16 @@ func _show(s: Dictionary) -> void:
 		screen.set_text(menu.set.text)
 		screen.set_scene(s)
 		screen.wished.connect(wish)
+		screen.fold_orders(not menu.set.orders)
+		screen.folded.connect(func(yes: bool):
+			menu.set.orders = not yes
+			menu.save())
+		screen.face_pressed.connect(_choose_me)
 		voices.faces = screen.face_of
 		if screen.has_signal("map_pressed"):
-			screen.map_pressed.connect(func(at: Vector2): picture.pan = at - picture._me.b)
+			screen.map_pressed.connect(func(at: Vector2):
+				hand.freed()
+				picture.go_to(at))
 	first.third = scenes.third()
 	plates.setup(lib, s, lib.json("data/scenes/%s.words" % s.id))
 	running = true
@@ -236,10 +292,16 @@ func _step() -> void:
 	last_news = list
 	picture.show_view(view, ground.sees)
 	picture.news(_with_names(list, view))
+	var state: String = view.me.state
+	if _was_dead and state == "up" or list.any(func(n): return n.get("kind", "") == "back"):
+		hand.begin(me)		# back at a stove
+	_was_dead = state == "dead"
+	hand.own([me] + view.me.get("men", []).map(func(m): return m.id))
 	if screen != null:
+		_show_chosen()
 		screen.show_view(view)
 		screen.news(list)
-		first.hear(view, list, screen.key_name("take"), TICK)
+		first.hear(view, list, TICK)
 		first.place(_card_top(), menu.set.text / 100.0)
 		plates.show_view(view, me, world.players[0].id if "players" in world else "p1")
 		plates.place(_card_top(), menu.set.text / 100.0)
@@ -269,20 +331,55 @@ func _with_names(list: Array, view: Dictionary) -> Array:
 func wish(w: Dictionary) -> void:
 	if not running:
 		return
-	if w.get("do", "") == "look" and w.get("keep", false):
+	w = hand.order(w)
+	if w.is_empty():
+		picture.rings.blink()
+		_tell("Nobody chosen. Click your person, or press Space.")
+		return
+	var mine: bool = hand.is_me_chosen()
+	if not mine and w.get("do", "") in ["go", "attack", "use", "help", "look"]:
+		pass				# our own person goes on with what they do
+	elif w.get("do", "") == "look" and w.get("keep", false):
 		# an order: go on looking there, whatever the pointer does, until something else is wanted
 		_kept_look = w.at
 	elif w.get("do", "") in ["go", "attack", "use", "help"]:
 		_kept_look = null
 	var no: String = world.wish(me, w)
 	if no != "":
-		if screen != null:
-			screen.news([{"kind": "no", "text": no}])
-	elif w.get("do", "") == "go":
+		_tell(no)
+	elif w.get("do", "") == "go" and not _walk_held:
 		sounds.moment("press")
 
 
+func _tell(text: String) -> void:
+	if screen != null:
+		screen.news([{"kind": "no", "text": text}])
+
+
+## Rings, plates and card say who is chosen, and the camera whom it follows.
+func _show_chosen() -> void:
+	picture.follows = hand.follows
+	picture.rings.show_own(hand.mine, hand.chosen)
+	plates.show_chosen(hand.chosen)
+	if screen != null:
+		var names := {me: ""}
+		for m in picture.view.get("me", {}).get("men", []):
+			names[m.id] = m.name
+		screen.show_chosen(hand.chosen.map(func(id): return names.get(id, "")), hand.is_me_chosen())
+
+
+## A press on the face on the card, twice: follow.
+func _choose_me(twice: bool) -> void:
+	if twice:
+		hand.double(me)
+	else:
+		hand.click(me)
+	_show_chosen()
+
+
 func _process(dt: float) -> void:
+	if screen != null and running and picture != null and picture.view.has("me"):
+		screen.map.show_camera(picture.in_picture())
 	_fps.visible = Input.is_key_pressed(KEY_F3)
 	if _fps.visible:
 		_fps.text = "%d pictures a second" % Engine.get_frames_per_second()
@@ -354,24 +451,30 @@ func _over_beside(at: Vector2) -> bool:
 func _steer(dt: float) -> void:
 	var win := get_viewport().get_visible_rect().size
 	var on := get_viewport().get_mouse_position()
-	# the camera
+	# the camera. Only the player moves it: by these, and by choosing whom it follows
 	var way := Vector2.ZERO
+	var turn := 0.0
 	if get_viewport().gui_get_focus_owner() == null:
 		way.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 		way.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
-		if Input.is_physical_key_pressed(KEY_SPACE):
-			picture.centre()
+		turn = float(Input.is_physical_key_pressed(KEY_Q)) - float(Input.is_physical_key_pressed(KEY_E))
+	_turning = lerpf(_turning, turn, 1.0 - exp(-dt * 14.0))
+	if absf(_turning) > 0.01:
+		picture.yaw = wrapf(picture.yaw + _turning * TURNS * dt, -PI, PI)
+	if turn != 0.0 or way != Vector2.ZERO:
+		first.moved = true
 	if menu.set.edge and get_window().has_focus():
 		way += Vector2(float(on.x > win.x - 4) - float(on.x < 4), float(on.y > win.y - 4) - float(on.y < 4))
 	if way != Vector2.ZERO:
-		picture.pan = (picture.pan + way.normalized() * dt * picture.zoom * 0.75).limit_length(70.0)
+		hand.freed()
+		picture.go_to(picture.spot + picture.from_screen(way.normalized() * dt * picture.zoom * 0.85))
 	var inside := Rect2(Vector2.ZERO, win).has_point(on) and not _over_plate(on)
-	var pointer: bool = menu.set.steer == "pointer" or Input.is_key_pressed(KEY_CTRL)
-	if inside and pointer and menu.set.lean and picture.pan == Vector2.ZERO:
-		var off := (on - win * 0.5) / win.y
-		picture.lead = picture.lead.lerp((off * picture.zoom * 0.4).limit_length(picture.zoom * 0.22), 1.0 - exp(-dt * 3.0))
-	elif not menu.set.lean or not pointer:
-		picture.lead = picture.lead.lerp(Vector2.ZERO, 1.0 - exp(-dt * 3.0))
+	var pointer: bool = hand.looks() and (menu.set.steer == "pointer" or Input.is_key_pressed(KEY_CTRL))
+	var lean := Vector2.ZERO
+	if menu.set.leans and hand.follows != "" and pointer:
+		lean = picture.lead if not inside else picture.from_screen(((on - win * 0.5) / win.y * picture.zoom * 0.4).limit_length(picture.zoom * 0.22))
+	picture.lead = picture.lead.lerp(lean, 1.0 - exp(-dt * 3.0))
+	_hold_buttons(dt, on, inside)
 	# the look
 	_look_in -= dt
 	if _look_in <= 0.0:
@@ -395,6 +498,46 @@ func _steer(dt: float) -> void:
 		voices.hint(_label_of(hit), on)
 	else:
 		voices.hint("", on)
+
+
+## The left button chooses, one by a click or several by a box. The right one held: walk on after the pointer.
+func _hold_buttons(dt: float, on: Vector2, inside: bool) -> void:
+	if _drag != Vector2.INF:
+		var held := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var large := on.distance_to(_drag) > 10.0
+		var box := Rect2(_drag, Vector2.ZERO).expand(on)
+		_box.visible = held and large
+		_box.position = box.position
+		_box.size = box.size
+		if not held:
+			if large:
+				hand.box(picture.own_in(box, hand.mine), _drag_more)
+				_show_chosen()
+			else:
+				_left(_drag, _drag_more)
+			_drag = Vector2.INF
+	if _walk_held:
+		_walk_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		_walk_in -= dt
+		if _walk_held and _walk_in <= 0.0 and inside:
+			var to: Vector2 = picture.ground_at(on)
+			if to.distance_to(_walk_to) > 0.4 and not hand.chosen.is_empty():
+				_walk_to = to
+				_walk_in = WALK_EVERY
+				wish({"do": "go", "at": [snappedf(to.x, 0.01), snappedf(to.y, 0.01)], "run": _walk_run})
+
+
+func _left(on: Vector2, more: bool) -> void:
+	var id: String = picture.own_at(on, hand.mine)
+	var now := Time.get_ticks_msec() / 1000.0
+	if id != "" and id == _click_id and now - _click_when < 0.4 and on.distance_to(_click_on) < 40.0:
+		hand.double(id)
+	else:
+		hand.click(id, more)
+	_click_id = id
+	_click_when = now
+	_click_on = on
+	_show_chosen()
 
 
 func _label_of(hit: Dictionary) -> String:
@@ -469,12 +612,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				if screen != null and screen.asking != "" and not _over_plate(event.position):
 					var hit: Dictionary = picture.pick(event.position)
 					screen.place_given(picture.ground_at(event.position), hit.get("id", ""))
+				elif not paused and not _over_plate(event.position):
+					_drag = event.position
+					_drag_more = event.shift_pressed
 			MOUSE_BUTTON_RIGHT:
 				if not paused and not _over_plate(event.position):
 					_right(event.position, event.shift_pressed)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE:
-			picture.centre()
+			hand.back()
+			_show_chosen()
 		elif event.keycode == KEY_ESCAPE:
 			_pause(true)
 			get_viewport().set_input_as_handled()
@@ -503,21 +650,38 @@ func _right(on: Vector2, shift: bool) -> void:
 	var twice := now - _last_click < 0.35 and on.distance_to(_last_at) < 14.0
 	_last_click = now
 	_last_at = on
-	match hit.get("type", ""):
+	var kind: String = hit.get("type", "")
+	if hand.chosen.is_empty():
+		wish({"do": "go", "at": [at.x, at.y]})		# says that nobody is chosen
+		return
+	# a right click on one's own person: the chosen men come along again
+	if not hand.is_me_chosen() and picture.own_at(on, [me]) == me:
+		wish({"do": "follow"})
+		return
+	match kind:
 		"infected":
 			picture.effects.clicked(hit.at, Color("#e08a5a"))
 			wish({"do": "attack", "target": hit.id})
 			return
 		"spot", "thing", "door":
 			picture.effects.clicked(hit.at, Color("#e6dfb8"))
-			wish({"do": "use", "target": hit.id, "how": ""})
+			if hand.is_me_chosen():
+				wish({"do": "use", "target": hit.id, "how": ""})
+			else:			# hired men open and search nothing. They go there
+				wish({"do": "go", "at": [snappedf(hit.at.x, 0.01), snappedf(hit.at.y, 0.01)], "run": shift or twice})
 			return
 		"hero":
 			for f in picture.view.friends:
 				if f.id == hit.id and f.state == "down":
 					wish({"do": "help", "target": hit.id})
 					return
+		_:
+			if hit.get("verb", "") == "talk" and hand.is_me_chosen():
+				wish({"do": "use", "target": hit.id, "how": ""})
+				return
 	picture.effects.clicked(at, Color("#6fb0ff"))
 	wish({"do": "go", "at": [snappedf(at.x, 0.01), snappedf(at.y, 0.01)], "run": shift or twice})
-	if picture.pan != Vector2.ZERO:
-		picture.pan = Vector2.ZERO
+	_walk_held = true
+	_walk_run = shift or twice
+	_walk_in = 0.25			# a click is a click, only a held button leads
+	_walk_to = at

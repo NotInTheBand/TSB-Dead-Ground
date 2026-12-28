@@ -5,6 +5,8 @@ extends Control
 ##   covers(at)    picked()    wished(wish)
 
 signal wished(wish: Dictionary)
+signal chosen(ids: Array)		# by their plates
+signal followed(id: String)		# a double click on one
 
 const CARRIES := {"rounds": "Ammunition for the wire", "pot": "A pot of soup", "wire_roll": "A roll of wire", "belt": "The belt for the generator", "rucksack": "A rucksack"}
 ## What stands below the plates of the men: [button, order]
@@ -55,6 +57,8 @@ func setup(lib, scene: Dictionary, words: Dictionary) -> void:
 		for id in crew_words.names:
 			men.names[id] = crew_words.names[id][1] if crew_words.names[id] is Array else crew_words.names[id]
 		left.add_child(men)
+		men.chosen.connect(func(ids: Array): chosen.emit(ids))
+		men.followed.connect(func(id: String): followed.emit(id))
 		orders = HBoxContainer.new()
 		orders.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for o in ORDERS:
@@ -81,6 +85,13 @@ func setup(lib, scene: Dictionary, words: Dictionary) -> void:
 	_post = scene.get("defence", {})
 	_sides = words.get("defence", {}).get("sides", {})
 	_signs = []
+
+
+## Whoever was chosen anywhere, such as by a box on the ground.
+func show_chosen(ids: Array) -> void:
+	if men != null:
+		men.show_picked(ids)
+		orders.visible = not men.picked.is_empty()
 
 
 ## Hired men who are chosen on their plates.

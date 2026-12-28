@@ -153,8 +153,8 @@ func _keys() -> void:
 	key(KEY_X)
 	same("X helps the only one who is down", wishes, [{"do": "help", "target": "p2"}])
 	view("hand")
-	key(KEY_E)
-	same("E searches", wishes, [{"do": "use", "target": "s1", "how": "search"}])
+	key(KEY_C)
+	same("C searches", wishes, [{"do": "use", "target": "s1", "how": "search"}])
 	key(KEY_T)
 	same("T is the first of the other verbs", wishes, [{"do": "use", "target": "s1", "how": "force"}])
 	key(KEY_T, true)
@@ -177,7 +177,7 @@ func _keys() -> void:
 	same("and the place is the same", wishes, [{"do": "stance", "to": "walk"}])
 	screen.key_names = {}
 	screen._names.clear()
-	for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SPACE]:
+	for k in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_SPACE]:
 		key(k)
 		same("%s is for the camera" % OS.get_keycode_string(k), wishes, [])
 
@@ -185,8 +185,8 @@ func _keys() -> void:
 func _places() -> void:
 	view("normal")
 	asked.clear()
-	key(KEY_Q)
-	same("Q asks where to", [screen.asking, asked, wishes], ["move", ["move"], []])
+	key(KEY_M)
+	same("M asks where to", [screen.asking, asked, wishes], ["move", ["move"], []])
 	screen.place_given(Vector2(3, 4.5))
 	same("and goes there", wishes, [{"do": "go", "run": false, "at": [3.0, 4.5]}])
 	same("then it's over", [screen.asking, asked], ["", ["move", ""]])
@@ -201,7 +201,7 @@ func _places() -> void:
 	same("Use wants something, not the ground", [wishes, screen.asking], [[], "use"])
 	key(KEY_ESCAPE)
 	same("Esc: never mind", [screen.asking, wishes], ["", []])
-	key(KEY_Q)
+	key(KEY_M)
 	mouse(Vector2(900, 300), MOUSE_BUTTON_RIGHT)
 	same("right button: never mind, and the ground doesn't hear it", [screen.asking, wishes, ground], ["", [], []])
 	mouse(Vector2(900, 300), MOUSE_BUTTON_RIGHT)

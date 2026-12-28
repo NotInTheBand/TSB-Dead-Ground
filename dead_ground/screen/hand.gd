@@ -14,8 +14,8 @@ extends RefCounted
 ##
 ## Nothing else ever changes `follows`: no order, no grab, no wound.
 
-## What goes to whoever is chosen. Everything else is one's own person's: pockets, talk, the counter.
-const ORDERS := ["go", "attack", "use", "help", "hold", "look", "follow", "fire", "hold_fire", "stance"]
+## What goes to whoever is chosen. Everything else is one's own person's: pockets, quiet, talk, the counter.
+const ORDERS := ["go", "attack", "use", "help", "hold", "look", "follow", "fire", "hold_fire"]
 ## Those that hired men know, so that `who` makes sense.
 const FOR_MEN := ["go", "attack", "help", "hold", "look", "follow", "fire", "hold_fire", "use"]
 

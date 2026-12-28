@@ -18,6 +18,8 @@ extends Control
 signal wished(wish: Dictionary)
 signal wants_place(what: String)        ## an order needs a place or somebody on the ground; "" when it no longer does
 signal map_pressed(at: Vector2)         ## a click on the map: the camera may go there
+signal face_pressed(twice: bool)        ## a click on the own face: choose this person. Twice: follow them, too
+signal folded(yes: bool)                ## the twelve orders were put away or taken out
 
 ## What an order can ask for on the ground, and what a target would be: "place", "being", "any".
 const ASKS := {"move": "place", "attack": "any", "look": "place", "take": "being", "use": "being", "help": "being", "ride": "being", "throw": "any", "pocket": "being", "ability": "being"}
@@ -27,9 +29,9 @@ const THROWN := ["bottle"]
 ## the scout looks to where the pointer is.
 const ABILITY_ASKS := {"medic": true, "driver": true}
 const ABILITY_VERBS := ["drag", "pick"]
-## By their place on the keyboard, so that they lie the same way under the hand on every one. W, A, S, D are the camera's.
-const KEYS := {"move": KEY_Q, "attack": KEY_F, "hold": KEY_H, "look": KEY_R, "take": KEY_E, "use": KEY_T, "help": KEY_X, "drop": KEY_G,
-	"ride": KEY_V, "drive": KEY_B, "call": KEY_J, "quiet": KEY_Z, "ability": KEY_N, "offer": KEY_Y, "goals": KEY_O, "traits": KEY_I}
+## By their place on the keyboard, so that they lie the same way under the hand on every one. W, A, S, D are the camera's, and Q and E turn it.
+const KEYS := {"move": KEY_M, "attack": KEY_F, "hold": KEY_H, "look": KEY_R, "take": KEY_C, "use": KEY_T, "help": KEY_X, "drop": KEY_G,
+	"ride": KEY_V, "drive": KEY_B, "call": KEY_J, "quiet": KEY_Z, "ability": KEY_N, "offer": KEY_Y, "goals": KEY_O, "traits": KEY_I, "torch": KEY_L}
 
 var look
 var view := {}
@@ -47,6 +49,10 @@ var chatting := false
 var ways_open := false
 var traits_open := false
 var friend_down := false
+var is_folded := false                  # only the few keys that do something now, instead of all twelve orders
+var chosen: Array = [""]                # names of whoever is chosen, "" for the own person. Empty: nobody
+var me_chosen := true
+var _face_when := -10.0
 
 # where the pieces are
 var top := 0
@@ -121,6 +127,40 @@ func set_scene(scene: Dictionary) -> void:
 func set_text(percent: float) -> void:
 	_percent = clampf(percent, 100.0, 150.0)
 	_lay()
+
+
+func fold_orders(yes: bool) -> void:
+	if is_folded != yes:
+		is_folded = yes
+		refresh(true)
+
+
+## What screen/hand.gd knows, for the card.
+func show_chosen(names: Array, own: bool) -> void:
+	if names != chosen or own != me_chosen:
+		chosen = names.duplicate()
+		me_chosen = own
+		refresh()
+
+
+func press_face() -> void:
+	face_pressed.emit(real - _face_when < 0.4)
+	_face_when = real
+
+
+func torch_at() -> int:
+	for i in 6:
+		if pockets.thing(i) == "torch":
+			return i
+	return -1
+
+
+func torch() -> void:
+	var n := torch_at()
+	if n < 0:
+		tell(look.say("said.no_torch"))
+	else:
+		wish({"do": "pocket", "n": n})
 
 
 func _lay() -> void:
@@ -637,6 +677,7 @@ func key(event: InputEvent) -> bool:
 				"ability": ability()
 				"goals": talk.show_goals()
 				"traits": show_traits()
+				"torch": torch()
 				"offer":
 					var all := offers()
 					if all.is_empty():
