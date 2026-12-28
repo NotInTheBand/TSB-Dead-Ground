@@ -170,7 +170,7 @@ eve.update(
     refugees=dict(door="gate_town", before=[-42, -2], inside=[-8, 9], leave=[], round=[-22, 34], round_far=[60, 26], waits=25, road_from="town", road_to="gate", **{"from": [-118, 1]},
                   groups=[dict(after=20, many=4), dict(after=50, many=5, car="small_car"), dict(after=80, many=7, car="small_car", bitten=1, falls=100), dict(after=110, many=4)]),
     crew=dict(words="echo_words", hits=0.25,
-              levels=dict(easy=dict(send=0.45, awake=6, awake_more=3), normal=dict(send=0.75, awake=12, awake_more=4)), points=dict(gate_town=[-32, -4], watch_post=[-28, -13], yard=[-8, 9]), folk=eve_folk),
+              levels=dict(easy=dict(send=0.45, awake=6, awake_more=3, hits=1.5, hurts=0.4), normal=dict(send=0.75, awake=12, awake_more=4, hits=1.2, hurts=0.7)), points=dict(gate_town=[-32, -4], watch_post=[-28, -13], yard=[-8, 9]), folk=eve_folk),
     places=dict(yard=dict(rect=[-32, -22.5, 64, 46.5], name="OP Echo")),
     defence=dict(
         levels=dict(easy=dict(rounds=2.0), normal=dict(rounds=1.4)),

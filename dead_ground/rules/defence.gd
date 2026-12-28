@@ -84,7 +84,7 @@ func tick(w, dt: float) -> void:
 
 ## `levels` in the scene's part: {level: {"rounds": times as many in a box and at the start}}
 func _level(what: String) -> float:
-	return float(d.get("levels", {}).get(str(_w.get("level")), {}).get(what, 1.0))
+	return float(d.get("levels", {}).get(str(_w.s.get("level")), {}).get(what, 1.0))
 
 
 ## What somebody with a box does, and what comes of the work once it is done.

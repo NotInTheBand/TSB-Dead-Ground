@@ -282,7 +282,7 @@ func _guard() -> void:
 		_w.body.turn(id, (world.at(best) - world.at(id)).angle(), 6.0)
 		_w.act(id, "shoot", 0.4)
 		world.noise(world.at(id), GUARDS.loud, "shot", id)
-		if world.roll() < _w.scene.crew.get("hits", GUARDS.hits):
+		if world.roll() < _w.scene.crew.get("hits", GUARDS.hits) * level().get("hits", 1.0):
 			world.hit(best, GUARDS.harm, id)
 
 
@@ -291,7 +291,7 @@ func hurt(id: String, damage: float) -> void:
 		hired.hurt(id, damage)
 		return
 	var man: Dictionary = world.men[id]
-	man.health -= damage
+	man.health -= damage * float(level().get("hurts", 1.0))
 	if man.up and man.health <= 0.0:
 		man.up = false
 		_w.body.stop(id)
@@ -609,9 +609,9 @@ func do(w, d: Dictionary, who: String) -> bool:
 
 
 ## What the scene changes at the level that is played: {"send": share of those who are sent, "awake": so many of them at once for a
-## lone player, "awake_more": for each further one}. Asked anew each time, because the level may change in a match.
+## lone player, "awake_more": for each further one, "hits": times how often soldiers hit, "hurts": times what hurts them}. Asked anew each time, because the level may change in a match.
 func level() -> Dictionary:
-	return _w.scene.get("crew", {}).get("levels", {}).get(str(_w.get("level")), {})
+	return _w.scene.get("crew", {}).get("levels", {}).get(str(_w.s.get("level")), {})
 
 
 func most_awake() -> int:

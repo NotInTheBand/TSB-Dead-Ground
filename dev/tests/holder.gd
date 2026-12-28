@@ -12,6 +12,11 @@ var given := []
 
 func think(w) -> void:
 	super.think(w)
+	var h: Dictionary = w.s.heroes[id]
+	if w.light.is_night(w) and w.s.dark.has("echo") != h.torch and w.turn % 20 == 0 and h.state == "up":
+		var n := _in_bag(w.view(id).me, "torch")
+		if n >= 0:
+			w.wish(id, {"do": "pocket", "n": n})
 
 
 func _errands_from(_at: Vector2) -> Array:
