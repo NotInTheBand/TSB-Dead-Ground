@@ -189,7 +189,8 @@ func _new(id: String, at: Vector2, look := {}) -> Person:
 	var p := Person.new()
 	if id == "" or by_id.has(id):
 		_made += 1
-		id = "p%d" % _made
+		# not "p1" to "p4": that is what players are called
+		id = ("p%d" if _made > 4 else "p%d_") % _made
 	p.id = id
 	p.at = at
 	p.last = at
@@ -1397,13 +1398,19 @@ func make_way(at: Vector2, nose: Vector2) -> void:
 const KEPT := ["time", "fates", "count", "_n", "_made", "_homes", "_queues", "_next_come", "_said", "_shown", "_next_scream", "_mood_n", "_alarmed", "_it_is_real", "_taken"]
 
 
+static var _fields := {}               # script -> the names of its fields: asking takes longer than copying
+
+
 ## The fields of a person or a car as plain values.
 static func copy_of(o: Object) -> Dictionary:
+	var script: int = o.get_script().get_instance_id()
+	if not _fields.has(script):
+		var all_ := o.get_property_list().filter(func(v): return v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE)
+		_fields[script] = all_.map(func(v): return v.name)
 	var out := {}
-	for v in o.get_property_list():
-		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			var x = o.get(v.name)
-			out[v.name] = x.duplicate(true) if x is Dictionary or x is Array else x
+	for k in _fields[script]:
+		var x = o.get(k)
+		out[k] = x.duplicate(true) if x is Dictionary or x is Array else x
 	return out
 
 
@@ -1443,6 +1450,53 @@ func put_back(from: Dictionary) -> void:
 			_body.act(p.id, p.act, 0.0)
 			if p.goes:
 				_body.go(p.id, p.goal, _pace(p))
+
+
+# --- Saved in the middle ---------------------------------------------------------------------------------------------
+
+const FROM_SCENE := ["_parts", "_body", "_people", "_d", "_words", "_dice", "_places", "_away", "_days", "_net", "roads", "_solid", "_road", "all", "by_id", "cars"]
+
+
+## All that isn't worked out anew from the scene. The body keeps for itself where everybody is.
+static func whole_of(part) -> Dictionary:
+	var out := {}
+	for v in part.get_property_list():
+		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not v.name in FROM_SCENE:
+			var x = part.get(v.name)
+			out[v.name] = x.duplicate(true) if x is Dictionary or x is Array else x
+	out["dice"] = part._dice.state
+	out["everybody"] = part.all.map(func(o): return copy_of(o))
+	return out
+
+
+## `body`: false if the body couldn't be loaded, then everybody sets out again.
+func load_whole(from: Dictionary, body: bool) -> bool:
+	if not body:
+		put_back(_like_a_copy(from, "people"))
+		return true
+	all = []
+	by_id = {}
+	fill(self, _own(from))
+	_dice.state = from.dice
+	for e in from.everybody:
+		var p := Person.new()
+		fill(p, e)
+		all.append(p)
+		by_id[p.id] = p
+	return true
+
+
+static func _own(from: Dictionary) -> Dictionary:
+	var own := from.duplicate()
+	for k in FROM_SCENE + ["dice", "everybody"]:
+		own.erase(k)
+	return own
+
+
+static func _like_a_copy(from: Dictionary, called: String) -> Dictionary:
+	var copy := from.duplicate()
+	copy[called] = from.everybody
+	return copy
 
 
 # --- For the scene's course ------------------------------------------------------------------------------------------

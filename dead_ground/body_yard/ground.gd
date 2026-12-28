@@ -428,6 +428,64 @@ func _plan(b: OurBody, to: Vector2) -> void:
 	b.going = b.path.size() > 0 and b.at.distance_to(b.path[-1]) > 0.05
 
 
+# ---------------------------------------------------------------- saving
+
+## Everybody as they stand and walk now, as plain values, and the doors.
+func save() -> Dictionary:
+	_near = {}      # an answer kept there depends on who asked first, so both go on without it
+	var all := []
+	for b: OurBody in bodies.values():
+		var e := _fields(b)
+		e.wheels = _fields(b.wheels) if b.wheels else {}
+		all.append(e)
+	var open := {}
+	for id in _doors:
+		open[id] = _doors[id].open
+	return {"bodies": all, "doors": open}
+
+
+## Everybody who is here goes. False if it can't be right.
+func load(from: Dictionary) -> bool:
+	if not from.get("bodies") is Array or not from.get("doors") is Dictionary:
+		return false
+	for id in bodies.keys():
+		take(id)
+	for id in from.doors:
+		if from.doors[id] is bool:
+			door(id, from.doors[id])
+	_near = {}
+	for e in from.bodies:
+		if not e is Dictionary or not e.get("wheels") is Dictionary:
+			return false
+		var b := OurBody.new()
+		var plain: Dictionary = e.duplicate()
+		plain.erase("wheels")
+		for k in plain:
+			b.set(k, plain[k])
+		if not e.wheels.is_empty() and wheels:
+			b.wheels = wheels.new()
+			for k in e.wheels:
+				b.wheels.set(k, e.wheels[k])
+			if b.wheels._points.size() > 1 and (b.wheels._far.size() != b.wheels._points.size() or b.wheels._seg < 0 or b.wheels._seg > b.wheels._points.size() - 2):
+				return false
+		if b.id == "" or bodies.has(b.id) or not b.at.is_finite() or not b.car and b.going and (b.step < 0 or b.step >= b.path.size()):
+			return false
+		for c in b.cells:
+			if c < 0 or c >= _full.size():
+				return false
+		_fill(b.cells, 1)
+		bodies[b.id] = b
+	return true
+
+
+static func _fields(o: Object) -> Dictionary:
+	var out := {}
+	for v in o.get_property_list():
+		if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not o.get(v.name) is Object:
+			out[v.name] = o.get(v.name)
+	return out
+
+
 # ---------------------------------------------------------------- ways
 
 func is_free(at: Vector2) -> bool:

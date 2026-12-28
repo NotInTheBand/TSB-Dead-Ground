@@ -13,15 +13,18 @@ func keep(view: Dictionary, sees := Callable()) -> void:
 	_time = view.time
 	_now = view.seen
 	var me: Dictionary = view.me
-	var at := Vector2(me.at[0], me.at[1])
+	var eyes: Array = view.get("eyes", [{"x": me.at[0], "z": me.at[1], "look": me.facing, "width": me.sight.wide, "far": me.sight.far, "ear": me.sight.near}])
 	for id in view.seen:
 		_kept[id] = {"what": view.seen[id], "time": _time}
 	for id in _kept.keys():
 		if view.seen.has(id):
 			continue
 		var there := Vector2(_kept[id].what.at[0], _kept[id].what.at[1])
-		if looks_at(at, me.facing, me.sight, there) and (not sees.is_valid() or sees.call(at, there)):
-			_kept.erase(id)
+		for e in eyes:
+			var at := Vector2(e.x, e.z)
+			if looks_at(at, e.look, {"wide": e.width, "far": e.far, "near": e.ear}, there) and (not sees.is_valid() or sees.call(at, there)):
+				_kept.erase(id)
+				break
 
 
 func stale() -> Dictionary:
@@ -37,6 +40,22 @@ func stale() -> Dictionary:
 func forget() -> void:
 	_kept = {}
 	_now = {}
+
+
+## For a save, for JSON. The shade is part of what a player knows.
+func save() -> Dictionary:
+	var out := {}
+	for id in _kept:
+		out[id] = {"what": _kept[id].what.duplicate(true), "time": _kept[id].time}
+	return out
+
+
+func load(from: Dictionary) -> void:
+	forget()
+	for id in from:
+		var e = from[id]
+		if e is Dictionary and e.get("time") is float and e.get("what") is Dictionary and e.what.get("at") is Array and e.what.at.size() == 2 and e.what.at.all(func(x): return x is float or x is int):
+			_kept[id] = e.duplicate(true)
 
 
 ## A little less than what is really seen, so that nobody goes from the shade because of a rounded number.

@@ -110,6 +110,7 @@ static func back(w) -> void:
 		h.drags = ""
 		h.look = null
 		h.seen = {}
+		h.by = {}
 		h.heard = {}
 		h.look_round = -1.0
 		h.rest = 2.0

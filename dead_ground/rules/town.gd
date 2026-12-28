@@ -4,6 +4,7 @@ extends RefCounted
 ##   town.setup(w, seed)          # after w.setup. Puts itself into w.guests
 ## people.gd and traffic.gd know nothing of the world. All they get and give goes through here.
 
+const PART := "rules/town"
 const HEAR := ["engine"]         # too many for the players' news. They see and hear the car itself
 
 var people
@@ -380,3 +381,36 @@ func when(w, k: String, v):
 
 func keep() -> Dictionary:
 	return people.keep()
+
+
+# ---------------------------------------------------------------- saving in the middle
+
+func save() -> Dictionary:
+	return {"people": people.whole_of(people), "traffic": people.whole_of(traffic), "infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true),
+		"ids": _ids.duplicate(), "holds": _holds.duplicate(), "coming": _coming.duplicate(true), "copy": _copy.duplicate(true),
+		# whether the world has kept or put back a copy that hasn't been noticed here yet
+		"kept": is_same(_w.saved, _kept), "same": is_same(_w.s, _state)}
+
+
+## Once the world has its own state again. `body`: whether the body is loaded by itself.
+func load(from: Dictionary, body: bool) -> bool:
+	for part in [[from.people, people], [from.traffic, traffic]]:
+		if not _w.lib.of("rules/saving").fits(part[0], people.whole_of(part[1])) or part[0].everybody.any(func(e): return not e is Dictionary or not e.get("id") is String):
+			return false
+	people.load_whole(from.people, body)
+	traffic.load_whole(from.traffic, body)
+	_infected = from.infected
+	_heroes = from.heroes
+	_prey = from.prey
+	_ids = from.ids
+	_holds = from.holds
+	_coming = from.coming
+	_copy = from.copy
+	_kept = _w.saved if from.kept else null
+	_state = _w.s if from.same else null
+	if not body:
+		_holds = {}
+		for h in _w.s.heroes.values():
+			if h.get("car", "") != "":
+				h.car = ""
+	return true

@@ -27,6 +27,7 @@ var safe
 var tide
 
 var s := {}
+var scene_is := ""          # a print of the scene, so that a save finds out whether it was changed since
 var saved := {}             # `s` as it was at the last stove
 var over := {}
 var count := {}             # what the last page tells. Stays when a stretch begins again
@@ -42,6 +43,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 	lib = lib_
 	body = body_
 	scene = scene_
+	scene_is = lib.of("rules/saving").print_of(scene)
 	players = players_
 	rng.seed = seed_
 	numbers = lib.json("data/numbers")
@@ -82,6 +84,35 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int) -> void
 	safe.keep(self, "")
 
 
+## The match as it is now, for JSON. Any moment between two ticks will do, also in a fight.
+func save() -> Dictionary:
+	return lib.of("rules/saving").save(self)
+
+
+## Instead of `setup`: goes on where save() was called, with `body` fresh from its own setup. Gives "" or a sentence why
+## it can't. `players` as in `setup`, with the same ids; without them the names stay empty.
+func setup_saved(lib_, body_, scene_: Dictionary, from: Dictionary, players_ := []) -> String:
+	var saving: GDScript = lib_.of("rules/saving")
+	var no: String = saving.why_not(from, scene_)
+	if no != "":
+		return no
+	var got: Dictionary = saving.open(from)
+	if got.is_empty() or not got.get("s") is Dictionary or not got.s.get("heroes") is Dictionary or got.s.heroes.is_empty():
+		return "This saved match is damaged."
+	var who := []
+	for h in got.s.heroes.values():
+		if not h is Dictionary or not h.get("id") is String or not h.get("role") is String:
+			return "This saved match is damaged."
+		var called := players_.filter(func(p): return p.id == h.id)
+		if called.is_empty() and not players_.is_empty():
+			return "Another number of players was in this match."
+		who.append({"id": h.id, "role": h.role, "name": called[0].get("name", "") if called.size() else ""})
+	if players_.size() > who.size():
+		return "Another number of players was in this match."
+	setup(lib_, body_, scene_, who, 0)
+	return saving.load_into(self, got)
+
+
 ## Always 0.05 s. Whoever drives the rules calls body.tick(dt) just before.
 func tick(dt: float) -> void:
 	if not over.is_empty():
@@ -104,7 +135,8 @@ func tick(dt: float) -> void:
 			infected.tick(self, i, dt, (turn + n) % 5 == 0)
 		n += 1
 	for g in guests:
-		g.tick(self, dt)
+		if g.has_method("tick"):
+			g.tick(self, dt)
 	doors.tick(self, dt)
 	things.tick(self, dt)
 	tide.tick(self, dt)

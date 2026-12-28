@@ -7,7 +7,7 @@ Places are `Vector2(x, z)` in metres, x to the east, z to the south. Angles are 
 Scripts have no `class_name` and no `preload`. `lib.gd` hands them out.
 
 ## Tests
-`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). Run `duels` and `bots` after changing a number in `data/`.
+`godot --headless --path . --script dev/tests/<name>.gd`, each ends with `all N ok`. `ground` the place, `rules` one try for each rule, `leak` that nobody's view holds what they can't know, `rough` wishes without sense, `speed` how long a tick takes, `save` that a loaded match goes on exactly like the one that was saved, `duels` a table of what fights cost, `bots` test players who see only a view and go through Bondarnaya Street (`-- players=1 habit=careful seeds=8 tell`). Run `duels` and `bots` after changing a number in `data/`.
 
 ## Rules: `rules/world.gd`
 ```
@@ -21,6 +21,21 @@ w.news(player) -> Array            # what happened since the last call, for this
 w.over -> Dictionary               # everybody down is NOT over: it goes on from the last stove (news "back"). {} or {"how": "through" | "lost", "count": {...}}
 ```
 Same scene, seed and wishes: same result. Rules never read the clock of the computer.
+
+### Saving in the middle: `rules/saving.gd`
+```
+w.save() -> Dictionary             # at any moment between two ticks, also in a fight. JSON can hold it as it is
+var no = w.setup_saved(lib, body, scene, saved, players = [])      # instead of w.setup. "" or a sentence for the player
+      # body: fresh, after its own setup(scene). players: as in setup, with the ids of the save; only the names are taken
+saved.version  .scene  .place  .seconds  .players [{id, role, health, state}]     # for a menu. The rest is packed
+lib.of("rules/saving").why_not(saved, scene) -> String      # quick: only looks at the version and the place
+```
+- It goes on exactly as the match that was saved: same wishes, same result, dice included. People and cars come along by themselves (`w.guests` has the town then, so don't set it up again).
+- **No names and no numbers of accounts are in it.** Players are `id`s, which have to be seats (`p1` to `p4`). Whoever loads says by `players` who sits where now.
+- If `setup_saved` gives a sentence, throw that world and body away. It refuses damaged files, other versions, a scene that was changed since, and another number of players.
+- News that nobody has fetched yet isn't in it. What a screen remembers (the shade) is its own: `memory.save()` and `memory.load(data)`, plain data that may lie beside the match in the same file.
+- A body with `save() -> Dictionary` and `load(data) -> bool` keeps everybody's way to the last step. One without them gets everybody put where they were, and they set out again: near enough, not the same. A further part that wants to be saved needs `PART`, `save()`, `load(data, body_too)` and its name in `load_into`.
+- Raise `VERSION` in `saving.gd` when an old save can't go on with new rules. A new field in `w.s` is saved by itself, but then old saves lack it and are refused as damaged, so raise it then, too.
 
 ## Body: what the rules ask
 ```
@@ -91,7 +106,7 @@ bodies: id -> {id, kind, look, at, facing, act, going}
 ```
 
 ### Further parts
-Other rules (people, traffic) join through `w.guests.append(part)`. All are optional: `tick(w, dt)` each tick; `ids() -> Array` who can be seen, and `shown(w, id) -> Dictionary` their entry in `seen`; `prey(w) -> [{"id", "at"}]` whom the infected may go for, and `caught(w, id, by)`; `hear(w, what, at, loud, by)` every noise. They make noises with `w.noise.make(w, what, at, loud, by)` and new infected with `w.infected.add(w, {...})`. They keep nothing in `w.s` that isn't plain data, and what is there comes back when a stretch begins again.
+Other rules (people, traffic) join through `w.guests.append(part)`. All are optional: `tick(w, dt)` each tick; `ids() -> Array` who can be seen, and `shown(w, id) -> Dictionary` their entry in `seen`; `prey(w) -> [{"id", "at"}]` whom the infected may go for, and `caught(w, id, by)`; `hear(w, what, at, loud, by)` every noise; `eyes(player) -> Array` further eyes for a player, see "Eyes". They make noises with `w.noise.make(w, what, at, loud, by)` and new infected with `w.infected.add(w, {...})`. They keep nothing in `w.s` that isn't plain data, and what is there comes back when a stretch begins again.
 
 ## Wishes
 | `do` | with | |
@@ -138,6 +153,14 @@ Further fields. `me.ability`: `{"id", "label", "hint", "state": "can|on|now|off"
 What is out of sight is simply not in `seen`. The screen keeps its own shaded copies with `rules/memory.gd`: `keep(view, ground.sees)` (without the second, copies behind walls go too early), then `stale() -> {id: {... as in seen, "age"}}`. A copy goes when its place is looked at and nobody is there.
 The screen also shows these, where they are there: `me.car` null | `{"id", "kind", "health", "most", "loud", "seats": [ids or null, the driver first]}`, `me.ability` `{"state": "can|on|off", "why"}`, `me.level`, `choice.left` (seconds until nobody is asked any more), `choice.mine` (false: somebody else answers), `me.free` (0 to 1, while grabbed), `me.weapon.clip` and `reloading`, a friend's `most`. An answer is a text or `{"label"}`, a weapon's id shows the weapon's name.
 What is out of sight is simply not in `seen`. The screen keeps its own shaded copies with `rules/memory.gd`: `keep(view)`, then `stale() -> {id: {... as in seen, "age"}}`. A copy goes when its place is looked at and nobody is there.
+
+### Eyes
+`view.eyes` is a list, `[{"who", "x", "z", "look", "width", "far", "ear"}]`: who it is, where, looking where, how wide the cone is and how far it goes, and the ring in which they notice everything. `look` and `width` in radians, the rest in metres. The first is always the player's own person, the same as `me.sight`. After it come those who see for this player, such as hired men, at most five in all (`eyes_most` in `data/numbers.json`). **In sight is what any of them sees**: `seen`, `spots`, `doors`, `things` and exact noises follow from the whole list. Players' own persons never see for each other.
+
+- An entry in `seen` has `by` (id) when only somebody else sees it, not the player's own person. An order to attack such a one is taken: the person turns there, walks nearer, and shoots once they see it themselves.
+- **What the picture and the map have to draw:** cut a cone and a ring for each entry, all in the same light, and shade only what lies in none of them. What was ever seen (the map's memory) grows with all of them. Cast the walls for each from its own place (`look_around`, 0.35 ms each for 360 rays). The camera and the sounds stay with the first. `memory.keep(view, sees)` already goes by the list. `me.sight` alone still draws the first cone, so nothing breaks before that is built.
+- **Who gives them:** a further part in `w.guests` with `eyes(player) -> Array` in the same form (`torch: true` lets one see further into dark houses). It gives only those who can see now and whose sight goes to this player: his own men, or all if the scene shares them. Width in radians here, so degrees have to be turned first. In a dark house `far` is cut by the rules.
+- `w.sight.eyes_of(w, h)` gives the list to other rules, `w.sight.sees(w, eye, at)` asks one of them.
 
 ## News
 `{"kind": "say", "who", "name", "how": "near|radio|text|over|typed", "text", "seconds", "at", "off"}`, `{"kind": "noise", "what", "at", "off", "loud"}`, `{"kind": "hit", "who", "at", "by"}`, `{"kind": "shot", "from", "to"}`, `{"kind": "blood", "at"}`, `{"kind": "found", "thing", "count"}`, `{"kind": "no", "text"}`, `{"kind": "down" | "up" | "dead", "who"}`, `{"kind": "goal", "id"}`, `{"kind": "break", "what", "at"}`.

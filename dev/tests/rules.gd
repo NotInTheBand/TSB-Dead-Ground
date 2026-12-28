@@ -8,7 +8,7 @@ var P := Vector2.ZERO
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
 	for t in [_walking, _breath, _sight, _hearing, _seen_by_them, _grab, _friend_frees, _helmet, _chase, _quiet_end, _pistol, _down, _back_at_stove, _everybody_down,
-			_stim, _search, _table, _doors, _bar_and_beating, _bench, _roles, _throw, _talks, _handset, _tide, _memory, _same_again]:
+			_stim, _search, _table, _doors, _bar_and_beating, _bench, _roles, _throw, _talks, _handset, _tide, _memory, _eyes, _same_again]:
 		t.call()
 	kit.done(self)
 
@@ -564,6 +564,57 @@ func _memory() -> void:
 	kit.run(w, 2.0)
 	m.keep(w.view("p1"), w.body.sees)
 	kit.ok("it goes once somebody looks", m.stale().is_empty())
+
+
+## Somebody hired, as far as seeing goes: a further part that lends its eyes.
+class Men:
+	var men := []       # {"who", "x", "z", "look", "width", "far", "ear", "owner", "sight"}
+
+	func eyes(player: String) -> Array:
+		return men.filter(func(m): return m.owner == player or m.sight == "everyone")
+
+
+func _eyes() -> void:
+	var wall := {"walls": [{"from": [-30, 10], "to": [30, 10], "height": 3}], "infected": [_dead("a", 0, 20), _dead("b", 12, 0)]}
+	var w = kit.world(kit.field(wall), ["driver", "medic"])
+	kit.run(w, 0.3)
+	kit.ok("alone: one pair of eyes, their own", w.view("p1").eyes.size() == 1 and w.view("p1").eyes[0].who == "p1" and is_equal_approx(w.view("p1").eyes[0].width, w.view("p1").me.sight.wide))
+	kit.ok("players' own persons don't share", not w.view("p1").seen.has("a") and not w.view("p2").seen.has("a"))
+	var g := Men.new()
+	g.men = [{"who": "man", "x": 0.0, "z": 12.0, "look": PI / 2, "width": 1.5, "far": 30.0, "ear": 3.0, "owner": "p1", "sight": "owner"}]
+	w.guests.append(g)
+	kit.run(w, 0.4)
+	var v: Dictionary = w.view("p1")
+	kit.ok("his man sees over there for him", v.seen.has("a") and v.seen.a.by == "man" and v.eyes.size() == 2 and v.eyes[1].who == "man")
+	kit.ok("and for nobody else", not w.view("p2").seen.has("a") and w.view("p2").eyes.size() == 1)
+	kit.ok("what they see themselves says nothing of it", v.seen.has("b") and not v.seen.b.has("by"))
+	kit.ok("it stays JSON", JSON.parse_string(JSON.stringify(v)) is Dictionary)
+	var m = kit.lib.of("rules/memory").new()
+	m.keep(v, w.body.sees)
+	w.body.bodies.a.at = Vector2(25, 28)
+	kit.run(w, 0.4)
+	m.keep(w.view("p1"), w.body.sees)
+	kit.ok("no shade where his man looks", not w.view("p1").seen.has("a") and m.stale().is_empty())
+	w.body.bodies.a.at = Vector2(0, 20)
+	g.men[0].sight = "everyone"
+	kit.run(w, 0.4)
+	kit.ok("the scene may share him with all", w.view("p1").seen.has("a") and w.view("p2").seen.has("a"))
+	g.men = []
+	kit.run(w, 0.4)
+	kit.ok("without him it is gone", not w.view("p1").seen.has("a") and w.view("p1").eyes.size() == 1)
+	# nobody shoots what only a friend sees
+	w = kit.world(kit.field({"walls": [{"from": [4, -3], "to": [4, 3], "height": 3, "stops": false}], "infected": [_dead("a", 12, 0)]}))
+	g = Men.new()
+	g.men = [{"who": "man", "x": 8.0, "z": 0.0, "look": 0.0, "width": 1.5, "far": 30.0, "ear": 3.0, "owner": "p1", "sight": "owner"}]
+	w.guests.append(g)
+	w.s.heroes.p1.weapon = {"id": "pistol", "rounds": 9}
+	kit.run(w, 0.4)
+	kit.ok("an order to attack goes through a friend's eyes", w.wish("p1", {"do": "attack", "target": "a"}) == "")
+	var at: float = kit.until(w, 12.0, func(): return w.count.shots > 0)
+	kit.ok("but nobody shoots before they see it themselves (%.1f s)" % at, at < 12.0 and not w.s.heroes.p1.by.has("a"))
+	for k in 7:
+		g.men.append(g.men[0])
+	kit.ok("five pairs at most", w.view("p1").eyes.size() == 5)
 
 
 func _same_again() -> void:
