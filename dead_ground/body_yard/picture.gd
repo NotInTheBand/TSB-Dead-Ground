@@ -305,7 +305,8 @@ func news(list: Array) -> void:
 				var who := _near(a)
 				if who != "":
 					_figures[who].fig.act("shoot", 0.0)
-					from = _figures[who].fig.hand_at()
+					# from the muzzle, which is further from the hand with the long ones
+					from = _figures[who].fig.hand_at().move_toward(Vector3(b.x, 1.2, b.y), {"pistol_quiet": 0.42, "pistol_long": 0.53}.get(_figures[who].fig.get("weapon"), 0.22))
 					if who == me_id:
 						_shake = maxf(_shake, 0.3)
 				effects.shot(from, Vector3(b.x, 1.2, b.y))
