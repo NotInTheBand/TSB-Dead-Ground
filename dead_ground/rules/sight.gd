@@ -193,7 +193,7 @@ static func _me(w, h: Dictionary) -> Dictionary:
 	return {"id": h.id, "name": h.name, "role": h.role, "at": w.plain(h.at), "facing": snappedf(h.facing, 0.001), "act": w.acting(h.id),
 		"state": h.state, "left": snappedf(h.left, 0.1), "health": roundi(h.health), "most": roundi(w.hero.most(w, h)), "wounds": h.wounds, "breath": snappedf(h.breath, 0.01),
 		"stance": h.stance, "traits": h.traits.duplicate(), "conditions": conditions, "weapon": weapon,
-		"other": null if h.other.is_empty() else {"id": h.other.id, "rounds": int(h.other.get("rounds", 0))}, "bag": bag, "tag": false, "doing": doing,
+		"other": null if h.other.is_empty() else {"id": h.other.id, "rounds": int(h.other.get("rounds", 0))}, "bag": bag, "tag": true, "doing": doing,
 		"sight": {"wide": snappedf(c.wide, 0.001), "far": c.far, "near": c.near}, "held": h.held.size(), "free": snappedf(h.free, 0.01),
 		"ability": {"id": ability.id, "label": ability.label, "hint": ability.hint, "state": w.things.ability_state(w, h)}}
 

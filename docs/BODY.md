@@ -73,7 +73,7 @@ Talks are in `data/scenes/<id>.words.json` as `[who, how, text]`; `{me}`, `{p1}`
 - A prop's `at` is its middle, `size` is along x and z before it is turned, `turn` as in `Vector2.rotated`. `blocks`: `walk`, `both` (hides and stops rounds, too), `none`. Further words for the picture: `state` (whole, damaged, burnt), `light` (gives warm light and lets people see 14 m in that house), `hangs`, `number`.
 - `look` of an infected is for the picture: `clothes`, `sheet`, `sits`, `blanket`, `tin`, `name`.
 - Spots may have `loud` (metres), `for_each` (one portion for each player), `for_each_two`, `choose: n` (each player picks n of what is there, by `choice`), `more_from` + `more` (further things from so many players on), `after` (only there once this flag is set), `reads` (a key of `looked_at` in the words).
-- Doors may have a `label`. `bar: true`: can be barred from inside the house. A `wedged` one has a chair under its handle, which has to be taken away.
+- Doors may have a `label`, and `stays`: a sentence why this one never opens in this scene (the gate behind you). `bar: true`: can be barred from inside the house. A `wedged` one has a chair under its handle, which has to be taken away.
 - A place with `steps` makes every step in it at least so loud (broken glass). A place with a `name` is what `view.place` says.
 - `tide`: see the top of `rules/tide.gd`. With a budget of 0 nobody comes.
 - `course`, besides what stands above: any `do` may have `players` (left out if there are fewer). `talk` may have `at` and `hear` (metres): then only those near hear it, and it waits while nobody does. `noise` may have `loud`. `{"tide": n}` gives the tide more. Answers of a `choice` are `{"text", "do", "if": flag}`, with `seconds` until the last one counts by itself.
@@ -120,7 +120,7 @@ What the screen sends in some cases: `look` with `keep: true` after the order Lo
           "health", "most", "wounds", "breath": 0..1, "stance",
           "traits": {"eyes", "hands", "legs", "nerve"}, "conditions": ["wounded", "bandaged", "tired"],
           "weapon": {"id", "rounds", "spare", "ways": [ids], "missing": "parts"}, "other": {"id"},
-          "bag": [null | {"thing", "count"}, x 6], "tag": false,
+          "bag": [null | {"thing", "count"}, x 6], "tag": true,
           "doing": null | {"what", "label", "share": 0..1, "target"},
           "sight": {"wide": radians, "far", "near"} },
   "friends": [{"id", "name", "role", "health", "state", "left", "seen": bool, "heard": null | {"at", "off": metres, "age"}}],

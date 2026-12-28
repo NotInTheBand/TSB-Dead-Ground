@@ -102,7 +102,9 @@ floor("pavement", 8, 176, 31.5, 182)
 floor("yard", -9, 200, 9, 213)
 
 # ---------------------------------------------------------------- laundry yard
-line(-15, -15, 15, -15, "yard", 3.0)
+line(-15, -15, 15, -15, "yard", 3.0, gaps=[(-1.5, 1.5)])
+# where they came in from Echo. It shuts behind them: the scene goes south
+door("echo_gate", 0, -15, 3, "x", kind="gate", label="The gate to Echo", stays="Echo lies behind you. The way goes south")
 line(-15, -15, -15, 15, "yard", 3.0)
 line(15, -15, 15, 15, "yard", 3.0)
 line(-15, 15, 15, 15, "yard", 3.0, gaps=[(-1.5, 1.5)])
@@ -334,7 +336,7 @@ prop("post_van", 0, 206, 2.0, 4.4, 2.2, turn=1.571, blocks="both", id="post_van"
 inside = lambda id: {"enters": ["any", id]}
 scene = {
     "id": "cooper_street", "name": "Bondarnaya Street", "size": [-46, -22, 46, 216], "light": {"hour": 17.5, "dark": 0.45},
-    "start": [[0, -9.4, S], [-3, -9.4, S], [3, -9.4, S], [6, -9.4, S]],
+    "start": [[0, -13, S], [-1.6, -13.2, S], [1.6, -13.2, S], [3.2, -13, S]],
     "ground": ground, "walls": walls, "windows": windows, "buildings": buildings, "doors": doors, "props": props, "spots": spots,
     "infected": infected, "people": [], "cars": [],
     "places": {
@@ -355,6 +357,8 @@ scene = {
     "course": [
         {"id": "begin", "when": {"start": True}, "do": [{"talk": "wake"}, {"goal": "get_up"}]},
         {"id": "armed", "when": {"has": "spade"}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, {"goal": "street"}]},
+        {"id": "table", "when": {"done": "pockets"}, "do": [{"goal_done": "get_up"}, {"goal": "street"}]},
+        {"id": "walked_out", "when": inside("cooper_street"), "do": [{"goal": "street"}, {"goal_done": "get_up"}]},
         {"id": "waited", "when": {"after": 40}, "do": [{"flag": "sheet"}]},
         {"id": "sheet", "when": {"flag": "sheet"}, "do": [{"rise": "number_35"}, {"talk": "sheet"}]},
         {"id": "ilka", "when": inside("under_window"), "do": [{"talk": "ilka", "at": [8, 45], "hear": 18}]},

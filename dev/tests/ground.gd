@@ -20,14 +20,14 @@ func _init() -> void:
 	var t := Time.get_ticks_usec()
 	g.setup(scene)
 	print("setup %.0f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
-	var start := Vector2(0, -9.4)
+	var start := Vector2(0, -13)
 	ok("starts stand free", scene.start.all(func(s): return g.is_free(Vector2(s[0], s[1]))))
 	ok("shut gate, no way", g.way(start, Vector2(0, 30)) == INF)
 	g.door("yard_gate", true)
 	var w: float = g.way(start, Vector2(0, 30))
-	ok("open gate, a way (%.1f)" % w, w > 39.0 and w < 46.0)
+	ok("open gate, a way (%.1f)" % w, w > 42.0 and w < 50.0)
 	for d in scene.doors:
-		g.door(d.id, true)
+		g.door(d.id, not d.has("stays"))
 	for s in scene.spots:
 		var at := Vector2(s.at[0], s.at[1])
 		var n: Vector2 = g.nearest(start, at)

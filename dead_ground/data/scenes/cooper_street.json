@@ -3,7 +3,7 @@
 "name": "Bondarnaya Street",
 "size": [-46, -22, 46, 216],
 "light": {"hour": 17.5, "dark": 0.45},
-"start": [[0, -9.4, 1.571], [-3, -9.4, 1.571], [3, -9.4, 1.571], [6, -9.4, 1.571]],
+"start": [[0, -13, 1.571], [-1.6, -13.2, 1.571], [1.6, -13.2, 1.571], [3.2, -13, 1.571]],
 "ground": [
   {"kind": "grass", "rect": [-46, -22, 92, 238]},
   {"kind": "yard", "rect": [-15, -15, 30, 30]},
@@ -21,7 +21,8 @@
   {"kind": "pavement", "rect": [8, 176, 23.5, 6]},
   {"kind": "yard", "rect": [-9, 200, 18, 13]}],
 "walls": [
-  {"from": [-15, -15], "to": [15, -15], "height": 3.0, "kind": "yard", "hides": true, "stops": true},
+  {"from": [-15, -15], "to": [-1.5, -15], "height": 3.0, "kind": "yard", "hides": true, "stops": true},
+  {"from": [1.5, -15], "to": [15, -15], "height": 3.0, "kind": "yard", "hides": true, "stops": true},
   {"from": [-15, -15], "to": [-15, 15], "height": 3.0, "kind": "yard", "hides": true, "stops": true},
   {"from": [15, -15], "to": [15, 15], "height": 3.0, "kind": "yard", "hides": true, "stops": true},
   {"from": [-15, 15], "to": [-1.5, 15], "height": 3.0, "kind": "yard", "hides": true, "stops": true},
@@ -330,6 +331,7 @@
   {"id": "chemist", "name": "Chemist", "rect": [-22, 114, 14, 12], "enter": true, "height": 6.5, "look": "plaster", "floors": 2, "rooms": [{"id": "chemist_shop", "rect": [-22, 114, 14, 12]}]},
   {"id": "post_office", "name": "Post office", "rect": [-9, 184, 18, 16], "enter": true, "height": 7.5, "look": "official", "floors": 2, "rooms": [{"id": "post_hall", "rect": [-9, 184, 18, 9]}, {"id": "post_back", "rect": [-9, 193, 18, 7]}]}],
 "doors": [
+  {"id": "echo_gate", "from": [-1.5, -15], "to": [1.5, -15], "open": false, "locked": false, "key": "", "bar": false, "kind": "gate", "label": "The gate to Echo", "stays": "Echo lies behind you. The way goes south"},
   {"id": "yard_gate", "from": [-1.5, 15], "to": [1.5, 15], "open": false, "locked": false, "key": "", "bar": false, "kind": "gate", "label": "The gate"},
   {"id": "workshop_gate", "from": [8, 110.5], "to": [8, 113.5], "open": true, "locked": false, "key": "", "bar": false, "kind": "gate", "label": "The gate, half up"},
   {"id": "workshop_back", "from": [24, 116.4], "to": [24, 117.6], "open": false, "locked": false, "key": "", "bar": false, "kind": "door", "label": "Back door"},
@@ -505,6 +507,8 @@
 "course": [
   {"id": "begin", "when": {"start": true}, "do": [{"talk": "wake"}, {"goal": "get_up"}]},
   {"id": "armed", "when": {"has": "spade"}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, {"goal": "street"}]},
+  {"id": "table", "when": {"done": "pockets"}, "do": [{"goal_done": "get_up"}, {"goal": "street"}]},
+  {"id": "walked_out", "when": {"enters": ["any", "cooper_street"]}, "do": [{"goal": "street"}, {"goal_done": "get_up"}]},
   {"id": "waited", "when": {"after": 40}, "do": [{"flag": "sheet"}]},
   {"id": "sheet", "when": {"flag": "sheet"}, "do": [{"rise": "number_35"}, {"talk": "sheet"}]},
   {"id": "ilka", "when": {"enters": ["any", "under_window"]}, "do": [{"talk": "ilka", "at": [8, 45], "hear": 18}]},

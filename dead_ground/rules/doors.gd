@@ -9,7 +9,7 @@ static func setup(w) -> void:
 		var b: Vector2 = w.from_plain(e.to)
 		w.s.doors[e.id] = {"open": e.get("open", false), "locked": e.get("locked", false), "barred": false, "broken": false, "key": e.get("key", ""),
 			"bar": e.get("bar", false), "kind": e.get("kind", "door"), "label": e.get("label", "Door"), "from": a, "to": b, "at": (a + b) / 2.0,
-			"wedged": e.get("kind", "") == "wedged", "harm": 0.0, "beat": 0.0, "noise": 0.0}
+			"wedged": e.get("kind", "") == "wedged", "harm": 0.0, "beat": 0.0, "noise": 0.0, "stays": e.get("stays", "")}
 		w.body.door(e.id, e.get("open", false))
 
 
@@ -54,7 +54,7 @@ static func in_the_way(w, from: Vector2, to: Vector2) -> String:
 	var least := from.distance_to(to) + 26.0
 	for id in w.s.doors:
 		var d: Dictionary = w.s.doors[id]
-		if d.open:
+		if d.open or d.stays != "":
 			continue
 		var far: float = from.distance_to(d.at) + d.at.distance_to(to)
 		if far < least and from.distance_to(d.at) < 40.0:
