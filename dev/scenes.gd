@@ -10,6 +10,7 @@ const MOMENTS := {  # name: [scene, seconds before, where, looks to, seconds the
 	"man": ["day_before", 60, [240, 2], [248, 10], 32.0, 34],
 	"home": ["echo_home", 20, [6, 6], [-4, -2], 6.0, 44],
 	"home_2": ["echo_home", 40, [-12, 4], [-2, 0], 6.0, 44],
+	"arms": ["echo_eve", 5, [-10, 3.2], [-9.4, 0], 4.0, 36],
 	"gate": ["echo_eve", 50, [0, 6], [0, -20], 5.0, 44],
 	"gate_2": ["echo_eve", 95, [2, 2], [0, -20], 5.0, 48],
 	"two": ["echo_eve", 132, [-28, -2], [-50, -5], 6.0, 40],

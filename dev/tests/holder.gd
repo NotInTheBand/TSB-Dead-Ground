@@ -12,6 +12,11 @@ var given := []
 
 func think(w) -> void:
 	super.think(w)
+	var h: Dictionary = w.s.heroes[id]
+	if w.light.is_night(w) and w.s.dark.has("echo") != h.torch and w.turn % 20 == 0 and h.state == "up":
+		var n := _in_bag(w.view(id).me, "torch")
+		if n >= 0:
+			w.wish(id, {"do": "pocket", "n": n})
 
 
 func _errands_from(_at: Vector2) -> Array:
@@ -70,6 +75,12 @@ func _errand(w, v: Dictionary, me: Dictionary, at: Vector2) -> void:
 	var hand = v.at_hand
 	var hows: Array = [] if hand == null else hand.verbs.map(func(x): return x.how)
 	if v.time < 112.0:
+		if _gun(me) == "" and v.time > 8.0:
+			if hand != null and hand.target == "arms_table":
+				w.wish(id, {"do": "use", "target": "arms_table"})
+			else:
+				_to(w, Vector2(-9.6, 2.2), at)
+			return
 		if me.get("hands") == "rounds":
 			var to: String = ["gate", "corner", "wire"].filter(func(s): return not s in given).pop_front()
 			if "leave " + to in hows:

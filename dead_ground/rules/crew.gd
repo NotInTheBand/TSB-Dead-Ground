@@ -127,6 +127,7 @@ func left(w, h: Dictionary) -> void:
 func take_up() -> void:
 	_link()
 	_w.s.crew.holds = {}
+	world._seats = {}
 	for id in world.men:
 		var man: Dictionary = world.men[id]
 		_w.body.take(id)
@@ -209,7 +210,7 @@ func tick(w, dt: float) -> void:
 
 
 func ids() -> Array:
-	return world.men.keys()
+	return world.men.keys().filter(func(id): return not world.rides(id))
 
 
 func shown(w, id: String) -> Dictionary:
@@ -228,7 +229,7 @@ func shown(w, id: String) -> Dictionary:
 func prey(_w2) -> Array:
 	var out := []
 	for id in world.men:
-		if world.men[id].up:
+		if world.men[id].up and not world.rides(id):
 			out.append({"id": id, "at": world.men[id].at, "loud": 0.0})
 	return out
 
@@ -282,7 +283,7 @@ func _guard() -> void:
 		_w.body.turn(id, (world.at(best) - world.at(id)).angle(), 6.0)
 		_w.act(id, "shoot", 0.4)
 		world.noise(world.at(id), GUARDS.loud, "shot", id)
-		if world.roll() < _w.scene.crew.get("hits", GUARDS.hits):
+		if world.roll() < _w.scene.crew.get("hits", GUARDS.hits) * level().get("hits", 1.0):
 			world.hit(best, GUARDS.harm, id)
 
 
@@ -291,7 +292,7 @@ func hurt(id: String, damage: float) -> void:
 		hired.hurt(id, damage)
 		return
 	var man: Dictionary = world.men[id]
-	man.health -= damage
+	man.health -= damage * float(level().get("hurts", 1.0))
 	if man.up and man.health <= 0.0:
 		man.up = false
 		_w.body.stop(id)
@@ -410,6 +411,8 @@ func at_hand(w, h: Dictionary):
 			label = words.jobs.get(o.job, "") if o.do != "ask" else world.name_of(jobs.jobs[o.job].giver)
 	for o in posts.offers(h.id):
 		verbs.append(_verb("post " + _key(o), words.do.get(o.do, o.do), 0.0))
+		if label == "":
+			label = "The white cloth" if o.do in ["raise", "lower"] else "The soldiers there"
 	if _at_counter(h.id) and h.id not in w.s.crew.at_counter and not hiring.waiting().is_empty():
 		verbs.push_front(_verb("counter", words.do.counter, 0.0))
 	return null if verbs.is_empty() else {"target": "crew", "label": label, "verbs": verbs}
@@ -555,6 +558,10 @@ func me(w, h: Dictionary) -> Dictionary:
 		signs.append([w.plain(s[0]), "%s has work" % world.name_of(jobs.jobs[s[1]].giver) if s[2] == "giver" else str(words.jobs.get(s[1], s[1])), s[2] == "next"])
 	if world.has_place("counter") and not hiring.waiting().is_empty():
 		signs.append([w.plain(world.place("counter")), "Men for hire", false])
+	# a thing that everybody needs says so, until this player has it: "sign" at a spot of the scene
+	for x in w.s.spots.values():
+		if x.has("sign") and not w.things.is_empty_for(w, h, x) and not x.holds.all(func(t): return w.things.has(h, t.thing) > 0):
+			signs.append([w.plain(x.at), x.sign, true])
 	if not signs.is_empty():
 		out.signs = signs
 	if h.id in w.s.crew.at_counter:
@@ -609,9 +616,9 @@ func do(w, d: Dictionary, who: String) -> bool:
 
 
 ## What the scene changes at the level that is played: {"send": share of those who are sent, "awake": so many of them at once for a
-## lone player, "awake_more": for each further one}. Asked anew each time, because the level may change in a match.
+## lone player, "awake_more": for each further one, "hits": times how often soldiers hit, "hurts": times what hurts them}. Asked anew each time, because the level may change in a match.
 func level() -> Dictionary:
-	return _w.scene.get("crew", {}).get("levels", {}).get(str(_w.get("level")), {})
+	return _w.scene.get("crew", {}).get("levels", {}).get(str(_w.s.get("level")), {})
 
 
 func most_awake() -> int:

@@ -451,9 +451,9 @@
   {"id": "hollis", "when": {"enters": ["any", "op_north"]}, "do": [{"talk": "hollis", "at": [-46, -218], "hear": 22}, {"goal_done": "north"}, {"goal": "echo"}]},
   {"id": "no_need_to_ask", "when": {"enters": ["any", "upper_town"]}, "do": [{"goal_done": "north"}, {"goal": "echo"}]},
   {"id": "man_comes", "when": {"enters": ["any", "square"]}, "do": [{"tell": "man", "what": {"walk": [245, 8], "fear": 60}}]},
-  {"id": "man", "when": {"person_at": ["man", [245, 8], 1.5]}, "do": [{"silence": "square", "seconds": 600}, {"tell": "man", "what": {"act": "kneel"}}, {"panel": "man"}, {"talk": "man", "at": [245, 8], "hear": 45}]},
+  {"id": "man", "when": {"person_at": ["man", [245, 8], 1.5]}, "do": [{"silence": "square", "seconds": 600}, {"tell": "man", "what": {"act": "kneel"}}, {"talk": "man", "all": true, "at": [245, 8], "hear": 45}]},
   {"id": "nina", "when": {"talk_over": "man"}, "do": [{"tell": "nina", "what": {"walk": [246.2, 9]}}]},
-  {"id": "nina_kneels", "when": {"person_at": ["nina", [246.2, 9], 1.5]}, "do": [{"tell": "nina", "what": {"act": "kneel"}}, {"talk": "nina", "at": [245, 8], "hear": 45}]},
+  {"id": "nina_kneels", "when": {"person_at": ["nina", [246.2, 9], 1.5]}, "do": [{"tell": "nina", "what": {"act": "kneel"}}, {"talk": "nina", "all": true, "at": [245, 8], "hear": 45}]},
   {"id": "crowd_goes", "when": {"after": 8, "from": "nina_kneels"}, "do": [{"tell": "all", "near": [245, 8, 16], "what": {"day": [{"do": "in"}]}}, {"tell": "man", "what": {"act": "lie"}}, {"tell": "nina", "what": {"act": "kneel"}}]},
   {"id": "over", "when": {"enters": ["all_up", "echo_road"]}, "do": [{"goal_done": "echo"}, {"end": "through"}]}
  ]

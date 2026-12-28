@@ -107,7 +107,7 @@ static func do(w, all: Array, who: String) -> void:
 			continue
 		if d.has("talk"):
 			if w.words.talks.has(d.talk):
-				w.s.talks.append({"id": d.talk, "n": 0, "left": 0.0, "at": d.get("at"), "hear": float(d.get("hear", 0.0)), "who": who})
+				w.s.talks.append({"id": d.talk, "n": 0, "left": 0.0, "at": d.get("at"), "hear": float(d.get("hear", 0.0)), "who": who, "all": d.get("all", false)})
 		elif d.has("goal"):
 			if not w.s.goals.any(func(g): return g.id == d.goal):
 				w.s.goals.append({"id": d.goal, "text": d.get("text", w.words.get("goals", {}).get(d.goal, d.goal)), "done": false})
@@ -243,7 +243,7 @@ static func _talk(w, dt: float) -> void:
 		var speaker: String = who.id if line[0] == "me" else line[0]
 		var called: String = who.name if line[0] == "me" else w.words.get("names", {}).get(line[0], "")
 		for h in hear:
-			w.tell(h.id, {"kind": "say", "under": fill(w, line[3], who) if line.size() > 3 else "", "who": speaker, "name": called, "how": line[1] if line[1] != "" else "text", "text": text, "seconds": snappedf(seconds, 0.1),
+			w.tell(h.id, {"kind": "say", "under": fill(w, line[3], who) if line.size() > 3 else "", "who": speaker, "name": called, "how": "all" if t.get("all", false) else line[1] if line[1] != "" else "text", "text": text, "seconds": snappedf(seconds, 0.1),
 				"at": t.at if t.at != null else w.plain(h.at), "off": 0.0})
 
 

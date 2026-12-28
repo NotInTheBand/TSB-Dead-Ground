@@ -1183,7 +1183,8 @@ func _get_out(c: Car, held_by := "") -> void:
 			if held_by != "":
 				_people.grab(c.driver, held_by)
 		for i in c.riders.size():
-			if not _is_hero(c.riders[i]):
+			# men of a player's own climb out by themselves (crew_world.gd)
+			if not _is_hero(c.riders[i]) and (c.riders[i] == "" or _people.by_id.has(c.riders[i])):
 				_people.out_of_car(c.riders[i], _door(c, i, 1.0), "left_car")
 	c.driver = ""
 	c.hero = false

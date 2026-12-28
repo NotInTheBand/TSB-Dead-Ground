@@ -306,8 +306,12 @@ func side(id: String) -> String:
 	return {"hero": "west", "west": "west", "ru": "ru"}.get(who[id].side, "")
 
 
-func board(_id: String, _hero: String) -> void:
-	pass
+func board(_id: String, _hero: String) -> bool:
+	return false
+
+
+func rides(_id: String) -> bool:
+	return false
 
 
 func say(id: String, text: String, small: String, how: String, pause := 0.9) -> void:

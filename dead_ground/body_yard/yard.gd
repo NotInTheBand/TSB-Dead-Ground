@@ -247,7 +247,8 @@ func _show(s: Dictionary) -> void:
 			screen.map_pressed.connect(func(at: Vector2):
 				hand.freed()
 				picture.go_to(at))
-	first.third = scenes.third()
+	first.third = scenes.third()[0]
+	first.third_by = scenes.third()[1]
 	plates.setup(lib, s, lib.json("data/scenes/%s.words" % s.id))
 	running = true
 	paused = false

@@ -97,9 +97,10 @@ def course():
     west, corner, field = [[-74, -8], [-76, -2], [-72, -14]], [[-62, -28], [-58, -34]], [[-66, 24], [-62, 30]]
     six = {id: dict(at=[70 + 2 * i, -20 - 1.5 * (i % 3)], side="ru", look=folk[id]["look"] if id in folk else RU, name="", to=THE_SIX[id], look_to=-0.5) for i, id in enumerate(THE_SIX)}
     return [
-        dict(id="begin", when=dict(after=1), do=[dict(talk="marsh", **AT_MARSH), dict(talk="prep", **AT_MARSH), dict(goal="hold", text="Hold Echo", at=[-21, 2]),
-                                                 dict(gives=[["pistol", 1], ["pistol_rounds", 16], ["spade", 1], ["torch", 1], ["dressing", 1]])]),
-        dict(id="ready", when=dict(after=119), do=[dict(keep=True)]),
+        dict(id="begin", when=dict(after=1), do=[dict(talk="marsh", **AT_MARSH), dict(talk="prep", **AT_MARSH), dict(goal="hold", text="Hold Echo", at=[-21, 2]), dict(goal="arms", text="Take a pistol and a torch", at=[-9.6, 1.9]),
+                                                 dict(gives=[["spade", 1], ["dressing", 1]])]),
+        dict(id="armed", when=dict(done="arms_table"), do=[dict(goal_done="arms")]),
+        dict(id="ready", when=dict(after=119), do=[dict(goal_done="arms"), dict(gives=[["pistol", 1], ["pistol_rounds", 16]], lacking=True), dict(gives=[["torch", 1]], lacking=True), dict(keep=True)]),
         # 1. two who look as if they need help
         dict(id="two", when=dict(after=120), do=[dict(hold_fire=True), dict(press=True), dict(talk="marsh_calls", **AT_MARSH), dict(come=[
             dict(id="first_1", at=[-75, -6], to=GATE, look=dict(clothes="work_yellow")), dict(id="first_2", at=[-78, -4], to=GATE, look=dict(clothes="coat_white"))])]),
@@ -136,10 +137,13 @@ def course():
         dict(id="over", when=dict(talk_over="held"), do=[dict(end="through")])]
 
 
+POSTS = [(-30.4, -8.6, 26, 1.6), (-31, 3.4, 24, 1.6), (-26.6, -20.6, 20, 1), (-27.6, 16.4, 22, 1.6), (0.5, -9, 13, 0), (25, 7.6, 20, -1.6)]
+scene["props"] += [prop(f"post_{i + 1}", "lamp_post", x, z, 0.3, 0.3, 4.7, "walk", turn) for i, (x, z, _, turn) in enumerate(POSTS)]
+
+
 def lamps(town):
     """What burns at Echo hangs on its generator, and the street's lamps on the town."""
-    out = [dict(id=f"lamp_{i + 1}", kind="lamp", at=[x, z], high=4.5, reach=far, **{"from": "echo"})
-           for i, (x, z, far) in enumerate([(-31, -9.4, 26), (-31, 3.4, 24), (-27.2, -20, 20), (-28.6, 16.4, 22), (0, -9, 13), (26, 7.6, 20)])]
+    out = [dict(id=f"lamp_{i + 1}", kind="lamp", at=[x, z], high=4.5, reach=far, **{"from": "echo"}) for i, (x, z, far, _) in enumerate(POSTS)]
     if town:
         out += [dict(id=f"street_{i + 1}", kind="lamp", at=[x, 2.4], high=5, reach=13, **{"from": "town"}) for i, x in enumerate(range(-76, -220, -30))]
     return out + [dict(id="stove_light", kind="fire", at=[0, 0], high=0.8, reach=6), dict(id="kitchen_light", kind="lantern", at=[-15.6, -2.4], high=1.6, reach=6)]
@@ -149,6 +153,11 @@ def lamps(town):
 scene["lights"] = lamps(False)
 scene["course"].insert(0, dict(id="still_dark", when=dict(start=True), do=[dict(lights_out="echo")]))
 scene["course"].insert(1, dict(id="light_again", when=dict(job=["generator", "done"]), do=[dict(lights_on="echo")]))
+
+# what one needs lies on a table by the mast, for each player. Whoever leaves it there is handed it before the first ones come
+eve_props = props + [prop("mast", "mast", -8.4, -0.6, 0.4, 0.4, 7, "walk"), prop("arms", "table", -9.6, 1.2, 1.8, 0.8, 0.8, "walk")]
+eve_spots = scene["spots"] + [dict(id="arms_table", kind="search", at=[-9.6, 1.9], label="Pistols and torches", sign="Pistols and torches", seconds=1.5, for_each=True,
+                                   holds=[dict(thing="pistol", count=1), dict(thing="pistol_rounds", count=16), dict(thing="torch", count=1)])]
 
 eve = dict(scene)
 eve.update(
@@ -162,7 +171,7 @@ eve.update(
            {"id": "wire_corner", "from": [-32, -8], "to": [-27.5, -22.5], "kind": "wire", "label": "The wire", "hides": False, "strength": 80},
            {"id": "wire_gap", "from": [-29.8, 9.5], "to": [-28.8, 14.5], "kind": "wire", "label": "The wire", "hides": False, "strength": 80},
            {"id": "gate_south", "from": [31.8, 8.5], "to": [23.6, 20], "kind": "gate", "label": "The south gate", "hides": False, "strength": 160, "swings": [3, 3]}],
-    props=[x for x in props if x["id"] not in ("bus", "wire_0_0")] + [prop("boxes", "crates", 0, 9.8, 2.2, 1.2, 0.9, "walk")],
+    spots=eve_spots, props=[x for x in eve_props if x["id"] not in ("bus", "wire_0_0")] + [prop("boxes", "crates", 0, 9.8, 2.2, 1.2, 0.9, "walk")],
     cars=[dict(id="empty_1", kind="small_car", at=[-104, -1.2], facing=0.3, state="damaged", doors=True)],
     roads=dict(points=dict(town=[-230, -4.5], bend=[-120, -4.5], gate=[-42, -4.5]), ways=[dict(**{"from": "town", "to": "bend"}, speed=10), dict(**{"from": "bend", "to": "gate"}, speed=8)],
                **{"in": ["town"], "out": ["town"]}, flee="town", dead_ends=["gate"], stays_running=0, moving=0, every=[9999, 9999], stops=[], parking=[], lines=[]),
@@ -170,7 +179,7 @@ eve.update(
     refugees=dict(door="gate_town", before=[-42, -2], inside=[-8, 9], leave=[], round=[-22, 34], round_far=[60, 26], waits=25, road_from="town", road_to="gate", **{"from": [-118, 1]},
                   groups=[dict(after=20, many=4), dict(after=50, many=5, car="small_car"), dict(after=80, many=7, car="small_car", bitten=1, falls=100), dict(after=110, many=4)]),
     crew=dict(words="echo_words", hits=0.25,
-              levels=dict(easy=dict(send=0.45, awake=6, awake_more=3), normal=dict(send=0.75, awake=12, awake_more=4)), points=dict(gate_town=[-32, -4], watch_post=[-28, -13], yard=[-8, 9]), folk=eve_folk),
+              levels=dict(easy=dict(send=0.45, awake=6, awake_more=3, hits=1.5, hurts=0.4), normal=dict(send=0.75, awake=12, awake_more=4, hits=1.2, hurts=0.7)), points=dict(gate_town=[-32, -4], watch_post=[-28, -13], yard=[-8, 9]), folk=eve_folk),
     places=dict(yard=dict(rect=[-32, -22.5, 64, 46.5], name="OP Echo")),
     defence=dict(
         levels=dict(easy=dict(rounds=2.0), normal=dict(rounds=1.4)),

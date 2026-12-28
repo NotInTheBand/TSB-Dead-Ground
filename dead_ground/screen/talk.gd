@@ -46,7 +46,8 @@ func hear(news: Dictionary) -> void:
 		seconds = 2.0 + text.length() / 14.0
 	_n += 1
 	said.append({"id": _n, "how": look.text(news, "how"), "name": look.tame(news.get("name"), 40), "who": look.text(news, "who"), "me": look.text(news, "who") in ["me", look.text(s.me, "id", "?")], "text": text, "until": s.now + clampf(seconds, 1.0, 30.0) + 0.6})
-	while said.size() > MOST:
+	# in a talk that everybody listens to, one line stands there at a time
+	while said.size() > (1 if said[-1].how == "all" else MOST):
 		said.pop_front()
 
 
@@ -95,10 +96,12 @@ func _talk(fresh: bool) -> void:
 		var story: bool = l.how == "text"
 		var who: String = "" if story else look.say("talk.me") if l.me else l.name
 		var signed: bool = l.how == "radio"
-		var fs: int = m.frh - 8 if not story and s.face_of(l.who, m.frh - 8) != null else 0
+		var to_all: bool = l.how == "all"
+		var fs: int = roundi(m.frh * 1.8) if to_all else m.frh - 8
+		fs = fs if not story and s.face_of(l.who, fs) != null else 0
 		var beside: int = fs + 10 if fs > 0 else 0      # the letters stand beside the face
 		var inner: int = most - 2 * (m.pad + 4) - beside
-		var letters: int = m.name
+		var letters: int = roundi(m.name * 1.35) if to_all else m.name
 		var w := mini(inner, maxi(look.wide(l.text, letters), look.wide(who, m.small, true) + m.sign + 8))
 		var head: int = m.LS + 2 if who != "" or signed else 0
 		var th: int = mini(look.high(l.text, letters, w), look.high("a\na\na\na", letters, w))

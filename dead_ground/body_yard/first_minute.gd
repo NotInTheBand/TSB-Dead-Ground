@@ -14,7 +14,8 @@ var at := 0
 const LAST_FOR := 14.0		# the last one goes by itself
 
 var moved := false			# whether the player has moved or turned the camera. Set by yard.gd
-var third := ""			# in place of the third line, where a scene has nothing to search. Done with something in both hands
+var third := ""			# in place of the third line, where a scene has nothing to search
+var third_by = 12.0		# what ends it: "hands" full, sitting in a "car", or so many seconds
 
 var _shown := 0.0
 var _turned := 0.0
@@ -54,13 +55,15 @@ func hear(view: Dictionary, news: Array, dt: float) -> void:
 		_from = here
 	_did[0] = _did[0] or _turned > 0.8
 	_did[1] = _did[1] or here.distance_to(_from) > 3.0
-	_did[2] = _did[2] or (news.any(func(n): return n.get("kind", "") == "found") if third == "" else me.get("hands", "") != "")
+	_did[2] = _did[2] or (news.any(func(n): return n.get("kind", "") == "found") if third == "" else me.get("hands", "") != "" if third_by is String and third_by == "hands" \
+			else me.get("car") is Dictionary if third_by is String else at == 2 and _shown > third_by)
 	_did[3] = _did[3] or moved or at == 3 and _shown > LAST_FOR
 	while at < LINES.size() and _did[at] and (_shown == 0.0 or _shown > LEAST):
 		at += 1
 		_shown = 0.0
 	if at < LINES.size():
-		text = third if at == 2 and third != "" else LINES[at]
+		var signs: Array = me.get("signs", []).filter(func(s): return s[2])
+		text = "%s: right click on its sign." % signs[0][1] if at == 2 and not signs.is_empty() else third if at == 2 and third != "" else LINES[at]
 	# whoever fights or lies on the ground has no time to read
 	visible = at < LINES.size() and me.state == "up"
 

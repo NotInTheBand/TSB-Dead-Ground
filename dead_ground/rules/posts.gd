@@ -12,6 +12,8 @@ var w
 var d := {}  ## data/posts.json
 var posts := {}  ## data of the scene: id -> {side, at, men, begins, fights, minds, lines}
 ## post -> {trust, is: "" | "calls" | "warned", since, who, answered, next, ended, seen_last, dead}
+const CLOTH_FAR := 120.0         # metres to a post from which a white cloth is worth holding up
+
 var m := {}
 var cloths := {}  ## hero -> since when it is up. The world keeps the weapon of whoever is in here on their back.
 
@@ -85,7 +87,7 @@ func offers(hero: String) -> Array:
 		return out
 	if cloths.has(hero):
 		out.append({"do": "lower"})
-	elif w.carries(hero, "white_cloth"):
+	elif w.carries(hero, "white_cloth") and not cloth_for(hero).is_empty():
 		out.append({"do": "raise"})
 	for id in posts:
 		var now: Dictionary = m[id]
@@ -109,6 +111,11 @@ func offers(hero: String) -> Array:
 				if man != "":
 					out.append({"do": "man_shouts", "post": id, "man": man})
 	return out
+
+
+## The posts near enough that a white cloth could tell them something: whoever is wary there, or shoots at another one.
+func cloth_for(hero: String) -> Array:
+	return posts.keys().filter(func(id): return not _alive(id).is_empty() and w.at(hero).distance_to(_middle(id)) < CLOTH_FAR and (stance(id) != "open" or _fights(id) != "" and not m[id].get("held", false)))
 
 
 ## One of the party who speaks their language, if it isn't ours.

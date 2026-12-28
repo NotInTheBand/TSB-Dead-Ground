@@ -38,7 +38,13 @@
   {"id": "wire_1_0", "kind": "wire", "at": [-31.4, 5.4], "size": [8.8, 0.6], "height": 1.1, "turn": 1.199, "blocks": "walk"},
   {"id": "wire_2_0", "kind": "wire", "at": [-28.15, 19.25], "size": [9.59, 0.6], "height": 1.1, "turn": 1.435, "blocks": "walk"},
   {"id": "wire_2_1", "kind": "wire", "at": [-4.15, 24.0], "size": [46.7, 0.6], "height": 1.1, "turn": 0.0, "blocks": "walk"},
-  {"id": "wire_2_2", "kind": "wire", "at": [21.4, 22.0], "size": [5.95, 0.6], "height": 1.1, "turn": -0.738, "blocks": "walk"}
+  {"id": "wire_2_2", "kind": "wire", "at": [21.4, 22.0], "size": [5.95, 0.6], "height": 1.1, "turn": -0.738, "blocks": "walk"},
+  {"id": "post_1", "kind": "lamp_post", "at": [-30.4, -8.6], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
+  {"id": "post_2", "kind": "lamp_post", "at": [-31, 3.4], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
+  {"id": "post_3", "kind": "lamp_post", "at": [-26.6, -20.6], "size": [0.3, 0.3], "height": 4.7, "turn": 1, "blocks": "walk"},
+  {"id": "post_4", "kind": "lamp_post", "at": [-27.6, 16.4], "size": [0.3, 0.3], "height": 4.7, "turn": 1.6, "blocks": "walk"},
+  {"id": "post_5", "kind": "lamp_post", "at": [0.5, -9], "size": [0.3, 0.3], "height": 4.7, "turn": 0, "blocks": "walk"},
+  {"id": "post_6", "kind": "lamp_post", "at": [25, 7.6], "size": [0.3, 0.3], "height": 4.7, "turn": -1.6, "blocks": "walk"}
  ],
  "spots": [
   {"id": "stove", "kind": "stove", "at": [0, 0], "label": "The stove", "seconds": 3}
@@ -68,12 +74,12 @@
   {"id": "out", "when": {"enters": ["all_up", "south_gate"]}, "do": [{"goal_done": "south"}, {"end": "through"}]}
  ],
  "lights": [
-  {"id": "lamp_1", "kind": "lamp", "at": [-31, -9.4], "high": 4.5, "reach": 26, "from": "echo"},
+  {"id": "lamp_1", "kind": "lamp", "at": [-30.4, -8.6], "high": 4.5, "reach": 26, "from": "echo"},
   {"id": "lamp_2", "kind": "lamp", "at": [-31, 3.4], "high": 4.5, "reach": 24, "from": "echo"},
-  {"id": "lamp_3", "kind": "lamp", "at": [-27.2, -20], "high": 4.5, "reach": 20, "from": "echo"},
-  {"id": "lamp_4", "kind": "lamp", "at": [-28.6, 16.4], "high": 4.5, "reach": 22, "from": "echo"},
-  {"id": "lamp_5", "kind": "lamp", "at": [0, -9], "high": 4.5, "reach": 13, "from": "echo"},
-  {"id": "lamp_6", "kind": "lamp", "at": [26, 7.6], "high": 4.5, "reach": 20, "from": "echo"},
+  {"id": "lamp_3", "kind": "lamp", "at": [-26.6, -20.6], "high": 4.5, "reach": 20, "from": "echo"},
+  {"id": "lamp_4", "kind": "lamp", "at": [-27.6, 16.4], "high": 4.5, "reach": 22, "from": "echo"},
+  {"id": "lamp_5", "kind": "lamp", "at": [0.5, -9], "high": 4.5, "reach": 13, "from": "echo"},
+  {"id": "lamp_6", "kind": "lamp", "at": [25, 7.6], "high": 4.5, "reach": 20, "from": "echo"},
   {"id": "stove_light", "kind": "fire", "at": [0, 0], "high": 0.8, "reach": 6},
   {"id": "kitchen_light", "kind": "lantern", "at": [-15.6, -2.4], "high": 1.6, "reach": 6}
  ]

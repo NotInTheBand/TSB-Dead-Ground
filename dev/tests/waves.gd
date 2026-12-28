@@ -1,5 +1,6 @@
 extends SceneTree
 ## Echo's first defence with test players: godot ... --script dev/tests/waves.gd [-- habit players seed]
+## With NIGHT=1 it is played in the dark, with LEVEL=easy or normal at that level, and "tries habit players n" counts n plays.
 ## They see what a player sees, apart from the state of the frames and the boxes. They say whether it can be held, not whether it is fun.
 
 const MOST := 900.0
@@ -11,7 +12,9 @@ var kit
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
 	var a := OS.get_cmdline_user_args()
-	if a.size() == 3:
+	if a.size() == 4:
+		_count(a[1], int(a[2]), int(a[3]))
+	elif a.size() == 3:
 		_play(a[0], int(a[1]), int(a[2]), true)
 	else:
 		if a.is_empty() or a[0] == "play":
@@ -29,6 +32,8 @@ func _init() -> void:
 func _play(habit: String, players: int, seed_: int, tell: bool) -> Dictionary:
 	var made: Array = kit.scene_with_all("echo_eve", players, seed_)
 	var w = made[0]
+	if OS.has_environment("NIGHT"):
+		w.scene.light = {"night": true}
 	var bots := []
 	for k in players:
 		var b = load("res://dev/tests/holder.gd").new()
@@ -40,9 +45,20 @@ func _play(habit: String, players: int, seed_: int, tell: bool) -> Dictionary:
 	var bus := false
 	var horn := 0.0
 	var most := 0
+	var fell := []
+	var part := ""
 	while w.over.is_empty() and w.s.clock < MOST and w.count.back < TRIES:
+		var back: int = w.count.back
+		if OS.has_environment("LEVEL"):
+			w.s.level = OS.get_environment("LEVEL")
 		w.body.tick(0.05)
 		w.tick(0.05)
+		if w.count.back > back:
+			fell.append(part)
+		part = ""
+		for id in ["two", "horn", "many", "car", "dark", "few"]:
+			if w.s.course.has(id):
+				part = id
 		if w.turn % 4 == 0:
 			for b in bots:
 				b.think(w)
@@ -65,7 +81,23 @@ func _play(habit: String, players: int, seed_: int, tell: bool) -> Dictionary:
 	for k in range(made.size() - 1, 0, -1):
 		if made[k] != null:
 			made[k].close()
-	return {"how": w.over.get("how", ""), "bus": bus, "horn": horn, "back": w.count.back, "killed": w.count.killed}
+	return {"how": w.over.get("how", ""), "bus": bus, "horn": horn, "back": w.count.back, "killed": w.count.killed, "awake": most, "clock": w.s.clock, "fell": fell}
+
+
+## How often it is held at the first go, and in which part the others fell.
+func _count(habit: String, players: int, n: int) -> void:
+	var first := 0
+	var through := 0
+	var fell := {}
+	var awake := []
+	for k in n:
+		var run := _play(habit, players, k + 1, false)
+		first += 1 if run.how == "through" and run.back == 0 else 0
+		through += 1 if run.how == "through" else 0
+		awake.append(run.awake)
+		for part in run.fell:
+			fell[part] = fell.get(part, 0) + 1
+	print("  %s, %d players, %s%s: held at the first go %d of %d, within %d goes %d, fell in %s, most awake %s" % [habit, players, OS.get_environment("LEVEL"), " night" if OS.has_environment("NIGHT") else "", first, n, TRIES, through, fell, awake])
 
 
 ## Doyle goes out, is bitten and hides it. Whoever sees it may tell Marsh, and then he gets up elsewhere.

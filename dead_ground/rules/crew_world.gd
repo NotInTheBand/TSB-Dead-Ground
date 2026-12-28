@@ -15,6 +15,7 @@ var men: Dictionary:  ## id -> {at, facing, side, up, health, speed, goal, look,
 	get:
 		return w.s.crew.men
 var _points := {}  ## name -> Vector2
+var _seats := {}  ## man -> the car he sits in. Found anew from the cars whenever it is lost
 var _reach := {}  ## who -> [until, to, yes]: ways are dear, so an answer counts for a second
 
 
@@ -35,6 +36,7 @@ func put(id: String, e: Dictionary) -> void:
 
 ## Before anybody thinks: where everybody is now.
 func tick(dt: float) -> void:
+	_look_into_cars()
 	for id in men:
 		var man: Dictionary = men[id]
 		var now: Vector2 = w.body.where(id)
@@ -225,8 +227,89 @@ func nearest_free(p: Vector2) -> Vector2:
 	return p
 
 
-func board(_id: String, _hero_id: String) -> void:
-	pass
+## ---- In cars. Which man sits in which car lies in the car itself (traffic.gd), and so a save has it.
+
+func _traffic():
+	for g in w.guests:
+		if g.get("traffic") != null:
+			return g.traffic
+	return null
+
+
+func rides(id: String) -> bool:
+	return _seats.has(id)
+
+
+func sits_with(id: String, hero_id: String) -> bool:
+	var h = _hero(hero_id)
+	return h != null and h.get("car", "") == _seats.get(id, "")
+
+
+## A man whose player sits in a car goes to it and gets in, if there is a seat left. false: he can't, or needn't.
+func board(id: String, hero_id: String) -> bool:
+	var h = _hero(hero_id)
+	var traffic = _traffic()
+	if h == null or traffic == null or h.get("car", "") == "":
+		return false
+	var c = traffic.cars.get(h.car)
+	if c == null or absf(c.speed) > 0.5 or c.riders.size() >= c.seats - 1:
+		return false
+	var door: Vector2 = traffic.door(c.id)
+	if at(id).distance_to(door) > 1.6 and at(id).distance_to(c.at) > c.wide + 1.5:
+		if at(id).distance_to(door) > 25.0 or not can_reach(id, door):
+			return false
+		walk(id, door, 3.6)
+		return true
+	if traffic.board(id, c.id, "in") != "":
+		return false
+	_sit(id, c)
+	return true
+
+
+func _sit(id: String, c) -> void:
+	_seats[id] = c.id
+	w.body.stop(id)
+	if w.body.has_method("seat"):
+		w.body.seat(id, c.id, c.at)
+	w.act(id, "sit")
+
+
+## Gets out, if the car lets him. false: it goes too fast.
+func alight(id: String) -> bool:
+	var traffic = _traffic()
+	var c = traffic.cars.get(_seats.get(id, "")) if traffic != null else null
+	var to: Vector2 = men[id].at
+	if traffic != null and traffic.sits_in(id) != "":
+		to = traffic.get_out(id)
+		if to == Vector2.INF:
+			return false
+	elif c != null:
+		to = traffic.door(c.id)
+	_seats.erase(id)
+	if w.body.has_method("seat"):
+		w.body.seat(id, "", to)
+	men[id].at = to
+	w.act(id, "stand")
+	return true
+
+
+## Whoever sits in a car by its own word sits there, also after a save; whoever was thrown out of it stands beside it.
+func _look_into_cars() -> void:
+	var traffic = _traffic()
+	if traffic == null:
+		return
+	var now := {}
+	for c in traffic.all:
+		for id in c.riders:
+			if men.has(id):
+				now[id] = true
+				if _seats.get(id, "") != c.id:
+					_sit(id, c)
+	for id in _seats.keys():
+		if not now.has(id):
+			if men.has(id):
+				alight(id)
+			_seats.erase(id)
 
 
 ## ---- Seeing

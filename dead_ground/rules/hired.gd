@@ -5,7 +5,7 @@ extends RefCounted
 ## An order is spoken. Near by it is quiet, far away it has to be shouted, and too far off nobody hears it.
 
 const EAR := 3.0  ## m, what somebody notices all around
-const ORDERS := ["come", "hold", "watch", "fire", "hold_fire", "get_in", "get_out", "attack", "help"]
+const ORDERS := ["come", "hold", "watch", "fire", "hold_fire", "attack", "help"]
 const SPOKEN := 12.0  ## m that an order carries without a shout
 const SHOUTED := 40.0
 const SAID := {"get_out": "come", "attack": "fire", "help": "player_down"}  ## what he answers with, where there are no lines of its own
@@ -55,7 +55,7 @@ func fresh(man: String) -> Dictionary:
 
 ## A new leader. He stays with what he was told until he hears something else, except that he comes along.
 func handed(man: String) -> void:
-	if m.has(man) and m[man].order in ["come", "get_in"]:
+	if m.has(man) and m[man].order == "come":
 		m[man].at = w.at(man)
 		barks.answer(man, "come")
 
@@ -225,6 +225,10 @@ func tick(dt: float) -> void:
 				hiring.died(man)
 				w.tell("man_dead", {"who": man})
 			continue
+		if w.rides(man):
+			# he stays in as long as his player does, and as long as nobody sends him anywhere
+			if now.order == "come" and w.sits_with(man, leader(man)) or not w.alight(man):
+				continue
 		_look_about(man, now)
 		if w.time >= float(now.react):
 			_walk(man, now, dt)
@@ -319,11 +323,11 @@ func _walk(man: String, now: Dictionary, dt: float) -> void:
 		"help":
 			_help(man, now, now.target, dt)
 			return
-	if now.order == "get_in":
-		w.board(man, hero)
-		return
 	if hero == "" or not w.is_there(hero):
 		w.stop(man)
+		return
+	if w.board(man, hero):
+		barks.say(man, "get_in", "say", {"rest": 60.0})
 		return
 	var to: Vector2 = w.at(hero)
 	var far := at.distance_to(to)

@@ -297,6 +297,7 @@ func _hears_only() -> void:
 			h.health = 100.0
 		var got := []
 		g.back[0].listen = func(b): got.append(b)
+		var before: Dictionary = g.w.s.heroes.p2.seen.duplicate()		# a noise tells the place of whoever was in sight as it was made
 		g.step()
 		var me: Dictionary = g.w.s.heroes.p2
 		for b: PackedByteArray in got:
@@ -313,7 +314,7 @@ func _hears_only() -> void:
 			if told.any(func(e): return e.kind in ["shot", "throw", "hit"]):
 				continue
 			for o in g.w.s.heroes.values() + g.w.s.infected.values():
-				if o.id != "p2" and not me.seen.has(o.id) and me.at.distance_to(o.at) > 1.0 and text.contains(JSON.stringify(g.w.plain(o.at))):
+				if o.id != "p2" and not me.seen.has(o.id) and not before.has(o.id) and me.at.distance_to(o.at) > 1.0 and text.contains(JSON.stringify(g.w.plain(o.at))):
 					exact += 1
 					print("      told: ", o.id, " ", o.at, " ", kind, " ", text.left(600))
 	kit.ok("%d packets: no exact place of anybody out of sight (%d)" % [looks, exact], looks > 500 and exact == 0)
