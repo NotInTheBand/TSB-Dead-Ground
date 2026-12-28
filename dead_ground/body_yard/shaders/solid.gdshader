@@ -17,6 +17,8 @@ instance uniform float shade = 0.0;		// 1: drawn as last seen, whatever the plac
 instance uniform float known_all = 0.0;	// a roof is known once its house was seen
 instance uniform float ghost = 1.0;		// fades in and out, by leaving out points
 instance uniform float glow = 0.0;
+instance uniform float snow = 0.0;		// how much lies on whatever faces up: 0 inside, 1 where it has been lying for days
+instance uniform float snow_from = 0.45;	// not below this height: rugs and floors are part of a house, too
 
 varying vec3 at;
 varying vec3 up_to;
@@ -98,6 +100,24 @@ void fragment() {
 	} else {
 		c *= 0.9 + 0.2 * r.r;
 	}
+	if (snow > 0.0 && pattern != 8) {
+		float up = n.y + (r.r - 0.5) * 0.35 + (big.b - 0.5) * 0.2;
+		float lie = smoothstep(1.02 - snow * 0.62, 1.12 - snow * 0.62, up) * step(snow_from, at.y);
+		// some hangs on rough walls, blown there
+		lie = max(lie, 0.5 * snow * smoothstep(0.64, 0.74, r.g * 0.55 + big.r * 0.45) * step(0.2, n.y + 0.25) * (lies ? 0.0 : 1.0) * smoothstep(1.4, 0.0, at.y));
+		if (pattern == 3 || pattern == 4) {
+			// it slides off a roof in places, and the rows stay to be seen through it
+			lie *= 1.0 - 0.9 * smoothstep(0.6, 0.66, big.g * 0.55 + big.a * 0.25 + r.g * 0.25);
+		}
+		vec3 white = vec3(0.435, 0.465, 0.51) * (0.9 + 0.2 * big.g + 0.08 * (r.b - 0.5));
+		if (pattern == 3) {
+			white *= 0.9 + 0.1 * smoothstep(0.0, 0.5, fract(at.y * 5.13));
+		} else if (pattern == 4) {
+			white *= 0.96 + 0.04 * sin((abs(n.x) > abs(n.z) ? at.z : at.x) * 11.0);
+		}
+		c = mix(c, white, clamp(lie, 0.0, 1.0));
+		rough = mix(rough, 0.95, lie);
+	}
 	float live = 1.0;
 	float known = 1.0;
 	if (shade > 0.001) {
@@ -105,7 +125,7 @@ void fragment() {
 	} else if (reach >= 0.0) {
 		live = sight_live(at.xz, reach);
 		// a wall is only seen from the side it faces
-		if (!lies && one_sided > 0.5) {
+		if (!lies && one_sided > 0.5 && sight_how.z > 0.5) {
 			live *= smoothstep(-0.02, 0.08, dot(normalize(sight_me.xy - at.xz), n.xz));
 		}
 		live *= 1.0 - known_all;

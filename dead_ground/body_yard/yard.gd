@@ -74,7 +74,9 @@ func _settings() -> void:
 	if DisplayServer.get_name() != "headless":
 		get_window().mode = Window.MODE_FULLSCREEN if menu.set.full else Window.MODE_WINDOWED
 	get_viewport().scaling_3d_scale = 1.0 if menu.set.quality > 0 else 0.67
-	get_viewport().msaa_3d = Viewport.MSAA_2X if menu.set.quality > 0 else Viewport.MSAA_DISABLED
+	# smoothed over the finished picture: with several samples a point, the depth that unsharp.gdshader reads can come back empty
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if menu.set.quality > 0 else Viewport.SCREEN_SPACE_AA_FXAA
 	voices.text_size = menu.set.text / 100.0
 	if screen != null:
 		screen.set_text(menu.set.text)

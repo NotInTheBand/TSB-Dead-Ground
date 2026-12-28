@@ -61,6 +61,19 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	camera.far = 220.0
 	add_child(camera)
 	camera.current = true
+	if good:
+		var over := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(2, 2)
+		over.mesh = q
+		over.extra_cull_margin = 16000.0
+		over.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var paint := ShaderMaterial.new()
+		paint.shader = load("res://dead_ground/body_yard/shaders/unsharp.gdshader")
+		paint.render_priority = -20		# before everything that is see-through: rings, breath
+		over.material_override = paint
+		camera.add_child(over)
+		over.position.z = -2.0
 	_make_marker()
 
 
@@ -68,37 +81,37 @@ func _light(good: bool) -> void:
 	var dark: float = scene.get("light", {}).get("dark", 0.4)
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color(0.012, 0.015, 0.018)
+	_env.background_color = Color(0.03, 0.038, 0.047)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color("#93a5b8")
-	_env.ambient_light_energy = lerpf(1.15, 0.7, dark)
+	_env.ambient_light_color = Color("#c3ccd8")
+	_env.ambient_light_energy = lerpf(1.0, 0.44, dark)
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.tonemap_exposure = 1.15
-	_env.tonemap_white = 2.5
+	_env.tonemap_exposure = 1.1
+	_env.tonemap_white = 2.2
 	_env.glow_enabled = good
-	_env.glow_intensity = 0.5
-	_env.glow_bloom = 0.04
-	_env.glow_hdr_threshold = 1.1
+	_env.glow_intensity = 0.45
+	_env.glow_bloom = 0.0
+	_env.glow_hdr_threshold = 1.25
 	_env.ssao_enabled = good
-	_env.ssao_radius = 1.4
-	_env.ssao_intensity = 2.6
-	_env.ssao_power = 1.4
+	_env.ssao_radius = 1.1
+	_env.ssao_intensity = 1.7
+	_env.ssao_power = 1.3
 	_env.adjustment_enabled = true
-	_env.adjustment_contrast = 1.06
-	_env.adjustment_saturation = 1.05
+	_env.adjustment_contrast = 1.05
+	_env.adjustment_saturation = 1.06
 	var w := WorldEnvironment.new()
 	w.environment = _env
 	add_child(w)
-	var sun := DirectionalLight3D.new()		# what is left of the day, from the upper left
-	sun.look_at_from_position(Vector3(-6, 8.5, -4.5), Vector3.ZERO)
-	sun.light_color = Color("#c3cbd6")
-	sun.light_energy = lerpf(1.5, 0.75, dark)
-	sun.shadow_enabled = true
-	sun.shadow_blur = 2.2
-	sun.shadow_opacity = 0.55		# overcast: the dark in the picture has to mean "not in sight", not "in the shade"
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if not good else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 95.0
-	add_child(sun)
+	# A covered sky: light from everywhere, a little more from the upper left, and nothing throws a shadow. So whatever is
+	# dark in the picture is out of sight.
+	for how in [[Vector3(-6, 8.5, -3.0), Color("#d5dbe4"), lerpf(0.95, 0.5, dark)], [Vector3(5, 7.0, 6.0), Color("#b9c4d3"), lerpf(0.4, 0.2, dark)]]:
+		var sky := DirectionalLight3D.new()
+		sky.look_at_from_position(how[0], Vector3.ZERO)
+		sky.light_color = how[1]
+		sky.light_energy = how[2]
+		sky.light_specular = 0.2
+		sky.shadow_enabled = false
+		add_child(sky)
 
 
 func _make_marker() -> void:
@@ -136,7 +149,7 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 		sight.door(id, d.get("open", false) or d.get("broken", false))
 	_memory.keep(v, sees)
 	var now: Dictionary = v.seen.duplicate()
-	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "mine": true}
+	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "snow": me.get("snow", 0.0), "mine": true}
 	var old: Dictionary = _memory.stale()
 	for id in now:
 		_show(id, now[id])
@@ -190,6 +203,12 @@ func _show(id: String, e: Dictionary) -> void:
 	f.kind = e.kind
 	f.fig.act(e.get("act", "stand"))
 	f.state = e.get("state", "")
+	if e.kind != "car":
+		# until the rules say how much lies on somebody: all of it on whoever has not moved, and it falls off with the first steps
+		var still: bool = e.kind == "infected" and f.state in ["stand", "lying", ""]
+		var most: float = e.get("snow", 0.9 if still and not _is_in(at) else 0.0)
+		f.snow = most if e.has("snow") or not f.has("snow") else move_toward(f.snow, most, 0.02)
+		f.fig.snowed(f.snow)
 	if e.kind == "car":
 		f.fig.show_state(e)
 	if e.kind == "hero":
@@ -245,9 +264,9 @@ func _mark_spots(list: Dictionary) -> void:
 		if not _spots.has(id) and not list[id].get("searched", false):
 			var K = lib.of("body_yard/kit")
 			var k = K.new()
-			var c := Color("#cfc9a8") if list[id].kind != "stove" else Color("#e0a050")
+			var c := Color("#b9a05a") if list[id].kind != "stove" else Color("#e08a3a")
 			k.box(K.GLOW, Vector3.ZERO, Vector3(0.13, 0.13, 0.13), c, Basis(Vector3(1, 0, 1).normalized(), PI / 4) * Basis(Vector3.UP, PI / 4))
-			var m = k.build(self, {"reach": -1.0, "glow": -1.2})
+			var m = k.build(self, {"reach": -1.0, "glow": -1.55})
 			m.position = Vector3(list[id].at[0], 1.55, list[id].at[1])
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			m.visible = false
@@ -351,6 +370,8 @@ func frame(dt: float, share: float) -> void:
 			f.fig.position.y = 0.09 if _is_in(f.b) else 0.0
 			places[id] = f.fig.top()
 		f.fig.frame(dt)
+		if f.live and f.kind in ["hero", "person"] and f.fig.breathes(dt) and not _is_in(f.b):
+			effects.breath(f.fig.mouth(), Vector2.from_angle(f.fb))
 		if f.kind == "hero" and id != me_id:
 			for i in view.get("friends", []).size():
 				if view.friends[i].id == id:

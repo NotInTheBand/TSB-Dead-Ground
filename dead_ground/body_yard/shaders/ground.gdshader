@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-// What one walks on. Wet late autumn: puddles in the road, leaves along its edges.
+// What one walks on, in winter: clean snow where nobody goes, trodden and dirty where many went.
 
 #include "sight.gdshaderinc"
 
@@ -73,24 +73,54 @@ void fragment() {
 		c *= mix(1.0, 0.6, smoothstep(0.46, 0.5, max(g.x, g.y)));
 		rough = 0.45;
 	}
-	if (kind <= 3) {
-		// leaves, blown together along the edges
-		vec2 l = p * 5.5 + (f.rg - 0.5) * 1.2;
-		float many = (kind == 0 ? 0.03 + 0.4 * smoothstep(1.3, 0.0, edge) : (kind == 1 ? 0.07 + 0.25 * smoothstep(0.7, 0.0, edge) : 0.12)) * smoothstep(0.3, 0.6, a.b);
-		float here = step(1.0 - many, dice(l));
-		vec2 h = fract(l) - 0.5;
-		float leaf = here * step(dot(h, h), 0.09 + 0.1 * dice(l + 5.0));
-		c = mix(c, mix(vec3(0.21, 0.125, 0.045), vec3(0.13, 0.065, 0.03), dice(l + 9.0)), leaf * 0.9);
-		rough = mix(rough, 0.9, leaf);
+	if (kind <= 3 || kind == 6) {
+		// `trod`: how much was walked and driven away. `lies`: how much snow still covers the ground.
+		vec4 wide = texture(rubble, p * 0.031 + 0.17);
+		float trod = 0.0;
+		if (kind == 0) {
+			vec2 mid = abs(p - box.xy - box.zw * 0.5);
+			float side = box.z < box.w ? mid.x : mid.y;			// metres from the middle of the road
+			float half_road = min(box.z, box.w) * 0.5;
+			float lane = side - 1.5 + (wide.r - 0.5) * 2.2;		// several cars went, none quite in the track of the other
+			float ruts = max(smoothstep(0.5, 0.05, abs(lane + (b.b - 0.5) * 0.5)), 0.75 * smoothstep(0.4, 0.05, abs(lane + 0.75 + (a.g - 0.5) * 2.0)));
+			trod = 0.4 + 0.5 * ruts - 1.2 * smoothstep(half_road - 1.15, half_road - 0.1, side + (b.g - 0.5) * 0.9);
+			trod += (a.r - 0.5) * 1.0;
+		} else if (kind == 1) {
+			// one path along the middle, snow swept or fallen against the walls and the kerb
+			trod = 0.52 - 0.75 * smoothstep(1.35, 0.35, edge + (b.r - 0.5) * 1.1) + (a.g - 0.5) * 1.0;
+		} else if (kind == 3) {
+			trod = 0.32 - 0.6 * smoothstep(1.8, 0.2, edge) + (a.b - 0.5) * 1.5;
+		} else {
+			trod = -0.25 + (wide.g - 0.5) * 0.9;
+		}
+		trod = clamp(trod, 0.0, 1.0);
+		float bumps = 0.5 + (f.r - 0.5) * 0.9 + (b.b - 0.5) * 0.5;
+		// prints: many small hollows where people went
+		vec2 q = p * vec2(2.6, 2.1) + (f.gb - 0.5) * 1.6;
+		vec2 h = fract(q) - 0.5;
+		float print = step(0.55, dice(q)) * smoothstep(0.34, 0.16, length(h * vec2(1.5, 1.0))) * smoothstep(0.08, 0.3, trod) * (1.0 - smoothstep(0.55, 0.8, trod));
+		vec3 clean = vec3(0.445, 0.475, 0.52) * (0.93 + 0.12 * wide.b + 0.07 * (f.g - 0.5));
+		vec3 dirty = vec3(0.24, 0.232, 0.222) * (0.82 + 0.36 * bumps);
+		vec3 snow = mix(clean, dirty, smoothstep(0.1, 0.62, trod + (f.b - 0.5) * 0.22));
+		snow *= 1.0 - 0.24 * print;
+		float bare = smoothstep(0.66, 0.92, trod + (bumps - 0.5) * 0.35);
+		c = mix(snow, c * 0.92 + 0.012, bare * (kind == 0 ? 0.85 : 0.7));
+		if (kind == 2 || kind == 6) {
+			// dry stalks that stick out
+			float stalk = step(0.93, dice(p * 9.0)) * smoothstep(0.5, 0.62, b.g);
+			c = mix(c, vec3(0.2, 0.17, 0.115), stalk * 0.7);
+		}
+		rough = mix(0.95, kind == 0 ? 0.55 : 0.8, bare);
 	}
 	float live = sight_live(p, 0.05);
 	float known = sight_seen_before(p);
+	// in shade everything loses its fine marks, as in something remembered
 	ALBEDO = sight_shade(c, live, known);
 	// thin fog that moves, only where one looks: what is remembered stands still
 	float far_off = smoothstep(8.0, 34.0, distance(p, sight_me.xy));
 	float haze = sight_how.w * live * far_off * (0.6 + 0.8 * texture(rubble, p * 0.018 + vec2(clock * 0.006, clock * 0.004)).r);
 	ALBEDO *= 1.0 - haze;
-	EMISSION = vec3(0.115, 0.13, 0.145) * haze;
+	EMISSION = vec3(0.36, 0.39, 0.42) * haze;
 	ROUGHNESS = mix(0.95, rough, live);
 	SPECULAR = 0.3 * live;
 }

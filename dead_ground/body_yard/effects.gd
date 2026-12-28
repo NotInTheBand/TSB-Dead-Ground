@@ -9,9 +9,12 @@ var _rings := []		# [node, age, seconds]
 var _flashes := []		# [node, age, seconds]
 var _bits := []			# [node, age, speed, seconds]
 var _stains := []
+var _puffs := []		# [node, age, way]
 var _plane: PlaneMesh
 var _ring_paint: ShaderMaterial
 var _stain_paint: ShaderMaterial
+var _air_paint: ShaderMaterial
+var _quad: QuadMesh
 
 
 func setup(new_lib) -> void:
@@ -24,6 +27,26 @@ func setup(new_lib) -> void:
 	_ring_paint.render_priority = 5
 	_stain_paint = ShaderMaterial.new()
 	_stain_paint.shader = load("res://dead_ground/body_yard/shaders/stain.gdshader")
+
+
+## Breath in the cold: a small cloud that spreads and is gone.
+func breath(at: Vector3, way: Vector2) -> void:
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_air_paint = ShaderMaterial.new()
+		_air_paint.shader = load("res://dead_ground/body_yard/shaders/spot.gdshader")
+		_air_paint.render_priority = 4
+	var m := MeshInstance3D.new()
+	m.mesh = _quad
+	m.material_override = _air_paint
+	m.position = at + Vector3(way.x, 0, way.y) * 0.22
+	m.rotation.x = -0.9
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.set_instance_shader_parameter("torn", 0.4)
+	m.set_instance_shader_parameter("seed", randf())
+	m.scale = Vector3.ONE * 0.2
+	add_child(m)
+	_puffs.append([m, 0.0, Vector3(way.x * 0.45, 0.22, way.y * 0.45)])
 
 
 func _flat(at: Vector2, r: float, paint: Material, y: float) -> MeshInstance3D:
@@ -117,6 +140,16 @@ func frame(dt: float) -> void:
 		if f[1] >= f[2]:
 			f[0].queue_free()
 			_flashes.erase(f)
+	for p in _puffs.duplicate():
+		p[1] += dt
+		if p[1] >= 1.5:
+			p[0].queue_free()
+			_puffs.erase(p)
+			continue
+		var t: float = p[1] / 1.5
+		p[0].position += p[2] * dt * (1.0 - t)
+		p[0].scale = Vector3.ONE * lerpf(0.22, 0.85, sqrt(t))
+		p[0].set_instance_shader_parameter("tint", Color(0.8, 0.86, 0.93, 0.5 * (1.0 - t) * minf(t * 8.0, 1.0)))
 	for b in _bits.duplicate():
 		b[1] += dt
 		if b[1] > b[3]:
@@ -129,7 +162,7 @@ func frame(dt: float) -> void:
 
 
 func wipe() -> void:
-	for list in [_rings, _flashes, _bits]:
+	for list in [_rings, _flashes, _bits, _puffs]:
 		for e in list:
 			e[0].queue_free()
 		list.clear()
