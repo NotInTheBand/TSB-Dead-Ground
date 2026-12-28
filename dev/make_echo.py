@@ -97,7 +97,7 @@ def course():
     west, corner, field = [[-74, -8], [-76, -2], [-72, -14]], [[-62, -28], [-58, -34]], [[-66, 24], [-62, 30]]
     six = {id: dict(at=[70 + 2 * i, -20 - 1.5 * (i % 3)], side="ru", look=folk[id]["look"] if id in folk else RU, name="", to=THE_SIX[id], look_to=-0.5) for i, id in enumerate(THE_SIX)}
     return [
-        dict(id="begin", when=dict(after=1), do=[dict(talk="marsh", **AT_MARSH), dict(talk="prep", **AT_MARSH), dict(goal="hold", text="Hold Echo"),
+        dict(id="begin", when=dict(after=1), do=[dict(talk="marsh", **AT_MARSH), dict(talk="prep", **AT_MARSH), dict(goal="hold", text="Hold Echo", at=[-21, 2]),
                                                  dict(gives=[["pistol", 1], ["pistol_rounds", 16], ["spade", 1], ["torch", 1], ["dressing", 1]])]),
         dict(id="ready", when=dict(after=119), do=[dict(keep=True)]),
         # 1. two who look as if they need help

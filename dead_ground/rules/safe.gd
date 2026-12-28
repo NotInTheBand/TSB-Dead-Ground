@@ -46,10 +46,10 @@ static func _note_place(w) -> void:
 		if h.state != "up" or h.calm < 3.0:
 			continue
 		var place: String = w.sight._place(w, h.at)
-		if place != "" and place != w.s.get("reached_name", ""):
+		if place != "" and place != w.s.reached_name:
 			if not w.s.infected.values().any(func(i): return i.state != "dead" and i.state != "lying" and i.at.distance_to(h.at) < 12.0):
 				w.s.reached_name = place
-				w.s.reached = w.plain(h.at)
+				w.s.reached = h.at
 		return
 
 
@@ -67,7 +67,7 @@ static func up_again(w) -> void:
 			continue
 		var wounds: int = h.wounds
 		if not here:
-			var to: Vector2 = w.from_plain(w.s.reached)
+			var to: Vector2 = w.s.reached if w.s.reached is Vector2 else Vector2(w.scene.start[0][0], w.scene.start[0][1])
 			h.at = w.body.nearest(to, to + Vector2.from_angle(n * 1.6) * (0.0 if n == 0 else 1.6))
 			h.from = h.at
 			w.body.take(h.id)

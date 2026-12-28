@@ -113,6 +113,17 @@ static func give(w, h: Dictionary, thing: String, count: int, rounds := -1) -> i
 	return count
 
 
+## Whether at least one of it can be taken up. Otherwise it would only fall down again beside them.
+static func _has_room(w, h: Dictionary, t: Dictionary) -> bool:
+	var stack := int(w.things_data.get(t.thing, {}).get("stack", 1))
+	var places := int(w.things_data.get(t.thing, {}).get("places", 1))
+	if w.weapons.has(t.thing) and (h.weapon.is_empty() or h.other.is_empty()):
+		return true
+	if h.bag.filter(func(b): return b.is_empty()).size() >= places:
+		return places == 1 or has(h, t.thing) == 0
+	return not w.weapons.has(t.thing) and h.bag.any(func(b): return b.get("thing", "") == t.thing and b.count > 0 and b.count < stack)
+
+
 static func _found(w, h: Dictionary, thing: String, count: int, rounds := -1) -> void:
 	var left := give(w, h, thing, count, rounds)
 	if left < count:
@@ -356,7 +367,7 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 		var t: Dictionary = w.s.things[target]
 		if t.thing == "set":
 			return [_verb("fetch", "Take the set", 0.8, 0.0, t.owner == h.id, "It isn't yours")]
-		return [_verb("take", "Take: %s" % w.things_data.get(t.thing, {}).get("name", t.thing), 0.3)]
+		return [_verb("take", "Take: %s" % w.things_data.get(t.thing, {}).get("name", t.thing), 0.3, 0.0, _has_room(w, h, t), "No room for it")]
 	if w.s.heroes.has(target) and target != h.id and w.s.heroes[target].state == "down":
 		var out := [_verb("help", "Get them up", _help_seconds(w, h))]
 		if h.role == "medic":

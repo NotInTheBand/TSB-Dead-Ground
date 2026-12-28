@@ -49,7 +49,8 @@ prop("table", 9, 6, 2.4, 1.0, 0.9, id="pocket_table")
 prop("bench", 13.9, 8, 0.7, 2.2, 0.5)
 prop("bins", 5.5, 14.0, 2.4, 1.0, 1.2)
 spot("spade_wall", "search", -14.2, 2, "Trench spade", 1, [("spade", 1)], for_each=True, looks="spade")
-spot("belts", "search", 13.6, 8, "Belts on the bench", 3, [("pistol", 1)], for_each_two=True)
+spot("belts", "search", 13.6, 8, "Belts on the bench", 3, [("pistol", 1)], for_each_two=True,
+     by_level={"easy": [{"thing": "pistol_rounds", "count": 16}], "normal": [{"thing": "pistol_rounds", "count": 4}]})
 spot("pockets", "search", 9, 6, "What was in their pockets", 3,
      [("torch", 1), ("overshoes", 1), ("dressing", 1), ("bottle", 2), ("tin", 1)], choose=2)
 spot("swept", "read", -7.5, -10.5, "Swept places", 1, reads="swept")
@@ -255,6 +256,7 @@ line(9, 200, 9, 213, "yard", 2.4)
 line(-9, 213, 9, 213, "yard", 2.4)
 prop("post_van", 0, 206, 2.0, 4.4, 2.2, turn=1.571, blocks="both", id="post_van", state="whole")
 
+STREET = {"goal": "street", "at": [0, 186]}
 inside = lambda id: {"enters": ["any", id]}
 scene = {
     "id": "cooper_street", "name": "Bondarnaya Street", "size": [-46, -22, 46, 216], "light": {"hour": 17.5, "dark": 0.45},
@@ -278,21 +280,24 @@ scene = {
         "post_office": {"rect": [-9, 184.4, 18, 15.6], "name": "Post office"}},
     "tide": {"budget": 0},
     "course": [
-        {"id": "begin", "when": {"start": True}, "do": [{"talk": "wake"}, {"goal": "get_up"}]},
-        {"id": "armed", "when": {"has": "spade"}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, {"goal": "street"}]},
-        {"id": "table", "when": {"done": "pockets"}, "do": [{"goal_done": "get_up"}, {"goal": "street"}]},
-        {"id": "walked_out", "when": inside("cooper_street"), "do": [{"goal": "street"}, {"goal_done": "get_up"}]},
-        {"id": "waited", "when": {"after": 40}, "do": [{"flag": "sheet"}]},
+        {"id": "begin", "when": {"start": True}, "do": [{"talk": "wake"}, {"goal": "get_up", "spot": "spade_wall", "spot_after": "spade_told"}]},
+        {"id": "armed", "when": {"armed": True}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, STREET]},
+        # whoever finds nothing remembers it, and later the marks point there
+        {"id": "no_weapon", "when": {"after": 60, "armed": False}, "do": [{"talk": "spade"}]},
+        {"id": "still_none", "when": {"after": 120, "armed": False}, "do": [{"flag": "spade_told"}, {"talk": "spade_again"}]},
+        {"id": "table", "when": {"done": "pockets"}, "do": [STREET]},
+        {"id": "walked_out", "when": inside("cooper_street"), "do": [STREET]},
+        {"id": "waited", "when": {"after": 40, "level": ["hard"]}, "do": [{"flag": "sheet"}]},
         {"id": "sheet", "when": {"flag": "sheet"}, "do": [{"rise": "number_35"}, {"talk": "sheet"}]},
         {"id": "ilka", "when": inside("under_window"), "do": [{"talk": "ilka", "at": [8, 45], "hear": 18}]},
-        {"id": "ilka_heard", "when": {"talk_over": "ilka"}, "do": [{"flag": "ilka_heard"}, {"goal": "ilka"}, {"talk": "ilka_offer", "at": [8, 45], "hear": 18},
+        {"id": "ilka_heard", "when": {"talk_over": "ilka"}, "do": [{"flag": "ilka_heard"}, {"goal": "ilka", "at": [0, 198.8]}, {"talk": "ilka_offer", "at": [8, 45], "hear": 18},
             {"offer": "jar", "label": "Ask Lidia to drop a jar", "do": [{"noise": ["glass", -6, 62]}]}]},
         # Karpovich is out here, too, and nobody meets him
         {"id": "cart_lane", "when": inside("lane_south"), "do": [{"sound": ["cart", 27, 180], "loud": 75}]},
         {"id": "cart_street", "when": inside("sees_queue"), "do": [{"sound": ["cart", -26, 150], "loud": 60}]},
         {"id": "krohn", "when": {"flag": "came_back"}, "do": []},
-        {"id": "first_in", "when": inside("post_office"), "do": [{"goal_done": "street"}, {"goal": "all_in"}]},
-        {"id": "all_in", "when": {"enters": ["all_up", "post_office"]}, "do": [{"flag": "roll"}, {"goal_done": "all_in"}]},
+        {"id": "first_in", "when": inside("post_office"), "do": [{"goal_done": "street"}, {"goal": "all_in", "at": [0, 190]}]},
+        {"id": "all_in", "when": {"enters": ["all_up", "post_office"]}, "do": [{"flag": "roll"}, {"goal_done": "all_in"}, {"goal": "listen", "at": [0, 196]}]},
         {"id": "too_long", "when": {"after": 45, "from": "first_in"}, "do": [{"flag": "roll"}]},
         {"id": "roll", "when": {"flag": "roll"}, "do": [{"talk": "roll_open", "at": [0, 199], "hear": 20}] +
             [{"talk": "roll_p%d" % n, "at": [0, 199], "hear": 20, "players": n} for n in (1, 2, 3, 4)] +
@@ -301,8 +306,8 @@ scene = {
         # The queue at the kitchen is too far away for it
         {"id": "radio_2", "when": {"after": 10, "from": "roll"}, "do": [{"noise": ["radio", 0, 199]}]},
         {"id": "radio_3", "when": {"after": 22, "from": "roll"}, "do": [{"noise": ["radio", 0, 199]}]},
-        {"id": "roll_over", "when": {"talk_over": "roll_close"}, "do": [{"flag": "roll_over"}]},
-        {"id": "handset", "when": {"done": "handset"}, "do": [{"choice": "question", "for": "whoever", "seconds": 25, "nobody": 2, "answers": [
+        {"id": "roll_over", "when": {"talk_over": "roll_close"}, "do": [{"flag": "roll_over"}, {"goal_done": "listen"}, {"goal": "handset", "spot": "handset", "at": [0, 198.8]}]},
+        {"id": "handset", "when": {"done": "handset"}, "do": [{"goal_done": "handset"}, {"choice": "question", "for": "whoever", "seconds": 25, "nobody": 2, "answers": [
             {"text": "Say your name", "do": [{"talk": "say_name", "at": [0, 199], "hear": 20}, {"flag": "answered"}]},
             {"text": "Say Lidia's name", "if": "ilka_heard", "do": [{"talk": "say_ilka", "at": [0, 199], "hear": 20}, {"goal_done": "ilka"}, {"flag": "answered"}]},
             {"text": "Say nothing", "do": [{"talk": "say_nothing", "at": [0, 199], "hear": 20}, {"flag": "answered"}]}]}]},

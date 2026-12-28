@@ -77,7 +77,7 @@ func setup(lib_, body_, scene_: Dictionary, players_: Array, seed_: int, level_ 
 	coming = lib.of("rules/coming")
 	light = lib.of("rules/light")
 	count = {"seconds": 0.0, "woken": 0, "shots": 0, "killed": 0, "found": 0, "back": 0, "down": {}, "ups": {}}
-	s = {"heroes": {}, "infected": {}, "next": 1, "level": level_, "ups": 0, "reached": plain(from_plain(scene.start[0].slice(0, 2)))}
+	s = {"heroes": {}, "infected": {}, "next": 1, "level": level_, "ups": 0, "reached": Vector2(scene.start[0][0], scene.start[0][1]), "reached_name": ""}
 	for p in players:
 		_news[p.id] = []
 		count.down[p.id] = 0

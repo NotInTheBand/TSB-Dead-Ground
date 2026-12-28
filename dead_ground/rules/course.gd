@@ -156,7 +156,7 @@ static func goals(w, h: Dictionary) -> Array:
 		if not g.done:
 			if g.get("spot") is String and w.s.spots.has(g.spot) and (h.spots.has(g.spot) or w.s.flags.has(g.get("spot_after", ""))):
 				e.at = w.plain(w.s.spots[g.spot].at)
-			elif g.get("at") is Array and g.at.size() == 2:
+			elif g.get("at") is Array and g.at.size() == 2 and g.at.all(func(x): return x is float or x is int):
 				e.at = [float(g.at[0]), float(g.at[1])]
 		out.append(e)
 	return out

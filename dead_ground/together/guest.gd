@@ -260,7 +260,7 @@ func _view_came(bytes: PackedByteArray) -> void:
 	if _views.size() > VIEWS:
 		_views.pop_front()
 	_newest = v
-	_like_w.level = v.get("level", "hard") if v.get("level", "hard") in _numbers.levels else "hard"
+	_like_w.level = v.get("level", "hard") if v.get("level", "hard") in ["easy", "normal"] else "hard"
 	over = v.over
 	_ahead.append(float(v.time) - _clock)
 	if _ahead.size() > 20:
