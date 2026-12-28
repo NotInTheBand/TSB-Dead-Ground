@@ -81,6 +81,9 @@ func hear(at: Vector2, reach: float, kind: String, by: String) -> void:
 		if far <= reach:
 			if kind == "scream" and far < reach * 0.7:
 				m[id].knows = true
+			if kind not in ["shot", "scream", "crash"]:  # a horn makes nobody panic
+				frighten(id, minf(worth * (1.0 - 0.6 * far / reach), maxf(0.0, d.panic - 5.0 - m[id].fear)))
+				continue
 			frighten(id, worth * (1.0 - 0.6 * far / reach), at if kind in ["shot", "scream", "crash"] else Vector2.INF)
 
 
@@ -276,6 +279,7 @@ func _road_is_clear(at: Vector2, to: Vector2) -> bool:
 func ride(id: String, car: String) -> void:
 	if m.has(id) and m[id].does not in ["dead", "gone"]:
 		m[id].rides = car
+		traffic.wait_for(car, id)
 
 
 ## From now on somebody spends the day there, without a hurry.
@@ -330,14 +334,21 @@ func _away(id: String, now: Dictionary, at: Vector2, panic: bool) -> void:
 			w.stop(id)
 			return
 		var to: Vector2 = w.place(out)
-		if at.distance_to(to) < 4.0:
+		if out not in exits:  # many who wait in one place don't stand in each other
+			var own := to + Vector2.from_angle(hash(id) % 628 / 100.0) * (0.5 + hash(id) % 7 * 0.45)
+			to = own if w.way_free(to, own) else to
+		if at.distance_to(to) < (4.0 if out in exits else 0.6):
 			w.stop(id)
 			if out in exits:
 				now.does = "gone"
 				w.tell("safe", {"who": id, "at": out})
 				w.leaves(id)
 			return
-		w.walk(id, to, runs)
+		if not panic and not _road_is_clear(at, w.at(id) + Vector2.from_angle(w.heading(id)) * 3.5):
+			w.stop(id)
+			now.thinks = 0.25
+		else:
+			w.walk(id, to, runs)
 	if panic:
 		now.scream = float(now.get("scream", 0.0)) - (0.35 + 0.15)
 		if now.scream <= 0.0:
@@ -442,7 +453,8 @@ func _speak(id: String, now: Dictionary, dt: float) -> void:
 	if not near:
 		now.speaks = 2.0 + 3.0 * w.roll()
 		return
-	_say(id, mood(id), "shout" if mood(id) == "panic" else "say")
+	var about := "bitten" if now.get("hides_it", false) and mood(id) != "panic" and lines.has("bitten") else mood(id)
+	_say(id, about, "shout" if mood(id) == "panic" else "say")
 
 
 func _say(id: String, about: String, how: String) -> void:

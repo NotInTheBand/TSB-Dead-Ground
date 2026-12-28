@@ -193,6 +193,8 @@ func test_whole_day() -> void:
 	ok(w.words.filter(func(x): return x.who.begins_with("net_") and x.t > w.time - 2.8).is_empty(), "and is quiet (%d)" % heard)
 	ok(drives(WAY_IN.slice(0, 4)), "drives to North")
 	w.who.p2.at = w.at("p1") + Vector2(-2, -3)
+	ok(walks(Vector2(-86, -184)), "looks round")
+	run(12.0)
 	ok(walks(w.place("gate")), "to the gate")
 	run(20.0)
 	ok(said("amory").any(func(x): return x.words == "Ferret.") and said("amory").any(func(x): return x.words == "Old Nan."), "both names go into the book")

@@ -189,6 +189,16 @@ func board(id: String, who: String, drives := false) -> bool:
 	return true
 
 
+## The driver of a parked car doesn't leave before this one is in, or has thought better of it.
+func wait_for(id: String, who: String) -> void:
+	if m.cars.has(id):
+		m.cars[id].get_or_add("waits", []).append(who)
+
+
+func _someone_to_come(id: String, car: Dictionary) -> bool:
+	return _mood(car) in ["calm", "uneasy"] and car.get("waits", []).any(func(who): return people.m.has(who) and people.m[who].get("rides", "") == id)
+
+
 ## Off the kerb and into the nearest lane, if there is a gap in it.
 func _pull_out(id: String, car: Dictionary) -> void:
 	var from := at(id)
@@ -288,7 +298,7 @@ func tick(dt: float) -> void:
 			"drives":
 				_drive(id, car, dt)
 			"parked":
-				if car.driver != "" and (w.time > car.go or _all_in(car)):
+				if car.driver != "" and not _someone_to_come(id, car) and (w.time > car.go or _all_in(car)):
 					_pull_out(id, car)
 		if m.cars.has(id):
 			_sounds(id, car, dt)
