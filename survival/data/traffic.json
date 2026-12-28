@@ -13,6 +13,7 @@
   "kinds": {
     "small_car": {"long": 3.8, "wide": 1.6, "pulls": 2.4, "seats": 4, "alarm": true},
     "post_van": {"long": 4.9, "wide": 1.9, "pulls": 2.0, "seats": 4, "alarm": false},
+    "ambulance": {"long": 5.2, "wide": 2.0, "pulls": 2.2, "seats": 3, "alarm": false},
     "bus": {"long": 9.5, "wide": 2.5, "pulls": 1.1, "seats": 24, "alarm": false}
   }
 }

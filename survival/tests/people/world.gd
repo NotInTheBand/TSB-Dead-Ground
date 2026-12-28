@@ -3,6 +3,7 @@ extends RefCounted
 ## place, a grid to find the way on. It is also the list of what those rules ask of the real one.
 
 const CELL := 0.5
+var cell := CELL  ## coarser for large scenes
 
 var time := 0.0
 var dice := RandomNumberGenerator.new()
@@ -35,12 +36,12 @@ func build(scene: Dictionary, area := Rect2(-80, -45, 170, 90)) -> void:
 	for line in scene.get("fence", []):
 		for i in line.size() - 1:
 			fences.append([Vector2(line[i][0], line[i][1]), Vector2(line[i + 1][0], line[i + 1][1])])
-	grid.region = Rect2i(Vector2i(area.position / CELL), Vector2i(area.size / CELL))
-	grid.cell_size = Vector2(CELL, CELL)
+	grid.region = Rect2i(Vector2i(area.position / cell), Vector2i(area.size / cell))
+	grid.cell_size = Vector2(cell, cell)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	for box in boxes:
-		grid.fill_solid_region(Rect2i(Vector2i((box.position / CELL).floor()), Vector2i((box.size / CELL).ceil()) + Vector2i.ONE))
+		grid.fill_solid_region(Rect2i(Vector2i((box.position / cell).floor()), Vector2i((box.size / cell).ceil()) + Vector2i.ONE))
 	for f in fences:
 		var steps := int(f[0].distance_to(f[1]) / 0.2) + 1
 		for i in steps + 1:
@@ -51,7 +52,7 @@ func build(scene: Dictionary, area := Rect2(-80, -45, 170, 90)) -> void:
 
 
 func _cell(p: Vector2) -> Vector2i:
-	var c := Vector2i((p / CELL).round())
+	var c := Vector2i((p / cell).round())
 	return c.clamp(grid.region.position, grid.region.end - Vector2i.ONE)
 
 
@@ -268,6 +269,11 @@ func hit(id: String, damage: float, _by: String) -> void:
 func harm(id: String, damage: float, by: String) -> void:
 	tell("harm", {"who": id, "damage": damage, "by": by})
 	hit(id, damage, by)
+
+
+## The name that people see for a player.
+func name_of(id: String) -> String:
+	return str(who[id].get("name", id))
 
 
 func carries(id: String, what: String) -> bool:

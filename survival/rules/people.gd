@@ -18,6 +18,9 @@ var lines := {}  ## mood -> [[words, small]], and the same for single people und
 var exits := []  ## names of places at which people are out of it
 var known := false  ## whether people of this scene already know about the infected
 var floor_ := 0.0  ## how uneasy everybody is by themselves in this scene
+## Parts of the scene with an unease and words of their own: {name, at, reach, floor}. The first one that fits counts.
+var zones := []
+var silent := {}  ## names of zones in which nobody says a word any more
 ## id -> {fear, day: places to go to with the seconds there, i, wait, family, car, does, to, ...}
 var m := {}
 var _order := []
@@ -37,6 +40,13 @@ func add(id: String, more := {}) -> void:
 	m[id] = {"fear": floor_, "day": [], "i": 0, "wait": 0.0, "family": "", "car": "", "does": "day", "health": float(d.health), "bitten": false,
 		"thinks": w.roll(), "speaks": lerpf(d.speaks_every[0], d.speaks_every[1], w.roll()) * w.roll(), "froze": 0.0, "threat": Vector2.INF, "saw": {}, "in": "", "knows": known, "asks": "", "held": 0.0}.merged(more, true)
 	_order = m.keys()
+
+
+func zone(p: Vector2) -> Dictionary:
+	for one in zones:
+		if p.distance_to(Vector2(one.at[0], one.at[1])) <= one.reach:
+			return one
+	return {}
 
 
 func mood(id: String) -> String:
@@ -136,14 +146,22 @@ func tick(dt: float) -> void:
 		if now.bitten and w.time >= now.falls_at and now.in == "":
 			_fall(id)
 			continue
-		now.fear = maxf(floor_, now.fear - d.fades * dt * (0.3 if now.bitten else 1.0))
+		now.fear = maxf(now.get("floor", floor_), now.fear - d.fades * dt * (0.3 if now.bitten else 1.0))
 		if now.in != "":
+			if not zones.is_empty():
+				now.floor = zone(traffic.at(now.in)).get("floor", floor_)
 			continue
 		now.thinks -= dt
 		if now.thinks <= 0.0:
+			if not zones.is_empty():
+				var here := zone(w.at(id))
+				now.floor = here.get("floor", floor_)
+				now.zone = here.get("name", "")
 			now.thinks = 0.35 + 0.3 * w.roll()
 			_look(id, now)
 			_think(id, now)
+			if now.does == "gone":
+				continue
 		_speak(id, now, dt)
 
 
@@ -207,6 +225,10 @@ func _think(id: String, now: Dictionary) -> void:
 
 ## The day: one place after the other, some time at each.
 func _day(id: String, now: Dictionary, at: Vector2) -> void:
+	if now.get("rides", "") != "":
+		if not _to_car(id, now, at, d.walks * 1.2):
+			w.stop(id)
+		return
 	if now.has("sent"):
 		if at.distance_to(w.place(now.sent)) < 3.0:
 			w.stop(id)
@@ -248,6 +270,20 @@ func _day(id: String, now: Dictionary, at: Vector2) -> void:
 
 func _road_is_clear(at: Vector2, to: Vector2) -> bool:
 	return traffic == null or not traffic.is_coming(at, at + (to - at).limit_length(3.5))
+
+
+## Somebody goes to a car on an ordinary day and gets in, as driver if it is theirs.
+func ride(id: String, car: String) -> void:
+	if m.has(id) and m[id].does not in ["dead", "gone"]:
+		m[id].rides = car
+
+
+## From now on somebody spends the day there, without a hurry.
+func stay(id: String, place: String) -> void:
+	if m.has(id) and m[id].does not in ["dead", "gone"]:
+		m[id].day = [[place, 9999]]
+		m[id].i = 0
+		m[id].wait = 0.0
 
 
 ## Sends somebody away from where they are or hide: they go there now, and it is their aim from now on.
@@ -366,10 +402,11 @@ func _fetch(id: String, now: Dictionary, at: Vector2, runs: float) -> bool:
 func _to_car(id: String, now: Dictionary, at: Vector2, runs: float) -> bool:
 	if traffic == null:
 		return false
-	var car: String = now.car
+	var car: String = now.get("rides", "") if now.get("rides", "") != "" else now.car
 	if car == "" and m.has(now.family):
 		car = m[now.family].car
 	if car == "" or not traffic.can_board(car):
+		now.erase("rides")
 		return false
 	var to: Vector2 = traffic.door(car)
 	if at.distance_to(to) > 60.0 or (now.threat.is_finite() and to.distance_to(now.threat) < 7.0):
@@ -377,6 +414,7 @@ func _to_car(id: String, now: Dictionary, at: Vector2, runs: float) -> bool:
 	if at.distance_to(to) < 1.8:
 		if traffic.board(car, id, now.car == car):
 			now.in = car
+			now.erase("rides")
 			w.gets_in(id, car)
 		return true
 	w.walk(id, to, runs)
@@ -396,6 +434,8 @@ func _speak(id: String, now: Dictionary, dt: float) -> void:
 	if now.speaks > 0.0:
 		return
 	now.speaks = lerpf(d.speaks_every[0], d.speaks_every[1], w.roll())
+	if silent.has(now.get("zone", "")) and mood(id) != "panic":
+		return
 	var near := false
 	for hero in w.heroes():
 		near = near or w.at(hero).distance_to(w.at(id)) <= d.speaks_to
@@ -408,7 +448,7 @@ func _speak(id: String, now: Dictionary, dt: float) -> void:
 func _say(id: String, about: String, how: String) -> void:
 	var now: Dictionary = m[id]
 	var mine: Array = lines.get(id, {}).get(about, [])
-	var all: Array = mine if not mine.is_empty() else lines.get(about, [])
+	var all: Array = mine if not mine.is_empty() else lines.get(now.get("zone", ""), {}).get(about, lines.get(about, []))
 	if all.is_empty():
 		return
 	var i := mini(int(w.roll() * all.size()), all.size() - 1)

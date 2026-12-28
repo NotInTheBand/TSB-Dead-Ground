@@ -1,0 +1,333 @@
+{
+ "people": {
+  "polina": {
+   "calm": [
+    [
+     "Опять нет связи.",
+     "No signal again."
+    ],
+    [
+     "Сестра не отвечает. С утра.",
+     "My sister isn't answering. Since this morning."
+    ]
+   ]
+  },
+  "ivan": {
+   "calm": [
+    [
+     "По радио одна ругань.",
+     "Nothing on the radio but swearing."
+    ]
+   ]
+  },
+  "oleg": {
+   "calm": [
+    [
+     "Твой ход.",
+     "Your turn."
+    ]
+   ]
+  },
+  "anatoly": {
+   "calm": [
+    [
+     "Бензин опять подорожал.",
+     "Petrol's gone up again."
+    ]
+   ]
+  },
+  "town": {
+   "uneasy": [
+    [
+     "Это только на выходные.",
+     "It's only for the weekend."
+    ],
+    [
+     "Хлеба больше нет.",
+     "There's no bread left."
+    ],
+    [
+     "Почему стоят автобусы?",
+     "Why have the buses stopped?"
+    ],
+    [
+     "Это война?",
+     "Is it war?"
+    ]
+   ]
+  },
+  "near_square": {
+   "uneasy": [
+    [
+     "Солдаты, что происходит?",
+     "Soldiers, what's going on?"
+    ],
+    [
+     "Аптека закрыта. Среди дня.",
+     "The chemist's shut. In the middle of the day."
+    ],
+    [
+     "Не смотри туда.",
+     "Don't look over there."
+    ],
+    [
+     "Идём домой. Сейчас же.",
+     "We're going home. Right now."
+    ]
+   ]
+  },
+  "vera": {
+   "calm": [
+    [
+     "Что говорят по радио?",
+     "What are they saying on the radio?"
+    ]
+   ]
+  }
+ },
+ "talks": {
+  "radio": [
+   [
+    "net_1",
+    "...all stations, all stations, say again your last...",
+    "",
+    "radio"
+   ],
+   [
+    "net_2",
+    "...did they cross the line? Did anybody see them cross...",
+    "",
+    "radio"
+   ],
+   [
+    "net_3",
+    "...nobody crossed. It's a riot, they're saying, at the hospital...",
+    "",
+    "radio"
+   ],
+   [
+    "net_1",
+    "...who is in charge of the bridge? Who is...",
+    "",
+    "radio"
+   ],
+   [
+    "net_4",
+    "...they get up again, I'm telling you, they...",
+    "",
+    "radio"
+   ],
+   [
+    "net_3",
+    "...get OFF this net...",
+    "",
+    "radio"
+   ]
+  ],
+  "decide": [
+   [
+    "seat_1",
+    "Base will know. It's straight south.",
+    "",
+    "near"
+   ],
+   [
+    "seat_2",
+    "North's on the way. Ask them first.",
+    "",
+    "near"
+   ]
+  ],
+  "hollis": [
+   [
+    "hollis",
+    "If you've come for news, I was going to ask you.",
+    "",
+    "near"
+   ],
+   [
+    "hollis",
+    "If it's them, nobody told them either. Their post across the valley looks as lost as we do.",
+    "",
+    "near"
+   ],
+   [
+    "hollis",
+    "Phones went at nine. The radio's worse than nothing.",
+    "",
+    "near"
+   ],
+   [
+    "hollis",
+    "Echo's got the big mast. South-east, through the town. If anybody can raise the base, they can.",
+    "",
+    "near"
+   ],
+   [
+    "hollis",
+    "Tell Marsh he still owes me a generator.",
+    "",
+    "near"
+   ]
+  ],
+  "gate_book": [
+   [
+    "amory",
+    "Names, please. Everybody goes in the book.",
+    "",
+    "near"
+   ],
+   [
+    "amory",
+    "{p1}.",
+    "",
+    "near"
+   ],
+   [
+    "amory",
+    "{p2}.",
+    "",
+    "near"
+   ],
+   [
+    "amory",
+    "{p3}.",
+    "",
+    "near"
+   ],
+   [
+    "amory",
+    "{p4}.",
+    "",
+    "near"
+   ],
+   [
+    "amory",
+    "Right. You exist.",
+    "",
+    "near"
+   ]
+  ],
+  "man": [
+   [
+    "man",
+    "Don't touch me. Please. Don't touch me.",
+    "",
+    "shout"
+   ],
+   [
+    "man",
+    "They bit me. They bit me. Look.",
+    "",
+    "near"
+   ],
+   [
+    "crowd",
+    "Is he drunk?",
+    "",
+    "near"
+   ],
+   [
+    "man",
+    "I had her by the hand.",
+    "",
+    "near"
+   ],
+   [
+    "man",
+    "They bit me, and I let go.",
+    "",
+    "near"
+   ],
+   [
+    "man",
+    "My daughter. I let go of her hand.",
+    "",
+    "near"
+   ],
+   [
+    "crowd",
+    "Somebody ring for somebody.",
+    "",
+    "near"
+   ],
+   [
+    "crowd",
+    "Ring how?",
+    "",
+    "near"
+   ]
+  ],
+  "marsh": [
+   [
+    "marsh",
+    "From North? Good. How many of you can shoot?",
+    "",
+    "near"
+   ],
+   [
+    "marsh",
+    "I had the base for ten seconds this morning. They said stay inside. Then they said it again.",
+    "",
+    "near"
+   ],
+   [
+    "marsh",
+    "Something's coming up the road. Pick a side.",
+    "",
+    "near"
+   ]
+  ],
+  "marsh_calls": [
+   [
+    "marsh",
+    "Стой! Stop there!",
+    "",
+    "shout"
+   ],
+   [
+    "marsh",
+    "Stop. Please.",
+    "",
+    "shout"
+   ]
+  ],
+  "inside": [
+   [
+    "marsh",
+    "Behind you! Behind you, it's Doyle!",
+    "",
+    "shout"
+   ]
+  ],
+  "nina": [
+   [
+    "nina",
+    "Дай руку. Give me your hand. I'm here.",
+    "",
+    "near"
+   ]
+  ],
+  "held": [
+   [
+    "marsh",
+    "That's it, that's the last box!",
+    "",
+    "shout"
+   ],
+   [
+    "marsh",
+    "It's quiet. Count your people. Then close that gap.",
+    "",
+    "near"
+   ]
+  ]
+ },
+ "goals": {
+  "radio": "Turn it off",
+  "north": "Ask at OP North",
+  "echo": "Get to OP Echo",
+  "hold": "Hold Echo",
+  "south": "Go south, to the base"
+ }
+}

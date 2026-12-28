@@ -1,0 +1,99 @@
+{
+  "note": "The day before: the road, OP North, the way into the town, the man in the square. Metres, x to the east, y to the south, drawn after the story's sketches. Everything is a first guess. Counts of cars are what a street of this length holds, not more.",
+  "area": [-300, -300, 720, 420],
+  "roads": {
+    "nodes": {"start": [-292, -252], "bend_1": [-220, -240], "bend_2": [-140, -206], "north": [-40, -200], "east_end": [70, -200], "bend_3": [0, -120], "cross": [110, -40], "up": [140, -150], "down": [82, 70], "square_w": [205, -6], "square_e": [290, 28], "echo": [412, 66]},
+    "roads": [["start", "bend_1"], ["bend_1", "bend_2"], ["bend_2", "north"], ["north", "east_end"], ["north", "bend_3"], ["bend_3", "cross"], ["cross", "up"], ["cross", "down"], ["cross", "square_w"], ["square_w", "square_e"], ["square_e", "echo"]],
+    "exits": ["up", "start", "east_end"]
+  },
+  "streams": [
+    {"name": "calm_out", "from": "east_end", "to": ["start"], "every": [9, 18], "kinds": ["small_car", "small_car", "post_van"], "most": 4},
+    {"name": "calm_in", "from": "start", "to": ["east_end"], "every": [10, 20], "kinds": ["small_car", "post_van", "small_car"], "most": 4},
+    {"name": "out_1", "from": "echo", "to": ["start", "up", "up"], "every": [4, 8], "kinds": ["small_car", "small_car", "small_car", "post_van"], "most": 16},
+    {"name": "out_2", "from": "down", "to": ["up", "start"], "every": [9, 16], "kinds": ["small_car"], "most": 6}
+  ],
+  "stalled": [
+    ["wreck_1", "small_car", "cross", "bend_3", 0.05],
+    ["wreck_2", "post_van", "bend_3", "cross", 0.93],
+    ["empty_1", "small_car", "cross", "square_w", 0.45],
+    ["ambulance", "ambulance", "cross", "down", 0.3]
+  ],
+  "parked": [
+    ["bus", "bus", [-78, -196.4], 0, "anatoly"],
+    ["van", "post_van", [-103, -184], 0, "ivan"],
+    ["beige", "small_car", [-13, -203.8], 3.1416, "vera"],
+    ["loading", "small_car", [52, -74], 0.7, "walker_3"]
+  ],
+  "goes_to": {"bus": "east_end"},
+  "places": {"start": [-292, -252], "op_north": [-45, -218], "gate": [-32, -210], "bus_stop": [-72, -190.5], "bus_front": [-82, -191.5], "van": [-105, -181.5], "parcels": [-109, -176], "vera_car": [-13, -207], "shop_1": [62, -60], "corner_1": [96, -58], "door_1": [128, -10], "load_1": [50, -70], "corner_2": [122, -52], "door_2": [160, -38], "jam": [90, -52], "square": [245, 8], "man_from": [268, -22], "man_falls": [245, 8], "nina_from": [222, 26], "nina_kneels": [246.2, 9], "echo_road": [396, 52], "home_0": [215, 40], "home_1": [262, 42], "home_2": [280, -24], "home_3": [214, -34], "out_north": [-285, -262], "out_up": [146, -146]},
+  "exits": ["out_north", "out_up"],
+  "zones": [
+    {"name": "square", "at": [245, 8], "reach": 55, "floor": 22},
+    {"name": "near_square", "at": [190, -10], "reach": 45, "floor": 24},
+    {"name": "town", "at": [100, -45], "reach": 110, "floor": 21},
+    {"name": "north", "at": [-60, -195], "reach": 90, "floor": 0}
+  ],
+  "boxes": [[-50, -236, 14, 9], [-120, -238, 18, 12], [-90, -240, 16, 12], [-125, -170, 16, 12], [-20, -180, 18, 12], [10, -226, 18, 10], [40, -104, 12, 10], [66, -100, 14, 10], [20, -70, 14, 12], [44, -46, 14, 12], [128, -78, 16, 12], [150, -62, 16, 12], [120, 2, 14, 12], [146, 8, 14, 10], [60, 10, 12, 12], [172, -52, 14, 14], [196, -60, 14, 14], [222, -64, 16, 12], [250, -60, 16, 14], [284, -52, 14, 16], [176, 34, 14, 14], [204, 50, 16, 12], [234, 54, 16, 12], [266, 54, 14, 12]],
+  "folk": {
+    "hollis": {"at": [-44, -219], "side": "west"},
+    "amory": {"at": [-31, -211.5], "side": "west"},
+    "west_1": {"at": [-52, -214], "side": "west"},
+    "west_2": {"at": [-38, -214], "side": "west"},
+    "man": {"at": [268, -22], "side": "town"},
+    "nina": {"at": [222, 26], "side": "town"}
+  },
+  "people": {
+    "polina": {"at": [-74, -191], "day": [["bus_stop", 9999]]},
+    "anatoly": {"at": [-82, -191.5], "day": [["bus_stop", 40], ["bus_front", 25]]},
+    "town_a": {"at": [-71, -190.5], "day": [["bus_stop", 9999]]},
+    "town_b": {"at": [-69, -191.5], "day": [["bus_stop", 9999]]},
+    "vera": {"at": [-20, -207], "day": [["gate", 30], ["vera_car", 20]]},
+    "ivan": {"at": [-104, -181], "day": [["van", 12], ["parcels", 8]]},
+    "semyon": {"at": [-88.5, -172], "day": []},
+    "oleg": {"at": [-84.5, -172], "day": []},
+    "walker_0": {"at": null, "day": [["shop_1", 14], ["corner_1", 18], ["load_1", 11]]},
+    "walker_1": {"at": null, "day": [["corner_1", 15], ["load_1", 18], ["corner_2", 11]]},
+    "walker_2": {"at": null, "day": [["door_1", 16], ["door_2", 18], ["door_2", 11]]},
+    "walker_3": {"at": null, "day": [["load_1", 17], ["corner_1", 18], ["shop_1", 11]]},
+    "walker_4": {"at": null, "day": [["corner_2", 18], ["door_2", 18], ["corner_1", 11]]},
+    "walker_5": {"at": null, "day": [["door_2", 19], ["corner_1", 18], ["door_1", 11]]},
+    "walker_6": {"at": null, "day": [["shop_1", 20], ["load_1", 18], ["load_1", 11]]},
+    "walker_7": {"at": null, "day": [["corner_1", 21], ["door_2", 18], ["corner_2", 11]]},
+    "walker_8": {"at": null, "day": [["door_1", 22], ["load_1", 18], ["door_2", 11]]},
+    "walker_9": {"at": null, "day": [["load_1", 23], ["door_2", 18], ["shop_1", 11]]},
+    "walker_10": {"at": null, "day": [["corner_2", 24], ["corner_1", 18], ["corner_1", 11]]},
+    "walker_11": {"at": null, "day": [["door_2", 25], ["load_1", 18], ["door_1", 11]]},
+    "crowd_0": {"at": [252.8, 12.5], "day": [], "home": "home_0"},
+    "crowd_1": {"at": [251.9, 15.3], "day": [], "home": "home_1"},
+    "crowd_2": {"at": [249.9, 17.8], "day": [], "home": "home_2"},
+    "crowd_3": {"at": [246.6, 16.9], "day": [], "home": "home_3"},
+    "crowd_4": {"at": [243.8, 17.9], "day": [], "home": "home_0"},
+    "crowd_5": {"at": [240.6, 18.1], "day": [], "home": "home_1"},
+    "crowd_6": {"at": [239.2, 14.9], "day": [], "home": "home_2"},
+    "crowd_7": {"at": [236.6, 13.5], "day": [], "home": "home_3"},
+    "crowd_8": {"at": [234.5, 11.2], "day": [], "home": "home_0"},
+    "crowd_9": {"at": [236.0, 8.0], "day": [], "home": "home_1"},
+    "crowd_10": {"at": [235.4, 5.1], "day": [], "home": "home_2"},
+    "crowd_11": {"at": [235.8, 2.0], "day": [], "home": "home_3"},
+    "crowd_12": {"at": [239.2, 1.1], "day": [], "home": "home_0"},
+    "crowd_13": {"at": [241.0, -1.2], "day": [], "home": "home_1"},
+    "crowd_14": {"at": [243.7, -2.9], "day": [], "home": "home_2"},
+    "crowd_15": {"at": [246.6, -0.9], "day": [], "home": "home_3"},
+    "crowd_16": {"at": [249.5, -0.9], "day": [], "home": "home_0"},
+    "crowd_17": {"at": [252.5, -0.0], "day": [], "home": "home_1"}
+  },
+  "beats": [
+    {"id": "radio", "when": {"near": ["start", 80]}, "do": [{"goal": "radio"}, {"talk": "radio"}]},
+    {"id": "radio_off", "when": {"event": "radio_off"}, "do": [{"hush": true}, {"goal": "north"}]},
+    {"id": "decide", "when": {"after": "radio_off"}, "wait": 4, "do": [{"talk": "decide"}]},
+    {"id": "book", "when": {"near": ["gate", 5]}, "do": [{"talk": "gate_book"}]},
+    {"id": "hollis", "when": {"near": ["op_north", 6]}, "do": [{"talk": "hollis"}, {"goal": "echo"}]},
+    {"id": "bus_goes", "when": {"near": ["op_north", 55]}, "wait": 70, "do": [{"ride": ["anatoly", "polina", "town_a", "town_b"], "in": "bus"}]},
+    {"id": "no_need_to_ask", "when": {"near": ["jam", 90]}, "unless": "hollis", "do": [{"goal": "echo"}]},
+    {"id": "man_comes", "when": {"near": ["square", 30]}, "do": [{"walk": "man", "to": "man_falls", "pace": 2.4}]},
+    {"id": "man", "when": {"after": "man_comes", "near": ["square", 30]}, "wait": 14, "do": [{"tell": "man_falls"}, {"silence": "square"}, {"panel": "man"}]},
+    {"id": "nina", "when": {"after": "man", "quiet": true}, "wait": 1, "do": [{"walk": "nina", "to": "nina_kneels", "pace": 1.6}]},
+    {"id": "nina_says", "when": {"after": "nina"}, "wait": 15, "do": [{"talk": "nina"}, {"tell": "crowd_goes"}]},
+    {"id": "over", "when": {"near": ["echo_road", 10]}, "do": [{"tell": "scene_done"}]}
+  ]
+}

@@ -132,6 +132,15 @@ func park(id: String, kind_: String, where: Vector2, look_: float, owner := "") 
 		people.m[owner].car = id
 
 
+## A car that broke down in the road before the scene begins: `part` of the way from one crossing to the next.
+func stall(id: String, kind_: String, from: String, to: String, part: float) -> void:
+	var car := _car(kind_, "")
+	car.merge({"is": "left", "segs": ["%s>%s" % [from, to]], "to": to, "engine": false, "stopped": w.time}, true)
+	car.s = _piece(car.segs[0]).long * part
+	m.cars[id] = car
+	_on.get_or_add(car.segs[0], []).append(id)
+
+
 ## A car on its way from one crossing to another. False if there is no way or no room at its beginning.
 func drive(id: String, kind_: String, from: String, to: String, driver: String, riders := []) -> bool:
 	var route := _route(from, to)
@@ -156,7 +165,8 @@ func drive(id: String, kind_: String, from: String, to: String, driver: String, 
 	return true
 
 
-## Cars that keep coming: {from, to: [...], every: [s, s], kinds: [...], most}
+## Cars that keep coming: {from, to: [...], every: [s, s], kinds: [...], most, name, begins, ends}.
+## `most` counts all cars that drive, or with a name only those of this stream.
 func stream(one: Dictionary) -> void:
 	m.streams.append({"next": 0.0}.merged(one, true))
 
@@ -201,7 +211,7 @@ func _pull_out(id: String, car: Dictionary) -> void:
 		if absf(gap) < 7.0 or (gap < 0.0 and -gap < m.cars[other].v * 2.0):
 			return
 	var names := best.split(">")
-	var to := _nearest_exit(names[1], names[0])
+	var to: String = car.get("goes_to", _nearest_exit(names[1], names[0]))
 	var route := [names[0]] + _route(names[1], to, names[0])
 	if route.size() < 2:
 		return
@@ -311,12 +321,13 @@ func _sort() -> void:
 
 func _stream(one: Dictionary, dt: float) -> void:
 	one.next -= dt
-	if one.next > 0.0 or m.cars.values().filter(func(c): return c.is == "drives").size() >= int(one.most):
+	if one.next > 0.0 or w.time < float(one.get("begins", 0.0)) or w.time > float(one.get("ends", INF)) or m.cars.values().filter(func(c): return c.is == "drives" and (not one.has("name") or c.get("stream") == one.name)).size() >= int(one.most):
 		return
 	m.made += 1
 	var id := "car_%d" % m.made
 	if drive(id, one.kinds[int(w.roll() * one.kinds.size()) % one.kinds.size()], one.from, one.to[int(w.roll() * one.to.size()) % one.to.size()], "driver_%d" % m.made):
 		one.next = lerpf(one.every[0], one.every[1], w.roll())
+		m.cars[id].stream = one.get("name", "")
 	else:
 		one.next = 1.0
 
