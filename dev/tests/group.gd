@@ -12,6 +12,8 @@ var grounds: Array = []
 var w						# the host's world
 var scene := {}
 var town := false			# with people and cars
+var parts := {}				# all that the scene asks for (rules/guests.gd), if `whole`
+var whole := false
 
 
 func setup(kit_, scene_: Dictionary, roles: Array, seed_ := 1, line := {}) -> bool:
@@ -28,7 +30,7 @@ func setup(kit_, scene_: Dictionary, roles: Array, seed_ := 1, line := {}) -> bo
 	pass_time(1.0)
 	if not host.all_ready() or host.seats.size() != roles.size():
 		return false
-	w = _world(seed_)
+	w = make(scene, host.players(), seed_)
 	host.begin(w, scene.id)
 	pass_time(1.0)
 	return true
@@ -59,18 +61,35 @@ func add(name_: String, role: String, line: Dictionary, seed_: int, who := "") -
 	return n
 
 
+## Whose computer is off or whose cable is out: nothing gets through any more.
+func cut(n: int) -> void:
+	there[n].cut = true
+	back[n].cut = true
+
+
+## The guest who plays this person now.
+func guest_of(id: String):
+	for g in guests:
+		if g.me == id and g.stage == "match" and host.seats.any(func(s): return s.id == id):
+			return g
+	return null
+
+
 func mark_at(who: String) -> String:
 	return "user://tries/group_%s/mark" % who
 
 
-func _world(seed_: int):
+func make(place: Dictionary, players: Array, seed_: int):
 	var body = kit.lib.of("body_yard/ground").new()
-	body.setup(scene)
-	if town:
+	if town or whole:
 		body.wheels = kit.lib.of("body_yard/wheels")
+	body.setup(place)
 	var world = kit.lib.of("rules/world").new()
-	world.setup(kit.lib, body, scene, host.players(), seed_)
-	if town:
+	world.setup(kit.lib, body, place, players, seed_)
+	if whole:
+		kit.lib.of("rules/guests").close(parts)
+		parts = kit.lib.of("rules/guests").add(world, seed_)
+	elif town:
 		kit.lib.of("rules/town").new().setup(world, seed_)
 	return world
 
@@ -108,6 +127,9 @@ func until(seconds: float, what: Callable) -> float:
 
 ## The functions handed over hold on to everything otherwise.
 func let_go() -> void:
+	if host == null:
+		return
+	kit.lib.of("rules/guests").close(parts)
 	host.send = Callable()
 	host.drop = Callable()
 	for n in guests.size():
