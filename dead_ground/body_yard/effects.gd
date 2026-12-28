@@ -1,0 +1,138 @@
+extends Node3D
+## What happens for a moment: rings of a noise, a flash at the muzzle, stains, the spot one clicked on.
+
+const MOST_STAINS := 80
+
+var lib
+var K
+var _rings := []		# [node, age, seconds]
+var _flashes := []		# [node, age, seconds]
+var _bits := []			# [node, age, speed, seconds]
+var _stains := []
+var _plane: PlaneMesh
+var _ring_paint: ShaderMaterial
+var _stain_paint: ShaderMaterial
+
+
+func setup(new_lib) -> void:
+	lib = new_lib
+	K = lib.of("body_yard/kit")
+	_plane = PlaneMesh.new()
+	_plane.size = Vector2(2, 2)
+	_ring_paint = ShaderMaterial.new()
+	_ring_paint.shader = load("res://dead_ground/body_yard/shaders/ring.gdshader")
+	_ring_paint.render_priority = 5
+	_stain_paint = ShaderMaterial.new()
+	_stain_paint.shader = load("res://dead_ground/body_yard/shaders/stain.gdshader")
+
+
+func _flat(at: Vector2, r: float, paint: Material, y: float) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = _plane
+	m.material_override = paint
+	m.position = Vector3(at.x, y, at.y)
+	m.scale = Vector3(r, 1, r)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.set_instance_shader_parameter("seed", randf())
+	add_child(m)
+	return m
+
+
+## A noise at a rough place. The ring is as wide as one may be wrong, so it never claims more than an ear can tell.
+func noise(what: String, at: Vector2, off: float, loud: float) -> void:
+	if what == "step" and loud < 0.12:
+		return
+	var m := _flat(at, maxf(1.6, off + 1.4) + loud * 2.5, _ring_paint, 0.2)
+	var c := Color("#d9d3bd")
+	c.a = clampf(0.2 + loud * 0.75, 0.2, 0.9) * (0.55 if what == "step" else 1.0)
+	m.set_instance_shader_parameter("tint", c)
+	_rings.append([m, 0.0, 1.1 if what == "step" else 1.9])
+
+
+func clicked(at: Vector2, colour: Color) -> void:
+	var m := _flat(at, 0.8, _ring_paint, 0.16)
+	m.set_instance_shader_parameter("tint", colour)
+	_rings.append([m, 0.0, 0.55])
+
+
+func stain(at: Vector2, big := 0.0) -> void:
+	var m := _flat(at, big if big > 0.0 else randf_range(0.45, 0.95), _stain_paint, 0.105 + _stains.size() % 20 * 0.0006)
+	m.rotation.y = randf() * TAU
+	m.set_instance_shader_parameter("tint", Color("#3a1f18").darkened(randf() * 0.3))
+	_stains.append(m)
+	if _stains.size() > MOST_STAINS:
+		_stains.pop_front().queue_free()
+
+
+func shot(from: Vector3, to: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.position = from + Vector3(0, 0.2, 0)
+	l.light_color = Color("#ffcf8a")
+	l.light_energy = 7.0
+	l.omni_range = 11.0
+	l.shadow_enabled = true
+	add_child(l)
+	_flashes.append([l, 0.0, 0.07])
+	var k = K.new()
+	var way := (to - from).normalized()
+	k.pole(K.GLOW, from, from + way * 0.55, 0.12, 0.01, Color("#ffd793"), 5)
+	k.pole(K.GLOW, from + way * minf(1.0, from.distance_to(to) * 0.3), to, 0.012, 0.012, Color("#c9a869"), 3)
+	var m = k.build(self, {"reach": -1.0, "glow": 3.0})
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flashes.append([m, 0.0, 0.05])
+
+
+func thrown(from: Vector2, to: Vector2, colour: Color) -> void:
+	var k = K.new()
+	k.pole(K.GLASS, Vector3(0, -0.15, 0), Vector3(0, 0.15, 0), 0.06, 0.03, colour, 6)
+	var m = k.build(self, {"reach": -1.0, "glow": 0.15})
+	m.position = Vector3(from.x, 1.6, from.y)
+	var seconds := clampf(from.distance_to(to) / 13.0, 0.25, 1.2)
+	var up := (0.0 - 1.6 + 4.9 * seconds * seconds) / seconds
+	_bits.append([m, 0.0, Vector3((to.x - from.x) / seconds, up, (to.y - from.y) / seconds), seconds])
+
+
+## Splinters, drops: small bits that fly and fall.
+func burst(at: Vector3, colour: Color, how_many: int, wide := 2.0) -> void:
+	for i in how_many:
+		var k = K.new()
+		var s := randf_range(0.03, 0.09)
+		k.box(K.PLAIN, Vector3.ZERO, Vector3(s, s * 0.6, s), colour)
+		var m = k.build(self, {})
+		m.position = at
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_bits.append([m, 0.0, Vector3(randf_range(-1, 1) * wide, randf_range(0.5, 2.6), randf_range(-1, 1) * wide), randf_range(1.0, 2.5)])
+
+
+func frame(dt: float) -> void:
+	for r in _rings.duplicate():
+		r[1] += dt
+		if r[1] >= r[2]:
+			r[0].queue_free()
+			_rings.erase(r)
+		else:
+			r[0].set_instance_shader_parameter("age", r[1] / r[2])
+	for f in _flashes.duplicate():
+		f[1] += dt
+		if f[1] >= f[2]:
+			f[0].queue_free()
+			_flashes.erase(f)
+	for b in _bits.duplicate():
+		b[1] += dt
+		if b[1] > b[3]:
+			b[0].queue_free()
+			_bits.erase(b)
+		elif b[0].position.y > 0.12 or b[2].y > 0.0:
+			b[2].y -= 9.8 * dt
+			b[0].position += b[2] * dt
+			b[0].rotation += Vector3(7, 5, 3) * dt
+
+
+func wipe() -> void:
+	for list in [_rings, _flashes, _bits]:
+		for e in list:
+			e[0].queue_free()
+		list.clear()
+	for s in _stains:
+		s.queue_free()
+	_stains.clear()

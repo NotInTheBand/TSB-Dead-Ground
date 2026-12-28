@@ -1,0 +1,31 @@
+{
+ "note": "kinds: metres, metres a second, seconds. moods: calm, uneasy, afraid, panic. All numbers are first guesses.",
+ "kinds": {
+  "small_car": {"label": "Small car", "long": 3.9, "wide": 1.6, "seats": 4, "speed": 12, "start": 2.5, "bow": 4.6, "alarm": 0.15, "parks": true, "players": true, "pull": 5,
+   "paints": ["#c8b88f", "#7d8a86", "#8c3f36", "#4c5e70", "#b8b6ae", "#5f6b4c"]},
+  "estate": {"label": "Estate car", "long": 4.6, "wide": 1.75, "seats": 5, "speed": 13, "start": 2.0, "bow": 5.0, "alarm": 0.4, "parks": true, "players": true, "pull": 6,
+   "paints": ["#3c4650", "#8d9095", "#6a3a34", "#a8a294"]},
+  "post_van": {"label": "Post van", "long": 4.9, "wide": 1.95, "seats": 4, "speed": 11, "start": 3.0, "bow": 5.4, "players": true, "pull": 7, "paints": ["#d9ab2b"]},
+  "van": {"label": "Van", "long": 5.0, "wide": 1.95, "seats": 3, "speed": 11, "start": 3.0, "bow": 5.4, "players": true, "pull": 7, "paints": ["#b9b7af", "#6d7a80"]},
+  "ambulance": {"label": "Ambulance", "long": 5.4, "wide": 2.05, "seats": 4, "speed": 13, "start": 2.5, "bow": 5.6, "pull": 7, "paints": ["#e4e1d8"]},
+  "truck": {"label": "Lorry", "long": 7.2, "wide": 2.35, "seats": 3, "speed": 9, "start": 4.0, "bow": 8.0, "pull": 9, "paints": ["#5b6650", "#7a6a4e"]},
+  "bus": {"label": "Town bus", "long": 9.6, "wide": 2.4, "seats": 24, "speed": 9, "start": 4.0, "bow": 9.0, "pull": 12, "paints": ["#dfe3e6"]}
+ },
+ "mix": {"small_car": 0.5, "estate": 0.26, "van": 0.14, "truck": 0.1},
+ "moods": [
+  {"speed": 1.0, "brake": 5.0, "gap": 1.8, "time": 1.1, "patience": 6, "round": 9},
+  {"speed": 1.08, "brake": 5.5, "gap": 1.6, "time": 0.9, "patience": 3.5, "round": 6},
+  {"speed": 1.35, "brake": 7.0, "gap": 1.4, "time": 0.6, "patience": 2, "round": 4},
+  {"speed": 1.6, "brake": 8.5, "gap": 1.3, "time": 0.4, "patience": 1, "round": 2.5}
+ ],
+ "park_chance": 0.25,
+ "stop_seconds": [6, 10],
+ "honk_again": [3, 8],
+ "break_at": 0.45,
+ "blind_chance": 0.07, "blind": [0.7, 1.4], "rash": 0.3,
+ "crash_speed": 3.0, "crash_hurt": 5.0, "leave_after_crash": 0.6,
+ "leave_after": 10, "give_up": 60, "stays_running": 0.6,
+ "alarm_seconds": [20, 45],
+ "throw_speed": 3.0, "struck_seen": 48, "body_hurt": 0.7,
+ "loud": {"engine": 26, "idle": 14, "start": 60, "horn": 55, "alarm": 70, "crash": 75}
+}

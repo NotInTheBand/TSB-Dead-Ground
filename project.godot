@@ -1,10 +1,63 @@
-; Only here so that Godot can run the checks from this folder.
+; The Yard: the program to try Dead Ground without Defilade.
 config_version=5
 
 [application]
-config/name="Dead Ground"
-config/features=PackedStringArray("4.7")
+
+config/name="Dead Ground - The Yard"
+config/version="0.1.0"
+run/main_scene="res://dead_ground/body_yard/yard.tscn"
+config/icon="res://dead_ground/body_yard/icon.png"
+config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.055, 0.07, 0.075, 1)
 
 [display]
+
 window/size/viewport_width=1280
-window/size/viewport_height=960
+window/size/viewport_height=720
+window/stretch/mode="disabled"
+window/vsync/vsync_mode=1
+
+[physics]
+
+common/physics_ticks_per_second=20
+
+[rendering]
+
+rendering_device/driver.windows="vulkan"
+environment/defaults/default_clear_color=Color(0.02, 0.026, 0.03, 1)
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+global_illumination/gi/use_half_resolution=true
+
+[shader_globals]
+
+sight_rays={
+"type": "sampler2D",
+"value": ""
+}
+sight_known={
+"type": "sampler2D",
+"value": ""
+}
+sight_me={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1.7)
+}
+sight_how={
+"type": "vec4",
+"value": Vector4(32, 3, 0, 0)
+}
+sight_area={
+"type": "vec4",
+"value": Vector4(-50, -50, 100, 100)
+}
+clock={
+"type": "float",
+"value": 0.0
+}
+rubble={
+"type": "sampler2D",
+"value": ""
+}

@@ -1,0 +1,159 @@
+extends RefCounted
+## Collects simple shapes into one mesh, so that a house is one thing to draw and not three hundred.
+## A shape gets one of the patterns of shaders/solid.gdshader and a colour.
+
+const PLAIN := 0
+const PLASTER := 1
+const BRICK := 2
+const TILES := 3
+const SHEET := 4
+const BOARDS := 5
+const CLOTH := 6
+const GLASS := 7
+const GLOW := 8
+const PAPER := 9
+
+static var _paints := {}
+
+var _parts := {}		# pattern: [points, normals, colours]
+
+
+static func paint(pattern: int) -> ShaderMaterial:
+	if not _paints.has(pattern):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://dead_ground/body_yard/shaders/solid.gdshader")
+		m.set_shader_parameter("pattern", pattern)
+		_paints[pattern] = m
+	return _paints[pattern]
+
+
+func is_empty() -> bool:
+	return _parts.is_empty()
+
+
+func face(pattern: int, points: Array, colour: Color) -> void:
+	if not _parts.has(pattern):
+		_parts[pattern] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
+	var into: Array = _parts[pattern]
+	var n: Vector3 = (points[2] - points[0]).cross(points[1] - points[0]).normalized()
+	var c := colour.srgb_to_linear()
+	for i in range(1, points.size() - 1):
+		for p in [points[0], points[i], points[i + 1]]:
+			into[0].append(p)
+			into[1].append(n)
+			into[2].append(c)
+
+
+## A box around `middle`. `top` below 1 makes it narrower above.
+func box(pattern: int, middle: Vector3, size: Vector3, colour: Color, turn := Basis(), top := 1.0) -> void:
+	var h := size * 0.5
+	var p := []
+	for y in [-1.0, 1.0]:
+		var s := top if y > 0 else 1.0
+		for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			p.append(middle + turn * Vector3(c.x * h.x * s, y * h.y, c.y * h.z * s))
+	for i in 4:
+		var j := (i + 1) % 4
+		face(pattern, [p[i], p[j], p[j + 4], p[i + 4]], colour)
+	face(pattern, [p[4], p[5], p[6], p[7]], colour)
+	face(pattern, [p[3], p[2], p[1], p[0]], colour)
+
+
+## A wall between two places, from one height to another.
+func wall(pattern: int, a: Vector2, b: Vector2, low: float, high: float, thick: float, colour: Color, longer := 0.0) -> void:
+	var l := a.distance_to(b) + longer * 2.0
+	if l < 0.02 or high - low < 0.02:
+		return
+	var m := (a + b) * 0.5
+	box(pattern, Vector3(m.x, (low + high) * 0.5, m.y), Vector3(l, high - low, thick), colour, Basis(Vector3.UP, -(b - a).angle()))
+
+
+## Round and upright, or along any direction.
+func pole(pattern: int, a: Vector3, b: Vector3, r0: float, r1: float, colour: Color, sides := 6) -> void:
+	var up := (b - a).normalized()
+	var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD).normalized()
+	var other := up.cross(side)
+	var low := []
+	var high := []
+	for i in sides:
+		var d := side * cos(TAU * i / sides) + other * sin(TAU * i / sides)
+		low.append(a + d * r0)
+		high.append(b + d * r1)
+	for i in sides:
+		var j := (i + 1) % sides
+		face(pattern, [low[j], low[i], high[i], high[j]], colour)
+	high.reverse()
+	face(pattern, high, colour)
+
+
+## Round and soft: a squashed ball. `low` cuts it off below, for what lies on the ground.
+func blob(pattern: int, middle: Vector3, half: Vector3, colour: Color, turn := Basis(), low := -1.0, sides := 8, rows := 4) -> void:
+	if not _parts.has(pattern):
+		_parts[pattern] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
+	var into: Array = _parts[pattern]
+	var c := colour.srgb_to_linear()
+	var from := asin(low)
+	var spot := func(i: int, j: int) -> Array:
+		var up := lerpf(from, PI / 2, float(j) / rows)
+		var a := TAU * i / sides
+		var d := Vector3(cos(a) * cos(up), sin(up), sin(a) * cos(up))
+		return [middle + turn * (d * half), (turn * (d / half)).normalized()]
+	for j in rows:
+		for i in sides:
+			var q := [spot.call(i, j), spot.call(i + 1, j), spot.call(i + 1, j + 1), spot.call(i, j + 1)]
+			for t in [0, 1, 2, 0, 2, 3]:
+				into[0].append(q[t][0])
+				into[1].append(q[t][1])
+				into[2].append(c)
+
+
+## A roof with two slopes over a box, and its two gables.
+func gable(pattern: int, r: Rect2, low: float, rise: float, out: float, colour: Color, gable_pattern: int, gable_colour: Color) -> void:
+	var along_x := r.size.x >= r.size.y
+	var c := r.get_center()
+	var hx := r.size.x * 0.5
+	var hz := r.size.y * 0.5
+	var half := hz if along_x else hx
+	var drop := rise / half * out
+	var f := func(u: float, v: float, y: float) -> Vector3:		# u along the ridge, v across
+		return Vector3(c.x + (u if along_x else v), y, c.y + (v if along_x else -u))
+	var l := (hx if along_x else hz)
+	var o := l + out * 0.6
+	var w := half + out
+	for s in [-1.0, 1.0]:
+		var p := [f.call(-o * s, w * s, low - drop), f.call(o * s, w * s, low - drop), f.call(o * s, 0.0, low + rise), f.call(-o * s, 0.0, low + rise)]
+		var under := []
+		for q in p:
+			under.append(q - Vector3(0, 0.14, 0))
+		face(PLAIN, under, colour.darkened(0.6))
+		face(PLAIN, [p[0], p[1], under[1], under[0]], colour.darkened(0.45))
+		p.reverse()
+		face(pattern, p, colour)
+		p.reverse()
+		# the ends of the slopes
+		face(PLAIN, [p[2], p[1], p[1] - Vector3(0, 0.14, 0), p[2] - Vector3(0, 0.14, 0)], colour.darkened(0.45))
+		face(PLAIN, [p[0], p[3], p[3] - Vector3(0, 0.14, 0), p[0] - Vector3(0, 0.14, 0)], colour.darkened(0.45))
+		face(gable_pattern, [f.call(l * s, 0.0, low + rise - 0.1), f.call(l * s, -half * s, low), f.call(l * s, half * s, low)], gable_colour)
+
+
+func mesh() -> ArrayMesh:
+	var m := ArrayMesh.new()
+	for pattern in _parts:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = _parts[pattern][0]
+		a[Mesh.ARRAY_NORMAL] = _parts[pattern][1]
+		a[Mesh.ARRAY_COLOR] = _parts[pattern][2]
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.surface_set_material(m.get_surface_count() - 1, paint(pattern))
+	return m
+
+
+func build(under: Node, how := {}) -> MeshInstance3D:
+	var i := MeshInstance3D.new()
+	i.mesh = mesh()
+	i.set_instance_shader_parameter("tint", Color.WHITE)
+	for k in how:
+		i.set_instance_shader_parameter(k, how[k])
+	under.add_child(i)
+	return i

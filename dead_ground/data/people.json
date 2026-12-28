@@ -1,0 +1,54 @@
+{
+ "note": "Fear is 0 to 100. moods: calm, uneasy, afraid, panic. All numbers are first guesses.",
+ "fear": {
+  "up": [20, 45, 72], "down": [12, 34, 58],
+  "wears_off": 1.6, "holds": 5.0, "never_calm": 22,
+  "sees": 24, "sees_afraid": 34,
+  "near": 100, "far": 62, "odd": 24, "odd_near": 33, "asks": 0.05,
+  "faces": 18, "catches": 0.3, "second_hand": 22, "sees_bite": 96,
+  "noises": {
+   "shot": [82, 40, 0], "scream": [68, 30, 20], "crash": [40, 20], "alarm": [22, 12], "horn": [14, 6],
+   "glass": [44, 22], "thud": [48, 20], "bang": [90, 60], "break": [44, 22], "knock": [16, 8],
+   "grabbed": [60, 28], "call": [18, 8], "blow": [30, 14], "beat": [30, 14]
+  }
+ },
+ "speeds": [1.35, 1.6, 2.4, 4.0],
+ "uneasy_goes_home": 0.12,
+ "inside_for": [15, 45],
+ "hides_for": [60, 140],
+ "stays_in": 60,
+ "stays_in_after": 240,
+ "lets_in": 0.3,
+ "panic": {"freezes": 0.12, "falls": 0.05, "falls_for": [1.4, 2.6], "screams_again": [5, 11], "family_far": 16, "too_near": 6.5},
+ "bitten": {"held": [1.8, 3.6], "tears_free": 0.2, "torn_falls": [35, 90], "rises": [5, 22], "limps": 0.35},
+ "car_hurts": 11,
+ "loud": {"scream": 42, "talk": 6, "knock": 16, "door": 12, "draws": 14},
+ "words": {"far": 20, "most": 3, "within": 6.0, "same_again": 100, "again": [[9, 24], [6, 15], [5, 10], [4, 8]]},
+ "models": {
+  "woman_a": {"coats": ["#6b5a4a", "#4f5d6b", "#7a6a72", "#59604a"], "legs": ["#2f3036", "#4a4038"], "hats": ["", "", "#8a8378"]},
+  "woman_b": {"coats": ["#8b8274", "#3f4a55", "#6f5550", "#55625c"], "legs": ["#26282c", "#514a44"], "hats": ["", "#5a5f66"]},
+  "man_a": {"coats": ["#3b4148", "#5c5344", "#4b5346", "#675d55"], "legs": ["#2a2c30", "#3a3a34"], "hats": ["", "#2b2d30", "#54493c"]},
+  "man_b": {"coats": ["#47525c", "#6a6152", "#39404a", "#5a4a42"], "legs": ["#2d2f35", "#443d35"], "hats": ["", "", "#3c3f3a"]}
+ },
+ "days": {
+  "shopper": [
+   {"do": "queue", "at": "bread"}, {"do": "talk", "at": "square", "seconds": [8, 20]}, {"do": "shop"}, {"do": "sit", "at": "bench", "seconds": [15, 40]}, {"do": "leave"}
+  ],
+  "stroller": [
+   {"do": "sit", "at": "bench", "seconds": [20, 50]}, {"do": "walk", "at": "corners"}, {"do": "stand", "at": "square", "seconds": [6, 14]}, {"do": "walk", "at": "corners"}, {"do": "in"}
+  ],
+  "talker": [
+   {"do": "talk", "at": "square", "seconds": [25, 60]}, {"do": "queue", "at": "bread"}, {"do": "talk", "at": "square", "seconds": [25, 60]}, {"do": "in"}
+  ],
+  "traveller": [
+   {"do": "walk", "at": "corners"}, {"do": "bus", "at": "square_stop"}, {"do": "leave"}
+  ],
+  "worker": [
+   {"do": "load", "at": "yard", "seconds": [4, 7]}, {"do": "stand", "at": "goods", "carry": true, "seconds": [2, 4]}
+  ],
+  "parked": [
+   {"do": "shop", "rare": true}, {"do": "talk", "at": "square", "seconds": [5, 15]}, {"do": "car"}, {"do": "leave"}
+  ],
+  "leave": [{"do": "leave", "rare": true}]
+ }
+}
