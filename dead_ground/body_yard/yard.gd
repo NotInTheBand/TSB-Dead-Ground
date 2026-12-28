@@ -168,6 +168,7 @@ func _show(s: Dictionary) -> void:
 		screen.set_text(menu.set.text)
 		screen.set_scene(s)
 		screen.wished.connect(wish)
+		voices.faces = screen.face_of
 		if screen.has_signal("map_pressed"):
 			screen.map_pressed.connect(func(at: Vector2): picture.pan = at - picture._me.b)
 	running = true

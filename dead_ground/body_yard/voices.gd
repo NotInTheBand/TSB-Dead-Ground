@@ -8,6 +8,7 @@ const PLATE := Color(0.055, 0.07, 0.075, 0.84)
 
 var text_size := 1.0
 var keep_off := Rect2()	# the goals: words stay beside them
+var faces := Callable()		# (who, pixels) -> Texture2D or null: the painted face beside the words
 var height := Callable()		# height of the land at a place, where it isn't flat
 var _said := []		# {who, at, off, label, age, seconds, sure}
 var _names := {}		# id -> Label
@@ -52,6 +53,21 @@ func say(who: String, who_name: String, text: String, at: Vector2, off: float, s
 	var wide := ThemeDB.fallback_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * text_size)).x
 	l.custom_minimum_size.x = minf(wide + 18.0 * text_size, 300.0 * text_size)
 	_plate(l, off <= 0.0)
+	# a face only for whoever is seen or called by name
+	var side := int(38 * text_size)
+	var face = faces.call(who, side) if faces.is_valid() and (off <= 0.0 or who_name != "") else null
+	if face != null:
+		var pad := int(4 * text_size)
+		var box: StyleBoxFlat = l.get_theme_stylebox("normal")
+		box.content_margin_left += side + pad
+		l.custom_minimum_size += Vector2(side + pad, 0)
+		l.custom_minimum_size.y = side + 2 * pad
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var photo := TextureRect.new()
+		photo.texture = face
+		photo.position = Vector2(pad, pad)
+		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_child(photo)
 	l.reset_size()
 	_said.append({"who": who, "at": at, "off": off, "label": l, "age": 0.0, "seconds": maxf(seconds, 1.5)})
 

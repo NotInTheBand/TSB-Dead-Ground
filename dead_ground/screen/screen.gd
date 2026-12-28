@@ -685,6 +685,18 @@ func longest(who: String, left: float) -> float:
 	return _longest.get(who, 1.0)
 
 
+## The painted face of somebody who plays or speaks, `high` pixels square. null: nobody painted them.
+func face_of(who: String, high: int) -> Texture2D:
+	var painted := who
+	if who in ["me", look.text(me, "id", "?")]:
+		painted = look.text(me, "role")
+	else:
+		for f in look.list(view, "friends"):
+			if look.text(f, "id") == who:
+				painted = look.text(f, "role")
+	return look.face(painted, high, high) if look.FACES.has(painted) else null
+
+
 ## Names for {me} and {p1} to {p4} in texts of the story.
 func names() -> Dictionary:
 	var all := {"me": look.apart(look.tame(me.get("name")))}

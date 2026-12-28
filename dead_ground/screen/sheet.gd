@@ -156,6 +156,10 @@ func face(who: String, x: float, y: float, w: int, h: int, how := "") -> void:
 		_do.append([4, t, Rect2(Vector2(x, y) - _at, Vector2(w, h)), Rect2(0, 0, w, h), Color.WHITE])
 
 
+func photo(t: Texture2D, x: float, y: float, side: int) -> void:
+	_do.append([4, t, Rect2(Vector2(x, y) - _at, Vector2(side, side)), Rect2(0, 0, side, side), Color.WHITE])
+
+
 ## The steps of a trait. Gives back how wide they are.
 func steps(x: float, y: float, w: int, h: int, n: int, most := 4) -> int:
 	for i in most:
