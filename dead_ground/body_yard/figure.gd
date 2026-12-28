@@ -61,6 +61,8 @@ var _snow_from := 0.0
 var _air := 0.0
 var _sheet: MeshInstance3D
 var _edge := Color.TRANSPARENT
+var _flash := 0.0
+static var _flare: ShaderMaterial
 static var _edges := {}		# colour: paint
 var _model: Node3D
 var _player: AnimationPlayer
@@ -382,9 +384,25 @@ func edge(c: Color) -> void:
 			_edges[c] = ShaderMaterial.new()
 			_edges[c].shader = load("res://dead_ground/body_yard/shaders/outline.gdshader")
 			_edges[c].set_shader_parameter("tint", c)
+			var dark := ShaderMaterial.new()		# around it, for snow
+			dark.shader = _edges[c].shader
+			dark.set_shader_parameter("tint", Color("#0a0e12"))
+			dark.set_shader_parameter("wide", 0.06)
+			_edges[c].next_pass = dark
 		paint = _edges[c]
 	for p in _parts:
 		p.material_overlay = paint
+
+
+## Struck: all of it flares up for a moment.
+func flash() -> void:
+	_flash = 0.12
+	if _flare == null:
+		_flare = ShaderMaterial.new()
+		_flare.shader = load("res://dead_ground/body_yard/shaders/lit.gdshader")
+		_flare.set_shader_parameter("tint", Color(1.0, 0.93, 0.8, 0.75))
+	for p in _parts:
+		p.material_overlay = _flare
 
 
 func is_gone() -> bool:
@@ -397,6 +415,11 @@ func jump() -> void:
 
 
 func frame(dt: float) -> void:
+	if _flash > 0.0:
+		_flash -= dt
+		if _flash <= 0.0:
+			for p in _parts:
+				p.material_overlay = _edges.get(_edge)
 	var g := move_toward(_ghost, 0.0 if _gone else 1.0, dt * (3.0 if _gone else 7.0))
 	if g != _ghost:
 		_ghost = g

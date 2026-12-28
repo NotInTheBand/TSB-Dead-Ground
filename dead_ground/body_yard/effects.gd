@@ -5,6 +5,8 @@ const MOST_STAINS := 80
 
 var lib
 var K
+var on_click := Callable()	# (at): whatever lies there blinks
+var _click_paint: ShaderMaterial
 var _rings := []		# [node, age, seconds]
 var _flashes := []		# [node, age, seconds]
 var _bits := []			# [node, age, speed, seconds]
@@ -25,6 +27,9 @@ func setup(new_lib) -> void:
 	_ring_paint = ShaderMaterial.new()
 	_ring_paint.shader = load("res://dead_ground/body_yard/shaders/ring.gdshader")
 	_ring_paint.render_priority = 5
+	_click_paint = ShaderMaterial.new()
+	_click_paint.shader = load("res://dead_ground/body_yard/shaders/click.gdshader")
+	_click_paint.render_priority = 6
 	_stain_paint = ShaderMaterial.new()
 	_stain_paint.shader = load("res://dead_ground/body_yard/shaders/stain.gdshader")
 
@@ -61,11 +66,13 @@ func _flat(at: Vector2, r: float, paint: Material, y: float) -> MeshInstance3D:
 	return m
 
 
-## A noise of one's own: a thin line that runs out as far as others could hear it.
+## The answer to a click, at once: a ring that closes in on the place, and the thing there blinks.
 func clicked(at: Vector2, colour: Color) -> void:
-	var m := _flat(at, 0.8, _ring_paint, 0.16)
-	K.put(m, "tint", colour)
-	_rings.append([m, 0.0, 0.55])
+	var m := _flat(at, 0.95, _click_paint, 0.16)
+	K.put(m, "tint", colour.lerp(Color.WHITE, 0.3))
+	_rings.append([m, 0.0, 0.6])
+	if on_click.is_valid():
+		on_click.call(at)
 
 
 func stain(at: Vector2, big := 0.0) -> void:

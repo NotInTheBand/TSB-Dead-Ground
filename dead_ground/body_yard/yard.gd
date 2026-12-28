@@ -14,6 +14,7 @@ var screen
 var voices
 var sounds
 var marks
+var hand						# body_yard/pointer.gd
 var beside
 var first				# body_yard/first_minute.gd
 var players := []
@@ -58,6 +59,9 @@ func _ready() -> void:
 	var top := CanvasLayer.new()
 	top.layer = 5
 	add_child(top)
+	hand = lib.of("body_yard/pointer").new()
+	top.add_child(hand)
+	hand.show_shape("arrow")
 	menu = lib.of("body_yard/menu").new()
 	top.add_child(menu)
 	scenes = lib.of("body_yard/scenes").new()
@@ -126,6 +130,7 @@ func _picture() -> void:
 	picture.voices = voices
 	picture.marks = marks
 	picture.setup(lib, scene(), menu.set)
+	picture.reach = func(to: Vector2): return ground.nearest(picture._me.b, to) if ground != null else to
 
 
 func scene() -> Dictionary:
@@ -205,7 +210,6 @@ func _stop() -> void:
 	scenes.empty(lib)
 	world = null
 	ground = null
-	_doors = []
 	party.driven = false
 
 
@@ -296,6 +300,9 @@ func _process(dt: float) -> void:
 			_step()
 		if not paused and picture.view.has("me"):
 			_steer(dt)
+	if not running or paused:
+		hand.show_shape("arrow")
+		picture.over = {}
 	if world != null and picture != null:
 		picture.bottom = _card_top()
 		var goals = screen.talk.g if screen != null else null
@@ -390,40 +397,15 @@ func _steer(dt: float) -> void:
 			_look_in = LOOK_EVERY
 			world.wish(me, {"do": "look"})		# without a place: looks where it walks
 	# what is under the pointer
-	if inside:
-		var hit: Dictionary = picture.pick(on)
-		voices.hint(_label_of(hit), on)
-	else:
-		voices.hint("", on)
+	var hit: Dictionary = picture.pick(on) if inside else {}
+	picture.over = hit
+	hand.at = on
+	hand.show_shape(hand.for_verb(hit.verb) if inside and not hit.is_empty() else "arrow")
+	voices.hint(_label_of(hit), on)
 
 
 func _label_of(hit: Dictionary) -> String:
-	if hit.is_empty() or hit.type == "infected":
-		return ""
-	if hit.type == "door":
-		for d in scene_doors():
-			if d.id == hit.id:
-				var known: Dictionary = picture.view.doors[hit.id]
-				return d.get("label", "Door") + (" (locked)" if known.get("locked", false) and not known.get("open", false) else "")
-	if hit.type == "thing":
-		var names: Dictionary = lib.json("data/things") if _thing_names.is_empty() else _thing_names
-		_thing_names = names
-		var t = names.get(hit.label, {})
-		return str(t.get("name", hit.label)) if t is Dictionary else hit.label
-	if hit.type == "hero":
-		for f in picture.view.friends:
-			if f.id == hit.id:
-				return f.name
-	return hit.label
-
-var _thing_names := {}
-var _doors := []
-
-
-func scene_doors() -> Array:
-	if _doors.is_empty():
-		_doors = scene().doors
-	return _doors
+	return str(hit.get("say", ""))
 
 
 func _input(event: InputEvent) -> void:
