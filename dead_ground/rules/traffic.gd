@@ -1194,6 +1194,9 @@ func _arrived(c: Car) -> void:
 			_people.out_of_car(c.driver, _door(c, 0, 1.0), "parked")
 		c.driver = ""
 		return
+	if c.goal in _net.get("dead_ends", []):
+		_get_out(c)                     # the road ends here, or is shut: on by foot
+		return
 	gone["fled" if broken else "left"] += 1
 	_away(c)
 
@@ -1710,6 +1713,11 @@ func put_back(from: Dictionary) -> void:
 
 
 # --- For the scene's course ------------------------------------------------------------------------------------------
+
+## One more car that comes in at a point of the net and wants to go to another.
+func bring(kind: String, from: String, goal: String) -> void:
+	_put_on_road(false, kind, from, goal)
+
 
 func change(car: String, what: Dictionary) -> void:
 	var c: Car = cars.get(car)

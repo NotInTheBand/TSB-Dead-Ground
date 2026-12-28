@@ -1486,6 +1486,9 @@ func tell(who: String, what: Dictionary, near := []) -> void:
 		if what.has("act") and p.state == "up":
 			p.plan = "story"
 			_do(p, what.act)
+		if what.get("calm", false):
+			p.fear = p.floor_
+			p.mood = CALM
 		if what.has("day"):
 			_give_day(p, what.day)
 		if what.has("says"):
@@ -1496,7 +1499,8 @@ func tell(who: String, what: Dictionary, near := []) -> void:
 
 
 ## So many more, who come from `at` and do `day`: refugees on the road.
-func bring(n: int, at, day: String, fear := 0.0) -> void:
+func bring(n: int, at, day: String, fear := 0.0) -> Array:
+	var ids := []
 	for i in n:
 		var from: Vector2 = _pick(_places[at]) if at is String and _places.has(at) else _v(at)
 		var p := _new("", _beside(from, 2.0))
@@ -1505,6 +1509,8 @@ func bring(n: int, at, day: String, fear := 0.0) -> void:
 		p.mood = _mood(p)
 		_give_day(p, day)
 		_show(p, 0.0)
+		ids.append(p.id)
+	return ids
 
 
 # --- Words above heads -----------------------------------------------------------------------------------------------

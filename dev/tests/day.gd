@@ -19,19 +19,10 @@ func _init() -> void:
 
 
 func _start(players := 1, seed_ := 1) -> void:
-	var scene: Dictionary = kit.lib.json("data/scenes/day_before")
-	var body = kit.lib.of("body_yard/ground").new()
-	body.wheels = kit.lib.of("body_yard/wheels")
-	body.setup(scene)
-	var all := []
-	for i in players:
-		all.append({"id": "p%d" % (i + 1), "name": "Player %d" % (i + 1), "role": ["medic", "driver", "scout", "signaller"][i]})
-	w = kit.lib.of("rules/world").new()
-	w.setup(kit.lib, body, scene, all, seed_)
-	town = kit.lib.of("rules/town").new()
-	town.setup(w, seed_)
-	crew = kit.lib.of("rules/crew").new()
-	crew.setup(w)
+	var made: Array = kit.scene_with_all("day_before", players, seed_)
+	w = made[0]
+	town = made[1]
+	crew = made[2]
 
 
 func _go(player: String, to: Vector2, near := 3.0, most := 200.0) -> bool:

@@ -1,0 +1,146 @@
+{
+ "id": "echo_eve",
+ "name": "OP Echo, the first evening",
+ "size": [-230, -60, 90, 60],
+ "light": {
+  "hour": 16.5,
+  "dark": 0.35
+ },
+ "start": [[-10, 2, 3.142], [-10, 4, 3.142], [-10, 6, 3.142], [-10, 0, 3.142]],
+ "ground": [
+  {"kind": "grass", "rect": [-230, -60, 320, 120]},
+  {"kind": "yard", "rect": [-32, -22.5, 64, 46.5]},
+  {"kind": "pavement", "rect": [-230, -11.5, 196, 14]},
+  {"kind": "road", "rect": [-230, -8.1, 198, 7.2]},
+  {"kind": "road", "rect": [32, 8.5, 58, 7]}
+ ],
+ "walls": [
+  {"from": [-90, -34], "to": [-76, -34], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-76, -34], "to": [-76, -22], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-76, -22], "to": [-90, -22], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-90, -22], "to": [-90, -34], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-128, -40], "to": [-112, -40], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-112, -40], "to": [-112, -28], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-112, -28], "to": [-128, -28], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-128, -28], "to": [-128, -40], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-110, 12], "to": [-96, 12], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-96, 12], "to": [-96, 24], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-96, 24], "to": [-110, 24], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-110, 24], "to": [-110, 12], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-160, -44], "to": [-144, -44], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-144, -44], "to": [-144, -32], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-144, -32], "to": [-160, -32], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-160, -32], "to": [-160, -44], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-160, 10], "to": [-144, 10], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-144, 10], "to": [-144, 22], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-144, 22], "to": [-160, 22], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-160, 22], "to": [-160, 10], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-196, -36], "to": [-180, -36], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-180, -36], "to": [-180, -24], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-180, -24], "to": [-196, -24], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-196, -24], "to": [-196, -36], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-196, 14], "to": [-180, 14], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-180, 14], "to": [-180, 26], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-180, 26], "to": [-196, 26], "height": 5.5, "kind": "house", "hides": true, "stops": true},
+  {"from": [-196, 26], "to": [-196, 14], "height": 5.5, "kind": "house", "hides": true, "stops": true}
+ ],
+ "windows": [],
+ "buildings": [
+  {"id": "house_1", "name": "", "rect": [-90, -34, 14, 12], "enter": false, "height": 5.5, "rooms": []},
+  {"id": "house_2", "name": "", "rect": [-128, -40, 16, 12], "enter": false, "height": 5.5, "rooms": []},
+  {"id": "house_3", "name": "", "rect": [-110, 12, 14, 12], "enter": false, "height": 5.5, "rooms": []},
+  {"id": "house_4", "name": "", "rect": [-160, -44, 16, 12], "enter": false, "height": 5.5, "rooms": []},
+  {"id": "house_5", "name": "", "rect": [-160, 10, 16, 12], "enter": false, "height": 5.5, "rooms": []},
+  {"id": "house_6", "name": "", "rect": [-196, -36, 16, 12], "enter": false, "height": 5.5, "rooms": []},
+  {"id": "house_7", "name": "", "rect": [-196, 14, 16, 12], "enter": false, "height": 5.5, "rooms": []}
+ ],
+ "doors": [
+  {"id": "gate_town", "from": [-32, -8], "to": [-33, 1.3], "open": true, "kind": "gate", "label": "The wire at the gate"}
+ ],
+ "props": [
+  {"id": "tent_1", "kind": "tent", "at": [-17.5, -16.6], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
+  {"id": "tent_2", "kind": "tent", "at": [-5.800000000000001, -16.6], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
+  {"id": "tent_3", "kind": "tent", "at": [-17.5, -8.6], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
+  {"id": "tent_4", "kind": "tent", "at": [10.8, -15.3], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
+  {"id": "tent_5", "kind": "tent", "at": [23.3, -15.3], "size": [10, 6], "height": 2.8, "turn": 0, "blocks": "both"},
+  {"id": "tent_6", "kind": "tent", "at": [24.2, -8.65], "size": [10, 3.5], "height": 2.8, "turn": 0, "blocks": "both"},
+  {"id": "generator", "kind": "generator", "at": [-17, 18.4], "size": [2.4, 1.4], "height": 1.3, "turn": 0, "blocks": "walk"},
+  {"id": "fuel", "kind": "drums", "at": [-19.6, 18.8], "size": [0.8, 0.8], "height": 0.9, "turn": 0, "blocks": "walk"},
+  {"id": "wire_store", "kind": "wire_rolls", "at": [-10, 22.4], "size": [3, 1], "height": 0.9, "turn": 0, "blocks": "walk"},
+  {"id": "counter", "kind": "counter_table", "at": [10, 14.4], "size": [7, 0.9], "height": 0.9, "turn": 0, "blocks": "walk"},
+  {"id": "kitchen", "kind": "field_kitchen", "at": [-15.6, -2.4], "size": [2, 1.2], "height": 1.3, "turn": 0, "blocks": "walk"},
+  {"id": "stove", "kind": "stove", "at": [0, 0], "size": [1.1, 1.1], "height": 1.1, "turn": 0, "blocks": "walk"},
+  {"id": "wire_0_0", "kind": "wire", "at": [-29.75, -15.25], "size": [15.18, 0.6], "height": 1.1, "turn": -1.27, "blocks": "walk"},
+  {"id": "wire_0_1", "kind": "wire", "at": [-1.25, -22.5], "size": [52.5, 0.6], "height": 1.1, "turn": 0.0, "blocks": "walk"},
+  {"id": "wire_0_2", "kind": "wire", "at": [28.75, -15.0], "size": [16.77, 0.6], "height": 1.1, "turn": 1.107, "blocks": "walk"},
+  {"id": "wire_0_3", "kind": "wire", "at": [32.15, 0.5], "size": [16.02, 0.6], "height": 1.1, "turn": 1.615, "blocks": "walk"},
+  {"id": "wire_1_0", "kind": "wire", "at": [-31.4, 5.4], "size": [8.8, 0.6], "height": 1.1, "turn": 1.199, "blocks": "walk"},
+  {"id": "wire_2_0", "kind": "wire", "at": [-28.15, 19.25], "size": [9.59, 0.6], "height": 1.1, "turn": 1.435, "blocks": "walk"},
+  {"id": "wire_2_1", "kind": "wire", "at": [-4.15, 24.0], "size": [46.7, 0.6], "height": 1.1, "turn": 0.0, "blocks": "walk"},
+  {"id": "wire_2_2", "kind": "wire", "at": [21.4, 22.0], "size": [5.95, 0.6], "height": 1.1, "turn": -0.738, "blocks": "walk"}
+ ],
+ "spots": [
+  {"id": "stove", "kind": "stove", "at": [0, 0], "label": "The stove", "seconds": 3}
+ ],
+ "infected": [],
+ "people": [],
+ "cars": [
+  {"id": "empty_1", "kind": "small_car", "at": [-104, -1.2], "facing": 0.3, "state": "damaged", "doors": true}
+ ],
+ "places": {
+  "yard": {"rect": [-32, -22.5, 64, 46.5], "name": "OP Echo"}
+ },
+ "tide": {
+  "budget": 0
+ },
+ "crew": {
+  "words": "echo_words",
+  "points": {"gate_town": [-32, -4], "watch_post": [-28, -13], "yard": [-8, 9]},
+  "folk": {"marsh": {"at": [-21, 2], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "doyle": {"at": [-24, -1], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "cook": {"at": [-15, -4], "side": "west", "facing": 0.8, "look": {"clothes": "soldier"}}, "gate_1": {"at": [-29.5, -9], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "gate_2": {"at": [-30.5, 2.5], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "corner_1": {"at": [-26.5, -12], "side": "west", "facing": 3.6, "look": {"clothes": "soldier"}}, "corner_2": {"at": [-25, -14.5], "side": "west", "facing": 3.8, "look": {"clothes": "soldier"}}, "wire_1": {"at": [-26.5, 11], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "wire_2": {"at": [-25.5, 14], "side": "west", "facing": 3.142, "look": {"clothes": "soldier"}}, "south_1": {"at": [28, 9.5], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}, "south_2": {"at": [26.5, 14], "side": "west", "facing": 0, "look": {"clothes": "soldier"}}}
+ },
+ "course": [
+  {"id": "begin", "when": {"after": 1}, "do": [{"talk": "marsh", "at": [-21, 2], "hear": 40}, {"goal": "hold", "text": "Hold Echo"}]}
+ ],
+ "roads": {
+  "points": {"town": [-230, -4.5], "bend": [-120, -4.5], "gate": [-42, -4.5]},
+  "ways": [
+   {"from": "town", "to": "bend", "speed": 10},
+   {"from": "bend", "to": "gate", "speed": 8}
+  ],
+  "in": ["town"],
+  "out": ["town"],
+  "flee": "town",
+  "dead_ends": ["gate"],
+  "moving": 0,
+  "every": [9999, 9999],
+  "stops": [],
+  "parking": [],
+  "lines": []
+ },
+ "town": {
+  "tension": 20,
+  "keep": 0,
+  "places": {},
+  "homes": [],
+  "queues": [],
+  "away": [[88, 12], [84, 30]]
+ },
+ "refugees": {
+  "door": "gate_town",
+  "before": [-42, -2],
+  "inside": [-8, 9],
+  "leave": [],
+  "round": [-22, 34],
+  "round_far": [60, 26],
+  "waits": 25,
+  "road_from": "town",
+  "road_to": "gate",
+  "from": [-118, 1],
+  "groups": [
+   {"after": 20, "many": 4},
+   {"after": 50, "many": 5, "car": "small_car"},
+   {"after": 80, "many": 7, "car": "small_car", "bitten": 1, "falls": 100},
+   {"after": 110, "many": 4}
+  ]
+ }
+}

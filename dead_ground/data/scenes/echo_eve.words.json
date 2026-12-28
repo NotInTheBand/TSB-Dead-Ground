@@ -1,0 +1,10 @@
+{
+"talks": {
+  "marsh": [["marsh", "near", "From North? Good. How many of you can shoot?"], ["marsh", "near", "I had the base for ten seconds this morning. They said stay inside. Then they said it again."], ["marsh", "near", "Something's coming up the road. Pick a side."]],
+  "marsh_calls": [["marsh", "shout", "Стой! Stop there!"], ["marsh", "shout", "Stop. Please."]],
+  "inside": [["marsh", "shout", "Behind you! Behind you, it's Doyle!"]],
+  "held": [["marsh", "shout", "That's it, that's the last box!"], ["marsh", "near", "It's quiet. Count your people. Then close that gap."]]
+},
+"goals": {"hold": "Hold Echo", "south": "Go south, to the base"},
+"names": {"marsh": "Marsh", "doyle": "Doyle"}
+}

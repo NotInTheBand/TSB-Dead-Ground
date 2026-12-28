@@ -184,6 +184,7 @@ Where the car really is comes from `where` and `facing`: traffic follows the bod
   "points": {"north": [x, z]},                              # where roads begin, end and meet
   "ways": [{"from", "to", "speed": 11}],                    # both directions. "one_way": true: only from -> to. "wide": 3.2 of a lane, "by": [[x, z]] for bends
   "in": [points], "out": [points],                          # where cars come from and go to: ends at the edge
+  "dead_ends": [points],                                    # whoever drives there gets out and leaves the car
   "flee": point, "gate": {"point", "every": [s, s]},        # the one way out once the town breaks, and how slowly it lets cars through
   "moving": 12, "every": [s, s], "follow": 14,              # so many on the way, a new one so often, so many come through after the break
   "stops": [{"id", "at"}], "parking": [{"id", "at", "facing"}],                   # parking: 11 m from middle to middle, beside a lane
