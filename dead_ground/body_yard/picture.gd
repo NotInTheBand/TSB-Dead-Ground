@@ -293,7 +293,7 @@ func news(list: Array) -> void:
 				sounds.moment(n.what, _v(n.at), n.get("loud", 0.5))
 			"own":
 				if marks != null and marks.on:
-					effects.own_noise(n.what, _v(n.at), n.far)
+					marks.own(n.what, _v(n.at), n.far)
 			"shot":
 				var a := _v(n.from)
 				var b := _v(n.to)

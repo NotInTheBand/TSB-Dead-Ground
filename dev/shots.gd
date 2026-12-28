@@ -47,7 +47,7 @@ func _go() -> void:
 			yard._over.add_child(yard.screen)
 			yard.screen.setup(lib)
 			yard.screen.set_scene(yard.scene())
-	for m in ["town", "yard", "street", "stale", "night_window", "house", "kitchen", "chemist", "workshop", "post", "voices", "shot", "crowd", "roles", "behind", "gait", "cars"]:
+	for m in ["town", "yard", "street", "stale", "night_window", "house", "kitchen", "chemist", "workshop", "post", "voices", "shot", "crowd", "roles", "behind", "gait", "cars", "sounds"]:
 		if _wants(m):
 			await call("_" + m)
 			_keep(m)
@@ -93,6 +93,17 @@ func _stand(at: Vector2, look: Vector2, seconds := 1.5) -> void:
 	world.place(at, (look - at).angle())
 	yard.picture._first = true
 	await _run(seconds)
+
+
+## Every mark for something heard, and the line of one's own noise.
+func _sounds() -> void:
+	await _street()
+	var me := Vector2(yard.picture.view.me.at[0], yard.picture.view.me.at[1])
+	for h in [["shot", -2.2, 40.0, 14.0, 1.0], ["groan", 3.0, 9.0, 2.0, 0.6], ["engine", 1.9, 60.0, 40.0, 0.5], ["step", 1.0, 6.0, 1.0, 0.2], ["voice", 0.1, 12.0, 4.0, 0.6], ["knock", -0.9, 14.0, 5.0, 0.7]]:
+		yard.marks.heard(h[0], me + Vector2.from_angle(h[1]) * h[2], h[3], h[4])
+	yard.marks.own("shot", me, 9.0)
+	yard.picture.frame(0.3, 1.0)
+	await _wait(2)
 
 
 func _town() -> void:

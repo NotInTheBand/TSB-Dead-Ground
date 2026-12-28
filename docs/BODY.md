@@ -249,7 +249,7 @@ Lines of `how` = `near` and `typed` hang above heads, so whoever draws the groun
 - **Only what isn't seen is dark.** The sky is covered, so no light throws shadows. `unsharp.gdshader` lies over the picture and blurs whatever is out of sight. It reads the depth, which can come back empty with several samples a point (MSAA), so those stay off.
 - **Snow** is in the paint: `snow` and `snow_from` in `solid.gdshader`, and whatever was walked away in `ground.gdshader`. Inside, set `snow` to 0, or `inside` for a floor.
 - **A value of one mesh's own** goes through `put` in `kit.gd`, never `set_instance_shader_parameter`: OpenGL has room for 256 things with such values. Colours go through `from_given` and `to_give` in `sight.gdshaderinc`, because OpenGL wants them as the screen has them.
-- **Marks** (`marks.gd`) are arcs around the player's person for noises out of sight. They come only from the news, so they show nothing that the rules didn't tell. The setting `ears` turns them and the line of one's own noise off, and later also hearing from there.
+- **Marks** (`marks.gd`) show noises out of sight as a ring around the player's person: the thick core is the likeliest direction, the thin tails how far off that may be, thicker is louder, and the sign says what it may have been (`art/svg/sound-*.svg`, one colour, told apart by shape). `own` draws the line of one's own noise over the ground. They come only from the news, so they show nothing that the rules didn't tell. The setting `ears` turns all of it off, and later also hearing from there.
 - **Beside** (`beside.gd`) finds a place for the window of verbs next to the thing, away from people.
 - **Sounds:** every moment that wants one goes through `body_yard/sounds.gd`, which does nothing yet.
 

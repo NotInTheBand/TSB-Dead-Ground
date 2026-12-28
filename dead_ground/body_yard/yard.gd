@@ -102,6 +102,7 @@ func _settings() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if menu.set.quality > 0 else Viewport.SCREEN_SPACE_AA_FXAA
 	marks.on = menu.set.ears
+	marks.text_size = menu.set.text / 100.0
 	marks.queue_redraw()
 	voices.text_size = menu.set.text / 100.0
 	if screen != null:
