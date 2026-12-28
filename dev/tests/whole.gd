@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script dev/tests/whole.gd [-- day_before or day_before_damaged]
 
 const HOW := {  # scene: [players, seconds before, seconds after]
-	"cooper_street": [2, [20, 75], 25], "day_before": [2, [12, 60], 25], "echo_home": [4, [30, 65], 30], "echo_eve": [2, [55, 215], 30], "front": [2, [95, 160], 25]}
+	"cooper_street": [2, [20, 75], 25], "day_before": [2, [12, 60], 25], "echo_home": [4, [30, 65], 30], "echo_eve": [2, [55, 215], 30], "the_van": [2, [25, 40], 30], "front": [2, [95, 160], 25]}
 
 var kit
 var keeping
@@ -38,8 +38,8 @@ func _put(w, text: String) -> String:
 
 
 func _close() -> void:
-	for i in [3, 2, 1]:
-		if made.size() > i and made[i] != null:
+	for i in range(made.size() - 1, 0, -1):
+		if made[i] != null:
 			made[i].close()
 	made = []
 
@@ -83,6 +83,19 @@ func _twice(scene: String, players: int, before: float, after: float) -> void:
 		w.wish("p1", {"do": "use", "target": "patrol", "how": "drive"})
 		kit.run(w, 8.0)
 		kit.ok("somebody drives", w.s.heroes.p1.get("car", "") == "patrol")
+	if scene == "the_van":
+		# the lamp is out, or the van is being started with a battery in somebody else's bag
+		w.s.did.battery = "p1"
+		if before > 30:
+			w.things.give(w, w.s.heroes.p2, "battery", 1)
+			made[1].do(w, {"car": "post_van", "change": {"needs": ""}}, "")
+			w.s.heroes.p1.at = Vector2(1.9, 206.5)
+			w.body.seat("p1", "", Vector2(1.9, 206.5))
+			w.wish("p1", {"do": "look", "at": [0, 206.5]})
+			kit.run(w, 1.0)
+			w.wish("p1", {"do": "use", "target": "post_van", "how": "drive"})
+			kit.run(w, 6.0)
+			kit.ok("somebody starts the van", made[1].traffic.cars.post_van.mode == "starting")
 	for k in roundi(before / 0.05):
 		_act(w, dice, goals)
 		w.body.tick(0.05)

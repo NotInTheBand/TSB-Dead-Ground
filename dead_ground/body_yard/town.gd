@@ -14,6 +14,8 @@ var lib
 var K
 var houses := {}		# id: {rect, top, parts: [MeshInstance3D], cut, open, enter, roof}
 var doors := {}			# id: {node, open, at, wide, swing, kind, now}
+var lamps := {}			# house -> its lights
+var _houses := []
 var fires := []			# [light, strength, seed] that flicker
 var goes := {}			# spot -> what stands there until somebody takes it
 var props := {}			# id: node
@@ -31,6 +33,7 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 	_dice.seed = hash(scene.id)
 	_noise()
 	_ground(scene)
+	_houses = scene.get("buildings", [])
 	for b in scene.get("buildings", []):
 		_house(b, scene)
 	_walls(scene)
@@ -396,6 +399,16 @@ func _prop(p: Dictionary, good: bool) -> void:
 		l.shadow_enabled = good
 		add_child(l)
 		fires.append([l, 2.4, _dice.randf() * 10.0])
+		for b in _houses:
+			if Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3]).has_point(_v(p.at)):
+				lamps[b.id] = lamps.get(b.id, []) + [l]
+
+
+## Whose lamps have gone out, as the view says it (`me.lamps_out`).
+func put_out(houses: Array) -> void:
+	for id in lamps:
+		for l in lamps[id]:
+			l.visible = not id in houses
 
 
 ## Bare trees behind the houses and in the gardens: only where nothing is planned, and only to look at.

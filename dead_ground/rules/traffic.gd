@@ -26,7 +26,9 @@ class Car:
 	var owner := ""                    # walks back to it and drives off
 	var players := false               # players may take it
 	var fuel := true
-	var needs := ""                    # a thing it lacks
+	var needs := ""                    # a thing it lacks, by its id in things.json
+	var cold := 0.0                    # seconds it takes to start, if not as long as others of its kind
+	var turns := 0.0                   # when the starter is heard again
 	var engine := false
 	var doors := false
 	var horn := 0.0                    # sounds until then
@@ -78,6 +80,7 @@ var _parts := {}
 var _body
 var _people
 var _d := {}
+var _things: Dictionary
 var _net := {}
 var _dice := RandomNumberGenerator.new()
 var _time := 0.0
@@ -106,6 +109,7 @@ func setup(lib, parts: Dictionary, scene: Dictionary, seed_: int) -> void:
 	_halts = _body.has_method("halt")
 	_dice.seed = seed_ * 31 + 7
 	_d = lib.json("data/traffic")
+	_things = lib.json("data/things")
 	_net = scene.get("roads", {})
 	roads = lib.of("rules/roads").new()
 	roads.setup(_net)
@@ -177,6 +181,7 @@ func _from_scene(e: Dictionary) -> void:
 	c.players = e.get("players", false)
 	c.fuel = e.get("fuel", true)
 	c.needs = e.get("needs", "")
+	c.cold = float(e.get("cold", 0.0))
 	c.alarm = e.get("alarm", c.alarm) and c.state != "burnt"
 	c.owner = e.get("owner", "")
 	c.doors = e.get("doors", false)
@@ -1282,6 +1287,9 @@ func _strike(c: Car, id: String, v: float, at: Vector2, infected: bool) -> void:
 
 
 func _look_after(c: Car, dt: float) -> void:
+	if c.mode == "starting" and _time >= c.turns and _time < c.ready_at and not c.engine:
+		c.turns = _time + 2.5           # a cold engine: everybody hears it, again and again
+		_noise("start", c.at, _d.loud.start, c.id)
 	if c.mode == "starting" and _time >= c.ready_at:
 		c.engine = true
 		if c.hero:
@@ -1497,18 +1505,25 @@ func start(who: String) -> String:
 	if not c.fuel:
 		return "The tank is empty."
 	if c.needs != "":
-		return "It lacks something: %s." % c.needs
+		return lacks(who, c.id)
 	if c.mode == "starting":
 		return ""
 	c.mode = "starting"
 	c.ready_at = _time + start_seconds(c.id)
 	if not c.engine:
+		c.turns = _time + 2.5
 		_noise("start", c.at, _d.loud.start, c.id)
 	return ""
 
 
+func lacks(_who: String, car: String) -> String:
+	return "No %s." % str(_things.get(cars[car].needs, {}).get("name", cars[car].needs)).to_lower()
+
+
 func start_seconds(car: String) -> float:
 	var c: Car = cars[car]
+	if c.cold > 0.0 and not c.engine:
+		return c.cold
 	return 0.3 if c.engine else _d.kinds[c.kind].start * (2.5 if c.state == "damaged" else 1.0)
 
 

@@ -15,6 +15,9 @@ const MOMENTS := {  # name: [scene, seconds before, where, looks to, seconds the
 	"two": ["echo_eve", 132, [-28, -2], [-50, -5], 6.0, 40],
 	"horn": ["echo_eve", 195, [-28, -2], [-50, -5], 22.0, 46],
 	"east": ["echo_eve", 480, [24, 8], [60, -10], 16.0, 50],
+	"van": ["the_van", 1, [4, 209], [0, 206], 4.0, 34],
+	"lane": ["the_van", 1, [-34, 216], [-34, 200], 4.0, 44],
+	"cellar": ["the_van", 1, [-12.6, 164], [-13.4, 159], 4.0, 34],
 	"crossroads": ["front", 1, [1.5, 104], [0, 122], 9.0, 46],
 	"bridge": ["front", 1, [6, 500], [0, 540], 6.0, 60]}
 

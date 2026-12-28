@@ -58,11 +58,20 @@ static func has(h: Dictionary, thing: String) -> int:
 static func spend(h: Dictionary, thing: String, count: int) -> void:
 	for n in range(h.bag.size() - 1, -1, -1):
 		var b: Dictionary = h.bag[n]
-		if count > 0 and b.get("thing", "") == thing:
+		if count > 0 and b.get("thing", "") == thing and b.count > 0:
 			var now := mini(count, b.count)
 			b.count -= now
 			count -= now
 			if b.count <= 0:
+				h.bag[n] = {}
+	_tidy(h, thing)
+
+
+## A heavy thing lies in one place of the bag and fills others, which hold it with a count of 0. Without it they are free.
+static func _tidy(h: Dictionary, thing: String) -> void:
+	if has(h, thing) == 0:
+		for n in h.bag.size():
+			if h.bag[n].get("thing", "") == thing:
 				h.bag[n] = {}
 
 
@@ -82,6 +91,14 @@ static func give(w, h: Dictionary, thing: String, count: int, rounds := -1) -> i
 			return count
 		return count - 1
 	var stack := int(w.things_data.get(thing, {}).get("stack", 1))
+	var places := int(w.things_data.get(thing, {}).get("places", 1))
+	if places > 1:
+		var free: Array = range(h.bag.size()).filter(func(n): return h.bag[n].is_empty())
+		if count < 1 or free.size() < places or has(h, thing) > 0:
+			return count
+		for k in places:
+			h.bag[free[k]] = {"thing": thing, "count": 1 if k == 0 else 0}
+		return count - 1
 	for b in h.bag:
 		if count > 0 and b.get("thing", "") == thing and b.count < stack:
 			var now := mini(count, stack - b.count)
@@ -109,7 +126,10 @@ static func drop(w, h: Dictionary, n: int) -> String:
 	if n < 0 or n >= h.bag.size() or h.bag[n].is_empty():
 		return "Nothing there"
 	var b: Dictionary = h.bag[n]
+	if b.count == 0:
+		return drop(w, h, h.bag.find_custom(func(o): return o.get("thing", "") == b.thing and o.count > 0))
 	h.bag[n] = {}
+	_tidy(h, b.thing)
 	lay(w, b.thing, b.count, h.at, {"rounds": b.rounds} if b.has("rounds") else {})
 	if b.thing == "overshoes" and has(h, "overshoes") == 0:
 		h.overshoes = false
@@ -508,6 +528,10 @@ static func _finish(w, h: Dictionary, d: Dictionary) -> void:
 		_:
 			if w.s.spots.has(d.target):
 				_at_spot(w, h, w.s.spots[d.target], d.how)
+				return
+			for g in w.guests:
+				if g.has_method("done") and g.done(w, h, d):
+					return
 
 
 static func _at_spot(w, h: Dictionary, x: Dictionary, how: String) -> void:

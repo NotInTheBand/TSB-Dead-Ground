@@ -1,5 +1,7 @@
 {
 "note": "see_*: how far they see. idle: while they stand and nobody woke them. notice: how long they need to be sure, seconds.",
 "stander": {"name": "Stander", "health": 100, "walk": 1.1, "hurry": 2.2, "paces": [0.78, 1.1], "front_takes": 1.0, "ears": 1.0, "see": 15, "see_idle": 6.5, "see_wide": 130, "notice": 0.7, "lose": 4.0, "linger": [7, 13], "drift_every": [18, 45], "drift": [1.0, 3.0], "rise": 12.0, "size": 1.0},
-"stander_helmet": {"name": "Helmet", "health": 115, "walk": 0.9, "hurry": 1.75, "paces": [0.9, 1.05], "front_takes": 0.12, "front_stagger": 0.4, "front_wide": 150, "ears": 0.75, "see": 15, "see_idle": 6.5, "see_wide": 110, "notice": 0.8, "lose": 4.0, "linger": [7, 13], "drift_every": [30, 60], "drift": [0.6, 1.5], "rise": 14.0, "size": 1.1}
+"stander_helmet": {"name": "Helmet", "health": 115, "walk": 0.9, "hurry": 1.75, "paces": [0.9, 1.05], "front_takes": 0.12, "front_stagger": 0.4, "front_wide": 150, "ears": 0.75, "see": 15, "see_idle": 6.5, "see_wide": 110, "notice": 0.8, "lose": 4.0, "linger": [7, 13], "drift_every": [30, 60], "drift": [0.6, 1.5], "rise": 14.0, "size": 1.1},
+"tied": {"name": "Tied to a bed", "mind": "tied", "health": 60, "walk": 0, "hurry": 0, "paces": [1, 1], "front_takes": 1.0, "ears": 0.0, "see": 0, "see_idle": 0, "see_wide": 1, "notice": 9, "lose": 1.0, "linger": [5, 5], "drift_every": [9999, 9999], "drift": [0, 0], "rise": 9999, "size": 1.0},
+"liar": {"name": "Liar", "mind": "liar", "health": 30, "walk": 1.5, "hurry": 1.5, "paces": [0.95, 1.05], "front_takes": 1.0, "ears": 0.0, "see": 24, "see_idle": 24, "see_wide": 360, "notice": 0, "lose": 3.0, "linger": [5, 5], "drift_every": [9999, 9999], "drift": [0, 0], "rise": 9999, "size": 1.0, "aim": 0.8}
 }

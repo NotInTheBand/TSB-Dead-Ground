@@ -190,6 +190,7 @@ func _show(id: String, e: Dictionary) -> void:
 	f.kind = e.kind
 	f.fig.act(e.get("act", "stand"))
 	f.state = e.get("state", "")
+	f.doubt = e.get("doubt", false)
 	if e.kind == "car":
 		f.fig.show_state(e)
 	if e.kind == "hero":
@@ -206,6 +207,7 @@ func _open_houses(seen: Dictionary) -> void:
 		if seen[id].get("state", "") != "dead":
 			people.append(_v(seen[id].at))
 	town.open_for(people, tan(PITCH))
+	town.put_out(view.me.get("lamps_out", []))
 
 
 const THING_LOOK := {
@@ -442,7 +444,7 @@ func pick(on: Vector2) -> Dictionary:
 		var low := camera.unproject_position(f.fig.position)
 		var high := camera.unproject_position(f.fig.top())
 		var d := on.distance_to(Geometry2D.get_closest_point_to_segment(on, low, high)) / maxf(px * 0.6, 17.0) * 0.8
-		if d < least and (f.state != "dead" or f.kind == "hero"):
+		if d < least and (f.state != "dead" or f.kind == "hero" or f.doubt):
 			least = d
 			best = {"id": id, "type": f.kind, "label": "", "at": f.b}
 	if best.get("type", "") == "infected":
