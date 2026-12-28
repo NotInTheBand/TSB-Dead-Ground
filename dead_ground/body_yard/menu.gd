@@ -69,6 +69,7 @@ func _begin(wide: float) -> void:
 	add_child(back)
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.follow_focus = true		# with large letters the first button would lie below the window
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var mid := CenterContainer.new()

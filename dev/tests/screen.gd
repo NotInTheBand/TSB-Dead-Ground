@@ -105,6 +105,7 @@ func _run() -> void:
 	_holes()
 	_windows()
 	_cost()
+	_few()
 	_plain_files()
 	print("%d right, %d wrong" % [good, bad])
 	quit(1 if bad else 0)
@@ -366,6 +367,32 @@ func _cost() -> void:
 
 
 ## A mod is loaded from plain files, not from the project.
+## Put away, the twelve orders leave only the few that do something now.
+func _few() -> void:
+	var told := []
+	screen.folded.connect(func(yes: bool) -> void: told.append(yes))
+	screen.fold_orders(true)
+	view("normal")
+	check("quiet is there, move isn't", screen.orders.p.spots.has("order.quiet") and not screen.orders.p.spots.has("order.move"))
+	check("four at the most", screen.orders.p.spots.size() <= 5)
+	view("held")
+	check("held fast: how to get free", screen.orders.p.spots.has("order.attack") and not screen.orders.p.spots.has("order.quiet"))
+	mouse(middle(screen.orders, "order.attack"))
+	same("and a click does it", wishes, [{"do": "attack"}])
+	key(KEY_H)
+	same("the other keys go on working", wishes, [{"do": "hold"}])
+	mouse(middle(screen.orders, "fold"))
+	same("the button takes all of them out", [told, screen.orders.p.spots.has("order.move")], [[false], true])
+	screen.show_chosen([], false)
+	check("the card says when nobody is chosen", screen.card.p.labels["chosen"].text == "Nobody chosen")
+	screen.show_chosen([""], true)
+	var faces := []
+	screen.face_pressed.connect(func(twice: bool) -> void: faces.append(twice))
+	mouse(middle(screen.card, "face"))
+	mouse(middle(screen.card, "face"))
+	same("the face, once and twice", faces, [false, true])
+
+
 func _plain_files() -> void:
 	var lib = load("res://dead_ground/lib.gd").new(ProjectSettings.globalize_path("res://dead_ground"))
 	var other = lib.of("screen/screen").new()

@@ -186,12 +186,25 @@ func mark(camera: Camera3D, view: Dictionary, card_top: float) -> void:
 					_sign(camera, _post.sides[side].box, "%s: %s" % [_sides.get(side, side), "no box yet" if left < 0 else "has a box"], card_top, left < 0)
 		elif now.boxes > 0:
 			_sign(camera, _post.boxes.at, "Ammunition: %d" % now.boxes, card_top, true)
+	# the camera moves only when the player wants it. So whoever is out of the picture is pointed to
+	if view.has("me") and view.me.state != "dead":
+		_astray(camera, view.me.at, {"grabbed": "You are held fast", "down": "You are down"}.get(view.me.state, "You"), card_top, view.me.state != "up")
+		for m in view.me.get("men", []):
+			if m.is == "down":
+				_astray(camera, m.at, "%s is down" % m.name, card_top, true)
 	# work that somebody has taken on is always pointed to, everything else only where it is in the picture
 	if view.get("me", {}).get("state", "") == "up" and view.me.get("counter") == null:
 		for s in view.me.get("signs", []):
 			_sign(camera, s[0], s[1], card_top, s[2], not s[2])
 	if was != _signs:
 		queue_redraw()
+
+
+func _astray(camera: Camera3D, place, text: String, card_top: float, strong: bool) -> void:
+	var at: Vector2 = place if place is Vector2 else Vector2(place[0], place[1])
+	var p := Vector3(at.x, 1.0, at.y)
+	if camera.is_position_behind(p) or not Rect2(Vector2.ZERO, Vector2(size.x, card_top)).has_point(camera.unproject_position(p)):
+		_sign(camera, [at.x, at.y], text, card_top, strong)
 
 
 func _sign(camera: Camera3D, place: Array, text: String, card_top: float, strong: bool, only_inside := false) -> void:
