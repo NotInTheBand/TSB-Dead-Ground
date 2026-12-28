@@ -111,6 +111,9 @@ static func do(w, all: Array, who: String) -> void:
 			w.infected.rise(w, d.rise)
 		elif d.has("noise"):
 			w.noise.make(w, d.noise[0], Vector2(d.noise[1], d.noise[2]), float(d.get("loud", w.numbers.loud.get(d.noise[0], 25))), "scene")
+		elif d.has("sound"):
+			# far off, for people's ears only: nobody of the dead cares
+			w.noise.only_players(w, d.sound[0], Vector2(d.sound[1], d.sound[2]), float(d.get("loud", 40.0)), "scene")
 		elif d.has("offer"):
 			w.s.offers.append({"id": d.offer, "label": d.label, "do": d.do})
 		elif d.has("flag"):

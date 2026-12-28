@@ -38,4 +38,32 @@ func _init() -> void:
 	print("%d awake. Rules %.2f ms on average, %.2f at worst 1%%. Ground %.2f, %.2f. A view %.2f" % [awake, mean / 1000.0, ticks[1188] / 1000.0, body_mean / 1000.0, bodies[1188] / 1000.0, views[600] / 1000.0])
 	kit.ok("60 awake", awake >= 50)
 	kit.ok("under 10 ms", mean + body_mean < 10000.0)
+	_five(kit, w)
 	kit.done(self)
+
+
+class Men:
+	var men := []
+
+	func eyes(player: String) -> Array:
+		return men if player == "p1" else []
+
+
+## One look with one pair of eyes and with five, among the 60.
+func _five(kit, w) -> void:
+	var h: Dictionary = w.s.heroes.p1
+	var took := []
+	for n in [0, 4]:
+		var g := Men.new()
+		for k in n:
+			g.men.append({"who": "m%d" % k, "x": h.at.x + k - 2.0, "z": h.at.y + 2.0, "look": k * 1.5, "width": 1.75, "far": 40.0, "ear": 3.0})
+		w.guests = [g]
+		var t := Time.get_ticks_usec()
+		for k in 300:
+			h.look_round = -1.0 if k % 3 == 0 else INF      # spots and doors in every third look, as in a match
+			w.sight.look(w, h)
+		took.append((Time.get_ticks_usec() - t) / 300.0)
+	w.guests = []
+	h.look_round = -1.0
+	print("a look with one pair of eyes %.2f ms, with five %.2f ms (every second tick for each player)" % [took[0] / 1000.0, took[1] / 1000.0])
+	kit.ok("five pairs of eyes under 5 ms", took[1] < 5000.0)

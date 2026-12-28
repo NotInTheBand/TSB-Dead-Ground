@@ -7,7 +7,7 @@ extends RefCounted
 static func cone(w, h: Dictionary) -> Dictionary:
 	var n: Dictionary = w.numbers.sight
 	var wide := deg_to_rad(n.wide + n.wide_each_eyes * (h.traits.eyes - 2))
-	var far: float = _far_in(w, h, h.at) if w.body.is_inside(h.at) != "" else n.far
+	var far: float = minf(n.far, _far_in(w, h, h.at))
 	if h.state == "down":
 		far = minf(far, n.down_far)
 	elif h.scope:
@@ -16,82 +16,117 @@ static func cone(w, h: Dictionary) -> Dictionary:
 	return {"wide": wide, "far": far, "near": n.near}
 
 
-## How far this person sees into a house: some are lit, and a torch helps.
-static func _far_in(w, h: Dictionary, at: Vector2) -> float:
+## How far a pair of eyes sees into the house at this place: some are lit, and a torch helps. INF outside.
+static func _far_in(w, e: Dictionary, at: Vector2) -> float:
 	var n: Dictionary = w.numbers.sight
 	var house: String = w.body.is_inside(at)
 	if house == "":
-		return n.far * (n.scope_far if h.scope else 1.0)
-	return maxf(n.far_lit if w.s.lit.has(house) else n.far_dark, n.far_torch if h.torch else 0.0)
+		return INF
+	return maxf(n.far_lit if w.s.lit.has(house) else n.far_dark, n.far_torch if e.torch else 0.0)
 
 
+## A player's own person as a pair of eyes.
+static func own_eye(w, h: Dictionary) -> Dictionary:
+	var c := cone(w, h)
+	return {"who": h.id, "x": h.at.x, "z": h.at.y, "look": h.facing, "width": c.wide, "far": c.far, "ear": c.near, "at": h.at, "torch": h.torch}
+
+
+## All eyes that serve this player: their own person first, then whoever a guest lends them, such as hired men. Players'
+## own persons never see for each other.
+static func eyes_of(w, h: Dictionary) -> Array:
+	var out := [own_eye(w, h)]
+	for g in w.guests:
+		if g.has_method("eyes"):
+			for e in g.eyes(h.id):
+				if out.size() < int(w.numbers.sight.eyes_most):
+					var one: Dictionary = e.duplicate()
+					one.at = Vector2(e.x, e.z)
+					one.torch = e.get("torch", false)
+					one.far = minf(e.far, _far_in(w, one, one.at))
+					out.append(one)
+	return out
+
+
+## Whether anybody who sees for this player sees this place.
 static func is_in_sight(w, h: Dictionary, at: Vector2) -> bool:
-	var c := cone(w, h)
-	var d: Vector2 = at - h.at
-	var far: float = d.length()
-	if far > c.far:
-		return false
-	if far > c.near and (absf(angle_difference(h.facing, d.angle())) > c.wide / 2.0 or far > _far_in(w, h, at)):
-		return false
-	return w.body.sees(h.at, at)
+	return eyes_of(w, h).any(func(e): return sees(w, e, at))
 
 
-## Works out anew what is in sight, for one person.
+static func sees(w, e: Dictionary, at: Vector2) -> bool:
+	var d: Vector2 = at - e.at
+	var far2 := d.length_squared()
+	if far2 > e.far * e.far:
+		return false
+	if far2 > e.ear * e.ear and (absf(angle_difference(e.look, d.angle())) > e.width / 2.0 or sqrt(far2) > _far_in(w, e, at)):
+		return false
+	return w.body.sees(e.at, at)
+
+
+## Works out anew what is in sight, for one player. `h.by` has those whom only somebody else sees for them.
 static func look(w, h: Dictionary) -> void:
-	var c := cone(w, h)
-	h.cone = c
+	h.cone = cone(w, h)
+	var eyes := eyes_of(w, h)
 	var was: Dictionary = h.seen
 	var now := {}
-	var half: float = c.wide / 2.0
-	var far2: float = c.far * c.far
-	var front := Vector2.from_angle(h.facing)
-	var edge := cos(minf(half, PI))
-	for part in [w.s.infected, w.s.heroes]:
-		for o in part.values():
-			if o.id == h.id:
-				continue
-			var d: Vector2 = o.at - h.at
-			var len2 := d.length_squared()
-			if len2 > far2:
-				continue
-			if len2 > c.near * c.near:
-				var far := sqrt(len2)
-				if front.dot(d) < edge * far:
+	var by := {}
+	for e in eyes:
+		var far2: float = e.far * e.far
+		var ear2: float = e.ear * e.ear
+		var front := Vector2.from_angle(e.look)
+		var edge := cos(minf(e.width / 2.0, PI))
+		var own: bool = e.who == h.id
+		for part in [w.s.infected, w.s.heroes]:
+			for o in part.values():
+				if o.id == h.id or now.has(o.id):
 					continue
-				if o.get("inside", "?") != "" and far > _far_in(w, h, o.at):
+				var d: Vector2 = o.at - e.at
+				var len2 := d.length_squared()
+				if len2 > far2:
 					continue
-			if w.body.sees(h.at, o.at):
-				now[o.id] = was.get(o.id, w.time)
-	for g in w.guests:
-		if g.has_method("ids"):
-			for id in g.ids():
-				if is_in_sight(w, h, w.body.where(id)):
-					now[id] = was.get(id, w.time)
+				if len2 > ear2:
+					var far := sqrt(len2)
+					if front.dot(d) < edge * far:
+						continue
+					if o.get("inside", "?") != "" and far > _far_in(w, e, o.at):
+						continue
+				if w.body.sees(e.at, o.at):
+					now[o.id] = was.get(o.id, w.time)
+					if not own:
+						by[o.id] = e.who
+		for g in w.guests:
+			if g.has_method("ids"):
+				for id in g.ids():
+					if not now.has(id) and id != e.who and sees(w, e, w.body.where(id)):
+						now[id] = was.get(id, w.time)
+						if not own:
+							by[id] = e.who
 	h.seen = now
+	h.by = by
+	w.snow.look(w, h, eyes)
 	if w.time < h.get("look_round", -1.0):
 		return
 	h.look_round = w.time + 0.3
 	# things that stand still are asked less often
 	for x in w.s.spots.values():
 		# whether it is empty is only known from the last look at it
-		if _sees_beside(w, h, x.at):
+		if _sees_beside(w, eyes, x.at):
 			h.spots[x.id] = w.things.is_empty_for(w, h, x)
 	for id in w.s.doors:
 		var d: Dictionary = w.s.doors[id]
-		if _sees_beside(w, h, d.at):
+		if _sees_beside(w, eyes, d.at):
 			h.doors[id] = w.doors.as_seen(w, h, d)
 	for id in w.s.things:
 		var t: Dictionary = w.s.things[id]
-		if is_in_sight(w, h, t.at):
+		if eyes.any(func(e): return sees(w, e, t.at)):
 			h.things[id] = {"thing": t.thing, "count": t.count, "at": t.at}
 	for id in h.things.keys():
-		if not w.s.things.has(id) and is_in_sight(w, h, h.things[id].at):
+		if not w.s.things.has(id) and eyes.any(func(e): return sees(w, e, h.things[id].at)):
 			h.things.erase(id)
 
 
 ## For what is part of a wall or stands in a cupboard: a point a little towards whoever looks has to be seen.
-static func _sees_beside(w, h: Dictionary, at: Vector2) -> bool:
-	return is_in_sight(w, h, at.move_toward(h.at, 0.8))
+static func _sees_beside(w, eyes: Array, at: Vector2) -> bool:
+	return eyes.any(func(e): return sees(w, e, at.move_toward(e.at, 0.8)))
 
 
 # ---------------------------------------------------------------- the view
@@ -130,10 +165,15 @@ static func view(w, h: Dictionary) -> Dictionary:
 						e.since = snappedf(h.seen[id], 0.01)
 						seen[id] = e
 						break
+	var eyes := eyes_of(w, h)
 	for id in seen:
 		# from how far away this place can be seen at all: the memory needs it for dark houses
-		seen[id].from = snappedf(_far_in(w, h, w.from_plain(seen[id].at)), 0.1)
+		seen[id].from = snappedf(minf(w.numbers.sight.far * (w.numbers.sight.scope_far if h.scope else 1.0), _far_in(w, h, w.from_plain(seen[id].at))), 0.1)
+		seen[id].snow = w.snow.on(w, id)
+		if h.by.has(id):
+			seen[id].by = h.by[id]
 	out.seen = seen
+	out.eyes = eyes.map(func(e): return {"who": e.who, "x": snappedf(e.x, 0.01), "z": snappedf(e.z, 0.01), "look": snappedf(e.look, 0.001), "width": snappedf(e.width, 0.001), "far": snappedf(e.far, 0.1), "ear": e.ear})
 	var spots := {}
 	for id in h.spots:
 		var x: Dictionary = w.s.spots[id]
@@ -193,8 +233,8 @@ static func _me(w, h: Dictionary) -> Dictionary:
 	return {"id": h.id, "name": h.name, "role": h.role, "at": w.plain(h.at), "facing": snappedf(h.facing, 0.001), "act": w.acting(h.id),
 		"state": h.state, "left": snappedf(h.left, 0.1), "health": roundi(h.health), "most": roundi(w.hero.most(w, h)), "wounds": h.wounds, "breath": snappedf(h.breath, 0.01),
 		"stance": h.stance, "traits": h.traits.duplicate(), "conditions": conditions, "weapon": weapon,
-		"other": null if h.other.is_empty() else {"id": h.other.id, "rounds": int(h.other.get("rounds", 0))}, "bag": bag, "tag": false, "doing": doing,
-		"sight": {"wide": snappedf(c.wide, 0.001), "far": c.far, "near": c.near}, "held": h.held.size(), "free": snappedf(h.free, 0.01),
+		"other": null if h.other.is_empty() else {"id": h.other.id, "rounds": int(h.other.get("rounds", 0))}, "bag": bag, "tag": true, "doing": doing,
+		"sight": {"wide": snappedf(c.wide, 0.001), "far": c.far, "near": c.near}, "held": h.held.size(), "snow": w.snow.on(w, h.id), "free": snappedf(h.free, 0.01),
 		"ability": {"id": ability.id, "label": ability.label, "hint": ability.hint, "state": w.things.ability_state(w, h)}}
 
 

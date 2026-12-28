@@ -79,7 +79,7 @@ func show(fresh: bool) -> void:
 				if rows.is_empty() and keys.is_empty():
 					title = ""
 		"tag":
-			title = look.say("card.tag" if s.me.get("tag") is bool and s.me.tag else "card.no_tag")
+			title = look.say("card.tag" if s.me.get("tag") is bool and s.me.tag else "card.no_tag", {"me": look.tame(s.me.get("name"))})
 		"ability":
 			var role: String = look.text(s.me, "role")
 			title = look.say("roles.%s.line" % role)

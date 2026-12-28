@@ -1709,6 +1709,22 @@ func put_back(from: Dictionary) -> void:
 			_anew(c)
 
 
+func load_whole(from: Dictionary, body: bool) -> bool:
+	if not body:
+		put_back(_people._like_a_copy(from, "cars"))
+		return true
+	all = []
+	cars = {}
+	_people.fill(self, _people._own(from))
+	_dice.state = from.dice
+	for e in from.everybody:
+		var c := Car.new()
+		_people.fill(c, e)
+		all.append(c)
+		cars[c.id] = c
+	return true
+
+
 # --- For the scene's course ------------------------------------------------------------------------------------------
 
 func change(car: String, what: Dictionary) -> void:

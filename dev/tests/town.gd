@@ -43,6 +43,9 @@ func _outbreak(kit) -> void:
 		if k == 200:
 			w.infected.add(w, {"id": "first", "kind": "stander", "at": [20, -22], "facing": 0.0})
 			w.infected.wake(w, w.s.infected.first)
+			# a second one further south, because the first may go for the player only
+			w.infected.add(w, {"id": "second", "kind": "stander", "at": [-6, 20], "facing": 0.0})
+			w.infected.wake(w, w.s.infected.second)
 		if k % 10 == 0:
 			for e in w.news("p1"):
 				if e.kind == "say":
@@ -56,9 +59,9 @@ func _outbreak(kit) -> void:
 	kit.ok("the view shows people and cars (%s)" % [shown.keys()], shown.has("person") and shown.has("car"))
 	kit.ok("somebody says something (%d)" % says, says > 5)
 	kit.ok("townspeople are bitten (%d) and get up (%d)" % [town.people.count.bitten, town.people.count.risen], town.people.count.bitten > 0 and town.people.count.risen > 0)
-	kit.ok("they are infected of the world then (%d)" % most_infected, most_infected >= 1 + town.people.count.risen)
+	kit.ok("they are infected of the world then (%d)" % most_infected, most_infected >= 2 + town.people.count.risen)
 	kit.ok("the town leaves", town.traffic.broken and town.traffic.gone.fled > 0)
-	var one = w.s.infected.values().filter(func(i): return i.id != "first")
+	var one = w.s.infected.values().filter(func(i): return not i.id in ["first", "second"])
 	kit.ok("they keep their clothes", one.size() > 0 and one[0].look.has("coat"))
 	print("outbreak in the world: ", town.people.count, " ", town.traffic.gone)
 
