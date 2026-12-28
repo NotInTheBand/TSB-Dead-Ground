@@ -383,6 +383,16 @@ func view(_player: String) -> Dictionary:
 	if not _guess.is_empty():
 		m.act = _h.mode
 	out.me = m
+	# the light goes with the picture. The memory asks for the eyes as the host had them
+	if a.get("eyes") is Array and not a.eyes.is_empty():
+		out.eyes_really = a.eyes
+		out.eyes = a.eyes.duplicate(true)
+		for e in out.eyes:
+			var o = m if e.who == me else seen.get(e.who)
+			if o != null:
+				e.x = o.at[0]
+				e.z = o.at[1]
+				e.look = o.facing
 	return out
 
 

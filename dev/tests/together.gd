@@ -10,7 +10,7 @@ var _groups := []
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
 	var only := OS.get_cmdline_user_args()
-	for t in ["_wire", "_same_view", "_room", "_street", "_square", "_smooth", "_hears_only", "_help", "_drag", "_car", "_dead", "_typed", "_handset", "_away", "_nonsense_to_host", "_nonsense_to_guest"]:
+	for t in ["_wire", "_same_view", "_room", "_street", "_square", "_smooth", "_hears_only", "_help", "_drag", "_car", "_dead", "_typed", "_handset", "_away", "_prints", "_nonsense_to_host", "_nonsense_to_guest"]:
 		if only.is_empty() or t in only:
 			var began := Time.get_ticks_msec()
 			call(t)
@@ -506,9 +506,13 @@ func _away() -> void:
 	var n: int = g.add("Somebody", "scout", {}, 5, "0123456789abcdef0123456789abcdef")
 	g.pass_time(0.5)
 	kit.ok("a stranger doesn't get their person", g.guests[n].stage == "over" and not g.host.seats[1].here)
+	for k in 3000:
+		g.w.tell("p2", {"kind": "no", "text": "Something from while they were away"})
+	g.pass_time(0.1)
 	n = g.add("Friend 1", "scout", {}, 6, token)
 	g.pass_time(1.5)
 	var back = g.guests[n]
+	kit.ok("nobody hears all they missed", back.news("").size() < 20)
 	kit.ok("whoever comes back is their own person again", back.stage == "match" and back.me == "p2" and g.host.seats[1].here and not g.w.away.has("p2"))
 	kit.ok("and sees at once", back.has_view() and Vector2(back.view("").me.at[0], back.view("").me.at[1]).distance_to(g.w.s.heroes.p2.at) < 0.2)
 	back.wish("", {"do": "go", "at": [16, 3]})
@@ -528,6 +532,36 @@ func _away() -> void:
 	again._hello(5, {"game": "dead_ground", "wire": 1, "print": again._print, "name": "x", "role": "medic", "token": token})
 	kit.ok("and gives them their place", again.seats.size() == 2 and again.seats[1].here and again.seats[1].from == 5)
 	kit.ok("the others fall: back to the stove", g.w.count.back == 1 and g.w.s.heroes.p1.state == "up")
+
+
+## Thousands of prints in the snow at once, as after coming back: they come a few at a time, and the newest word on each counts.
+func _prints() -> void:
+	var f: Dictionary = kit.field()
+	f.start = [[0, 0, 0], [4, 0, 0]]
+	var g = _group(f, ["driver", "scout"])
+	var one := func(n: int, age: int) -> Array: return [n, 0.5 * n, -12.25, 1.57, "steps", 0.8, 900.0, "" if age < 0 else "limps", age]
+	g.w.tell("p2", {"kind": "tracks", "points": [one.call(9999, -1)]})
+	g.w.tell("p2", {"kind": "tracks", "all": true, "points": range(3000).map(func(n): return one.call(n, -1))})
+	g.w.tell("p2", {"kind": "tracks", "points": [one.call(2999, 60)]})
+	var has := {}
+	var firsts := 0
+	var before: int = g.back[0].sent
+	g.back[0].most = 0
+	for k in 280:
+		g.pass_time(0.05)
+		for e in g.guests[0].news(""):
+			if e.kind == "tracks":
+				if e.get("all", false):
+					has = {}
+					firsts += 1
+				for p in e.points:
+					has[p[0]] = p
+	print("      3000 prints: %d KB, largest packet %d" % [(g.back[0].sent - before) / 1000, g.back[0].most])
+	kit.ok("all prints arrive, the old ones are forgotten first", has.size() == 3000 and firsts == 1 and has.get(7) == one.call(7, -1))
+	kit.ok("the newest word on one counts", has.get(2999) == one.call(2999, 60))
+	kit.ok("in packets that go through in one piece", g.back[0].most < 1200)
+	var shape = kit.lib.of("together/shape")
+	kit.ok("a print that is none is refused", not shape.fits_news({"kind": "tracks", "points": [[1, 2, 3]]}) and not shape.fits_news({"kind": "tracks", "points": [[1, INF, 3, 0, "steps", 1, 1, "", -1]]}))
 
 
 func _garbage(rng: RandomNumberGenerator, wire, k: int, kinds: String) -> PackedByteArray:

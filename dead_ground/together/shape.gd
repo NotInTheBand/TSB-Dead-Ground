@@ -2,7 +2,7 @@ extends RefCounted
 ## What data from another computer has to look like before anybody here uses it. The screen and the picture trust a view,
 ## so a view with one wrong part doesn't get to them.
 ##
-## A shape is: "t" a short text, "l" a long one, "n" a number, "i" a whole one from 0 on, "b" yes or no, "p" a place, "f" a flat table of plain things, "*" anything,
+## A shape is: "t" a short text, "l" a long one, "n" a number, "i" a whole one from 0 on, "b" yes or no, "p" a place, "f" a flat table of plain things, "track" a print in the snow, "*" anything,
 ## "?x" x or nothing, [x] a list of x, [x, most], {"key": x} a table with at least these, "key?" may be missing, {"*": x} any keys.
 ## "role", "weapon" and "thing" are names that our own files know.
 
@@ -16,16 +16,17 @@ const BEGIN := {"scene": "t", "players": [{"id": "t", "name": "t", "role": "role
 
 const VERB := {"how": "t", "label": "l", "seconds": "n", "loud": "n", "can": "b", "why": "l"}
 const VIEW := {
-	"time": "n", "scene": "t", "place": "l", "over": {"how?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
+	"time": "n", "scene": "t", "place": "l", "over": {"how?": "t", "card?": "l", "sub?": "l", "next?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
 	"me": {"id": "t", "name": "t", "role": "role", "at": "p", "facing": "n", "act": "t", "state": "t", "left": "n", "health": "n", "most": "n", "wounds": "n", "breath": "n", "stance": "t",
 		"traits": {"*": "n"}, "conditions": ["t", 20], "weapon": {"id": "weapon", "rounds": "n", "spare": "n", "ways": ["t", 8], "missing": "t", "reloading?": "b", "clip?": "n"},
 		"other": "?weapon_kept", "bag": ["?bag", 12], "tag": "b", "doing": "?doing", "sight": {"wide": "n", "far": "n", "near": "n"}, "held": "n", "free": "n",
-		"ability": {"id": "t", "label": "l", "hint": "l", "state": "t"}, "car?": "?in_car"},
+		"ability": {"id": "t", "label": "l", "hint": "l", "state": "t"}, "car?": "?in_car", "snow?": "n", "lamp?": "t"},
+	"eyes?": [{"who": "t", "x": "n", "z": "n", "look": "n", "width": "n", "far": "n", "ear": "n"}, 8],
 	"friends": [{"id": "t", "name": "t", "role": "role", "health": "n", "most": "n", "state": "t", "left": "n", "seen": "b", "heard": "?heard", "away?": "b"}, 3],
-	"seen": {"*": {"kind": "kind", "look": "f", "at": "p", "facing": "n", "act": "t", "since": "n", "state": "t", "type?": "t", "from": "n", "speed?": "n", "sits?": ["t", 60], "name?": "t"}},
+	"seen": {"*": {"kind": "kind", "look": "f", "at": "p", "facing": "n", "act": "t", "since": "n", "state": "t", "type?": "t", "from": "n", "speed?": "n", "sits?": ["t", 60], "name?": "t", "by?": "t", "snow?": "n"}},
 	"spots": {"*": {"kind": "t", "at": "p", "label": "l", "searched": "b"}},
 	"things": {"*": {"thing": "thing", "count": "n", "at": "p"}},
-	"doors": {"*": {"open": "b", "locked": "b", "broken": "b", "barred?": "b"}},
+	"doors": {"*": {"open": "b", "locked": "b", "broken": "b", "barred?": "b", "harm?": "n", "bags?": "n", "wrecked?": "b"}},
 	"at_hand": "?hand",
 	"orders": [{"id": "t", "state": "t", "why": "l"}, 24],
 	"goals": [{"id": "t", "text": "l", "done": "b"}, 60],
@@ -40,7 +41,7 @@ const NEWS := {
 	"say": {"who": "t", "name": "t", "how": "t", "text": "l", "seconds": "n", "at": "p", "off": "n", "under?": "l"}, "noise": {"what": "t", "at": "p", "off": "n", "loud": "n"},
 	"hit": {"who": "t", "at": "p", "by": "t"}, "shot": {"from": "p", "to": "p"}, "blood": {"at": "p"}, "found": {"thing": "thing", "count": "n"}, "no": {"text": "l"},
 	"down": {"who": "t"}, "up": {"who": "t"}, "dead": {"who": "t"}, "goal": {"id": "t"}, "break": {"what": "t", "at": "p"}, "throw": {"thing": "thing", "from": "p", "to": "p"},
-	"safe": {"what": "t", "at": "p"}, "back": {"text": "l"}}
+	"safe": {"what": "t", "at": "p"}, "back": {"text": "l"}, "tracks": {"points": ["track", 200], "all?": "b"}}
 const KINDS := ["hero", "infected", "person", "car"]
 const MOST := 600
 
@@ -79,6 +80,8 @@ static func fits(v, shape, deep := 0) -> bool:
 				return v is Dictionary and v.size() <= 40 and v.values().all(func(x): return _is_flat(x) or x is Array and x.size() <= 8 and x.all(_is_flat))
 			"*":
 				return true
+			"track":		# [number, x, z, way, what, left, lasts, gait, age]
+				return v is Array and v.size() == 9 and range(9).all(func(i): return fits(v[i], "t" if i in [4, 7] else "n"))
 			"kind":
 				return v is String and v in KINDS
 			"role", "weapon", "thing":
