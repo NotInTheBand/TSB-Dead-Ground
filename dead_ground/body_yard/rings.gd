@@ -20,6 +20,8 @@ var _meshes := {}
 func show_own(ids: Array, picked: Array) -> void:
 	own = ids
 	chosen = picked
+	if not picked.is_empty():
+		_blink = 0.0
 
 
 func blink() -> void:

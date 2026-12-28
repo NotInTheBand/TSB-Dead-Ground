@@ -34,6 +34,14 @@ func _go() -> void:
 	await _run(1.5)
 	var was: Vector2 = p.focus
 	kit.ok("the free camera goes there", was.distance_to(p.spot) < 0.3 and was.distance_to(_at()) > 5.0)
+	p.go_to(_at() + Vector2(60, 0))
+	await _run(1.0)
+	yard.plates.mark(p.camera, p.view, yard._card_top())
+	kit.ok("the own person is pointed to when they are out of the picture", yard.plates._signs.any(func(s): return s[1] == "You" and s[2]))
+	p.go_to(was)
+	await _run(1.5)
+	yard.plates.mark(p.camera, p.view, yard._card_top())
+	kit.ok("and not when they are in it", not yard.plates._signs.any(func(s): return s[1] == "You"))
 	var from := _at()
 	yard._right(p.camera.unproject_position(Vector3(from.x + 1.5, 0, from.y)), false)
 	await _run(1.5)
@@ -129,6 +137,12 @@ func _go() -> void:
 	var got: Dictionary = h.order({"do": "go", "at": [1.0, 1.0]})
 	kit.ok("an order says for whom it is", got.get("who") == "timur")
 	h.begin("p1")
+
+	# the level reaches the rules, as soon as they know levels
+	if yard._takes(yard.world, "setup", 6):
+		kit.ok("the match has the level of the first page", yard.world.level == "easy")
+		yard.menu.level_wanted.emit("hard")
+		kit.ok("and it changes in a match", yard.world.level == "hard")
 
 	# pages
 	yard._pause(true)

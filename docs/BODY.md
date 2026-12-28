@@ -240,6 +240,20 @@ screen.under_pointer(at_in_window) -> bool    # a plate is there, so the click i
 screen.patch_of(id) -> "a" | "b" | "c"        # a friend's shape and colour, look.PATCH_COLOURS has them
 ```
 Lines of `how` = `near` and `typed` hang above heads, so whoever draws the ground shows them. The screen shows `radio`, `over` and `text`.
+
+- **For the hand:** `show_chosen(names, me_chosen)` says on the photo whether an order would go to somebody else or to nobody, `face_pressed(twice)` is a click on it. `fold_orders(yes)` and `folded(yes)`: only the keys that do something now (get free, quiet, torch, other weapon) and a button for all twelve. `map.show_camera(corners)` draws what the picture shows; north stays up, the thick side is the one on top of the window. `Q` and `E` aren't the screen's: Move is `M`, Take is `C`, the torch `L`.
+
+## The hand: `screen/hand.gd`
+
+Who is chosen, whom the camera follows and who gets an order. It is the same file for every body and knows no scene, camera or mouse. Its header has the functions, `dev/tests/hand.gd` tries every rule.
+
+- **Camera:** it follows one's own person from the start and after a stove has brought them back. Only the player ends that (`freed`: WASD, arrows, the edge of the window, a click on the small map), and only the player brings it back (`double`: a double left click on one of one's own, their plate or the face; `back`: Space). No order, no grab and no wound does either. A body moves its camera only by `follows`.
+- **Choosing:** a left click chooses one, a box several, Shift adds or takes out, empty ground lets go. It never moves the camera. Whom one follows and whom one orders are two things.
+- **Orders:** every wish goes through `order(wish)`, which adds `who` where it is needed. `{}` means that nobody is chosen: let the rings of one's own people blink and say so. Struggling, pockets, quiet and talk need no choice.
+- **The gaze** follows the pointer only while `looks()` is true. After that send `{"do": "look"}` once without `at`.
+- **In the Yard:** `yard.gd` has mouse and keys, `rings.gd` the rings, `picture.gd` the camera (`follows`, `spot`, `yaw`, `go_to(at)`). `yaw` is how far it is turned to the left; `from_screen(way)` makes a way in the window one on the ground. Nothing may assume that north is up: ask the camera (`unproject_position`), or `from_screen`. Houses open by the way to the camera (`open_for` in `town.gd`). `dev/tests/choose.gd` tries all this without a window, `dev/press.gd` with a real mouse and keys.
+- **The level** (`easy`, `normal`, `hard`) goes to `world.setup` as the last argument if it takes one, and in a match as the wish `{"do": "level", "to": ...}`, which only the host's page offers.
+
 ## How the Yard's picture works
 - **Sight** is worked out in the paint of every surface (`body_yard/shaders/sight.gdshaderinc`), from one row of distances for each pair of eyes, at most five, that `body_yard/sight.gd` casts around it. New paint has to include that file, or it shines through the shade: `sight_live(place, reach)`, or `sight_all` for a wall that is only seen from one side. The own row is cast in each picture. The others take turns, two in a picture, and only when they moved.
 - **What five pairs cost** (measured on 4 cores without a graphics card, 28 December 2026): 0.4 ms of a picture's time for one pair in Bondarnaya Street, 1.2 ms for five that all walk and turn, 0.3 ms for five in the camp of Echo. Drawing took about a tenth longer with five (559 instead of 512 ms, drawn by the processor). Not measured on a graphics card.

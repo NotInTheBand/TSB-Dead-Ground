@@ -23,7 +23,7 @@ const ROLES := [
 const LEVELS := [
 	["easy", "Easy", "They notice you late, and you get up again. For everybody who is new here."],
 	["normal", "Normal", "They come faster and hurt more. A mistake costs you something."],
-	["hard", "Hard", "Every noise counts, nobody helps you, and little lies around."],
+	["hard", "Hard", "Every noise counts, and one grab too many is the end. For whoever knows the street."],
 ]
 
 var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "leans": false, "edge": false, "orders": false, "level": "easy", "ears": true, "scene": ""}
@@ -69,6 +69,7 @@ func _begin(wide: float) -> void:
 	add_child(back)
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll.follow_focus = true		# with large letters the first button would lie below the window
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var mid := CenterContainer.new()
