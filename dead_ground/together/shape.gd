@@ -16,7 +16,7 @@ const BEGIN := {"scene": "t", "players": [{"id": "t", "name": "t", "role": "role
 
 const VERB := {"how": "t", "label": "l", "seconds": "n", "loud": "n", "can": "b", "why": "l"}
 const VIEW := {
-	"time": "n", "scene": "t", "place": "l", "over": {"how?": "t", "card?": "l", "sub?": "l", "next?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
+	"time": "n", "scene": "t", "place": "l", "over": {"how?": "t", "card?": "l", "sub?": "l", "came?": "l", "next?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
 	"me": {"id": "t", "name": "t", "role": "role", "at": "p", "facing": "n", "act": "t", "state": "t", "left": "n", "health": "n", "most": "n", "wounds": "n", "breath": "n", "stance": "t",
 		"traits": {"*": "n"}, "conditions": ["t", 20], "weapon": {"id": "weapon", "rounds": "n", "spare": "n", "ways": ["t", 8], "missing": "t", "reloading?": "b", "clip?": "n"},
 		"other": "?weapon_kept", "bag": ["?bag", 12], "tag": "b", "doing": "?doing", "sight": {"wide": "n", "far": "n", "near": "n"}, "held": "n", "free": "n",

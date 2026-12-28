@@ -28,8 +28,8 @@ const THROWN := ["bottle"]
 const ABILITY_ASKS := {"medic": true, "driver": true}
 const ABILITY_VERBS := ["drag", "pick"]
 ## By their place on the keyboard, so that they lie the same way under the hand on every one. W, A, S, D are the camera's.
-const KEYS := {"move": KEY_Q, "attack": KEY_F, "hold": KEY_X, "look": KEY_R, "take": KEY_E, "use": KEY_T, "help": KEY_H, "drop": KEY_G,
-	"ride": KEY_V, "drive": KEY_B, "call": KEY_C, "quiet": KEY_Z, "ability": KEY_N, "offer": KEY_Y, "goals": KEY_O, "traits": KEY_I}
+const KEYS := {"move": KEY_Q, "attack": KEY_F, "hold": KEY_H, "look": KEY_R, "take": KEY_E, "use": KEY_T, "help": KEY_X, "drop": KEY_G,
+	"ride": KEY_V, "drive": KEY_B, "call": KEY_J, "quiet": KEY_Z, "ability": KEY_N, "offer": KEY_Y, "goals": KEY_O, "traits": KEY_I}
 
 var look
 var view := {}

@@ -133,6 +133,12 @@ static func do(w, all: Array, who: String) -> void:
 static func end(w, how: String) -> void:
 	w.count.minutes = snappedf(w.time / 60.0, 0.1)
 	w.over = {"how": how, "count": w.count.duplicate(true)}
+	var last: Dictionary = w.words.get("end", {})
+	w.over.merge({"card": last.get("card", ""), "sub": last.get("sub", "") if how == "through" else last.get("lost", ""), "came": "", "next": w.scene.get("next", "")})
+	# one line for what the players chose, by the talk that came of it
+	for t in last.get("came", {}):
+		if w.s.talked.has(t):
+			w.over.came = last.came[t]
 
 
 # ---------------------------------------------------------------- questions

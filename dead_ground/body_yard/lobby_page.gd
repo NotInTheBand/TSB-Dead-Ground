@@ -147,7 +147,7 @@ func room() -> void:
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for r in menu.ROLES:
 		var taken := seats.any(func(s): return s != me and s.role == r[0])
-		var b: Button = menu._button(("● " if me.role == r[0] else "") + r[1], me.role == r[0], func():
+		var b: Button = menu._button(("> " if me.role == r[0] else "") + r[1], me.role == r[0], func():
 			menu.set.role = r[0]
 			menu.save()
 			if host:

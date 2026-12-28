@@ -19,11 +19,12 @@ Right click        walk, hit, search, open, take: whatever you click
 Twice, or Shift    run. It is loud
 F                  hit or shoot. Held: again and again, to get free
 Tab                the other weapon
-E, T, H            take or search, use, help up. It stands beside the thing
+E, T, X            take or search, use, help up. It stands beside the thing
+J, Enter           call out, say something
 Z                  quiet: slow, and hardly anybody hears you
 N                  what only your person can do
 1 to 6             use what is in that pocket
-X, R               stay, and look somewhere until you say otherwise
+H, R               stay, and look somewhere until you say otherwise
 W A S D, wheel     the camera: move, nearer, farther
 Space              back to your person
 F11, Esc           whole screen, a break
@@ -50,9 +51,9 @@ THREE QUESTIONS, WHEN YOU ARE THROUGH OR DEAD
 
 WHAT ISN'T THERE YET
 There is no sound yet, and it can't be saved. People and houses are simple shapes.
-It was tried on Linux only. Nobody has started it on Windows yet.
+It was tried on Linux and in Wine, without a graphics card. Nobody has started it on a real Windows PC yet.
 
-Settings are kept in %APPDATA%\Godot\app_userdata\Dead Ground - The Yard.
+Your name is not kept, it only stands there while the program runs. Settings are kept in %APPDATA%\Godot\app_userdata\Dead Ground - The Yard.
 
 LICENCE
 GPL 3.0 only. The rest is in LICENSES.txt.

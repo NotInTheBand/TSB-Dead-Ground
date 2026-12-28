@@ -34,13 +34,17 @@
   "seconds": 25},
 "goals": {
   "get_up": "Look around the yard",
-  "street": "Get to the post office",
+  "street": "Get south to the post office",
   "ilka": "Have Lidia's name read",
   "all_in": "Get everybody inside",
   "handset": "Take the handset"},
 "end": {
   "card": "Roll Call",
   "sub": "Somebody in Ostrel answers to your name.",
+  "came": {
+    "say_name": "The corporal won't call that name again tonight.",
+    "say_ilka": "Lidia Sorina's name was read. Up the street, somebody knocked on a window.",
+    "say_nothing": "You said nothing. The gate shuts at six, and they don't know that you are coming."},
   "lost": "Nobody was left to answer."},
 "names": {
   "ilka": "Lidia Sorina",

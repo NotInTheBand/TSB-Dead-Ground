@@ -1,5 +1,6 @@
 extends Control
-## The page before and the page after. Says what the player chose with `started`, and keeps it for the next time.
+## The page before and the page after. Says what the player chose with `started`, and keeps it for the next time,
+## apart from the name: that one is only remembered while the program runs.
 
 signal started
 signal changed			# a switch that counts at once: text size, whole screen
@@ -32,6 +33,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var got = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
 	if got is Dictionary:
+		got.erase("name")
 		for k in set:
 			if typeof(got.get(k)) == typeof(set[k]) or (set[k] is int and got.get(k) is float):
 				set[k] = int(got[k]) if set[k] is int else got[k]
@@ -42,7 +44,9 @@ func _init() -> void:
 func save() -> void:
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify(set, "\t"))
+		var kept := set.duplicate()
+		kept.erase("name")
+		f.store_string(JSON.stringify(kept, "\t"))
 
 
 func _begin(wide: float) -> void:
@@ -125,7 +129,7 @@ func _row(label: String, choices: Array, now, does: Callable) -> void:
 	l.custom_minimum_size.x = 190 * _t()
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for c in choices:
-		_button(("● " if c[0] == now else "") + c[1], c[0] == now, func():
+		_button(("> " if c[0] == now else "") + c[1], c[0] == now, func():
 			does.call(c[0])
 			save()
 			_again.call_deferred(), row)
@@ -206,12 +210,12 @@ const KEYS := [
 	["Space", "back to your person"],
 	["F", "hit or shoot. Held: again and again, to get free"],
 	["Tab", "the other weapon"],
-	["E, T, H", "take or search, use, help up. It stands beside the thing"],
+	["E, T, X", "take or search, use, help up. It stands beside the thing"],
 	["Z", "quiet: slow, and hardly anybody hears you"],
 	["N", "what only your person can do"],
 	["1 to 6", "use what is in that pocket"],
-	["X, R", "stay, and look somewhere until you say otherwise"],
-	["C, Enter", "call out, say something"],
+	["H, R", "stay, and look somewhere until you say otherwise"],
+	["J, Enter", "call out, say something"],
 	["O, I", "what to do, and how good your person is at things"],
 	["Esc, F1, F11", "a break, this page, whole screen"],
 ]
@@ -272,9 +276,14 @@ func end_page(over: Dictionary, me: String, again := "Again") -> void:
 	_back = Callable()
 	_begin(560)
 	var c: Dictionary = over.get("count", {})
-	_say("ROLL CALL" if over.get("how", "") == "through" else "NOBODY ANSWERED", 32)
-	_say("You are through." if over.get("how", "") == "through" else "The street keeps its silence.", 16, SOFT)
+	var through: bool = over.get("how", "") == "through"
+	var card := str(over.get("card", ""))
+	_say((card if through and card != "" else "You are through" if through else "Nobody answered").to_upper(), 32)
+	for t in [over.get("sub", ""), over.get("came", "")]:
+		if str(t) != "":
+			_say(str(t).replace("{me}", set.name if set.name != "" else "You"), 17, INK)
 	var s: int = int(c.get("seconds", 0))
+	_say("This is as far as the Yard goes." if through else "It is over here.", 14, SOFT)
 	var lines := [["Time", "%d min %02d s" % [s / 60, s % 60]], ["You woke", _num(c, "woken")], ["Shots", _num(c, "shots")], ["Put to rest", _num(c, "killed")], ["Things found", _num(c, "found")]]
 	var down = c.get("down", {})
 	if down is Dictionary and int(down.get(me, 0)) > 0:

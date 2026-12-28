@@ -16,6 +16,7 @@ var voices
 var sounds
 var marks
 var beside
+var first				# body_yard/first_minute.gd
 var players := []
 var me := "p1"				# our person. A friend who joined is another one
 var party					# body_yard/party.gd: who plays with us
@@ -48,6 +49,8 @@ func _ready() -> void:
 	_over.add_child(beside)
 	voices = lib.of("body_yard/voices").new()
 	_over.add_child(voices)
+	first = lib.of("body_yard/first_minute").new()
+	_over.add_child(first)
 	var top := CanvasLayer.new()
 	top.layer = 5
 	add_child(top)
@@ -179,6 +182,7 @@ func _stop() -> void:
 	running = false
 	voices.wipe()
 	marks.wipe()
+	first.visible = false
 	if screen != null:
 		screen.queue_free()
 		screen = null
@@ -216,11 +220,14 @@ func _step() -> void:
 	if screen != null:
 		screen.show_view(view)
 		screen.news(list)
+		first.hear(view, list, screen.key_name("take"), TICK)
+		first.place(_card_top(), menu.set.text / 100.0)
 	if not world.over.is_empty():
 		running = false
 		party.driven = false
 		voices.wipe()
 		marks.wipe()
+		first.visible = false
 		_rest_screen(true)
 		menu.end_page(world.over, me, "" if party.kind == "guest" else "Again")
 
