@@ -60,7 +60,7 @@ func show_shape(new_shape: String) -> void:
 	shape = new_shape
 	_tall = tall
 	if not _headless:
-		Input.set_custom_mouse_cursor(picture(shape, tall), Input.CURSOR_ARROW, (POINTS[shape] * tall / 40.0).round())
+		Input.set_custom_mouse_cursor(picture(shape, tall), Input.CURSOR_ARROW, (POINTS[shape] * tall / 43.0).round())
 	queue_redraw()
 
 
@@ -87,7 +87,7 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	if drawn and shape != "":
-		draw_texture(picture(shape, _tall), (at - POINTS[shape] * _tall / 40.0).round())
+		draw_texture(picture(shape, _tall), (at - POINTS[shape] * _tall / 43.0).round())
 
 
 static func picture(name: String, tall: int) -> ImageTexture:
@@ -105,7 +105,8 @@ static func svg(name: String) -> String:
 	var how: Dictionary = DRAWN[name]
 	var wide: float = how.get("wide", 0.0)
 	var edge := 0.0 if how.get("bare", false) else 3.6
-	var t := '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" stroke-linecap="round" stroke-linejoin="round">'
+	# a little room to the right and below for the shadow. A sign has none and stays in the middle
+	var t := '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 %d %d" stroke-linecap="round" stroke-linejoin="round">' % ([40, 40] if edge == 0.0 else [43, 43])
 	if edge > 0.0:
 		# the shadow: the same shape a few times, wider and wider, to the lower right
 		for w in [8.5, 6.5, 4.5]:

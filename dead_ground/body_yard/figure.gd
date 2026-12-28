@@ -62,6 +62,7 @@ var _air := 0.0
 var _sheet: MeshInstance3D
 var _edge := Color.TRANSPARENT
 var _flash := 0.0
+var _hulls := []			# the edge: the same parts once more, a little larger
 static var _flare: ShaderMaterial
 static var _edges := {}		# colour: paint
 var _model: Node3D
@@ -387,11 +388,24 @@ func edge(c: Color) -> void:
 			var dark := ShaderMaterial.new()		# around it, for snow
 			dark.shader = _edges[c].shader
 			dark.set_shader_parameter("tint", Color("#0a0e12"))
-			dark.set_shader_parameter("wide", 0.06)
+			dark.set_shader_parameter("wide", 0.13)
+			_edges[c].set_shader_parameter("wide", 0.07)
 			_edges[c].next_pass = dark
 		paint = _edges[c]
+	for h in _hulls:
+		h.queue_free()
+	_hulls.clear()
+	if paint == null:
+		return
 	for p in _parts:
-		p.material_overlay = paint
+		if p.mesh == null:
+			continue
+		var h := MeshInstance3D.new()
+		h.mesh = K.hull(p.mesh)
+		h.material_override = paint
+		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.add_child(h)
+		_hulls.append(h)
 
 
 ## Struck: all of it flares up for a moment.
@@ -419,7 +433,7 @@ func frame(dt: float) -> void:
 		_flash -= dt
 		if _flash <= 0.0:
 			for p in _parts:
-				p.material_overlay = _edges.get(_edge)
+				p.material_overlay = null
 	var g := move_toward(_ghost, 0.0 if _gone else 1.0, dt * (3.0 if _gone else 7.0))
 	if g != _ghost:
 		_ghost = g

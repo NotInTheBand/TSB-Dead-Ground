@@ -22,12 +22,12 @@ var scene := {}
 var _all := {}				# id -> {type, at, verb, label, say, sign, nodes, corners, calm, wide, why, seen, hulls, strong}
 var _things := {}
 var _doors := {}			# as the scene has them
-var _hulls := {}			# mesh -> its smooth copy
 var _calm: ShaderMaterial
 var _bright: ShaderMaterial
 var _lit: ShaderMaterial
 var _over := ""
 var _blinks := {}			# id -> seconds left
+var _rings := []			# round places without a thing: [points, how thick, colour]
 var _show := []				# signs to draw: {at, sign, tall, strong}
 
 
@@ -163,6 +163,7 @@ func frame(dt: float, camera: Camera3D, me: Vector2, over: Dictionary) -> void:
 		m.set_shader_parameter("wide", thin)
 		m.next_pass.set_shader_parameter("wide", thin + metre * s * 2.2)
 	_show = []
+	_rings = []
 	var room := 1			# hulls made in one picture
 	for id in _all:
 		var e: Dictionary = _all[id]
@@ -194,12 +195,23 @@ func frame(dt: float, camera: Camera3D, me: Vector2, over: Dictionary) -> void:
 					n.material_overlay = _lit if look == 2 else null
 		var strong := 0.0
 		if (far < NEAR and not e.calm) or (is_over and e.verb != "no" and not e.calm):
-			strong = 1.0 if seen or is_over else 0.5
+			strong = 1.0 if seen or is_over else (0.5 if e.type != "door" else 0.0)
 		e.strong = move_toward(e.strong, strong, dt * 5.0)
 		if e.strong > 0.01:
 			var p := Vector3(e.at.x, _top(e) + 0.55, e.at.y)
 			if not camera.is_position_behind(p):
 				_show.append({"at": camera.unproject_position(p), "foot": camera.unproject_position(p - Vector3(0, 0.45, 0)), "sign": e.sign, "tall": SIGN * s * (1.3 if is_over else 1.0), "strong": e.strong})
+		if look > 0 and e.nodes.is_empty():
+			# nothing stands there that could light up: a ring on the ground
+			var ring := PackedVector2Array()
+			for i in 25:
+				var c := Vector2.from_angle(TAU * i / 24.0) * 0.55
+				var q := Vector3(e.at.x + c.x, 0.1, e.at.y + c.y)
+				if camera.is_position_behind(q):
+					break
+				ring.append(camera.unproject_position(q))
+			if ring.size() == 25:
+				_rings.append([ring, (3.4 if look == 2 else 2.4) * s, Color.WHITE if look == 2 else EDGE])
 	_apart()
 	queue_redraw()
 
@@ -216,6 +228,9 @@ func _apart() -> void:
 
 
 func _draw() -> void:
+	for r in _rings:
+		draw_polyline(r[0], Color(DARK, 0.85), r[1] * 2.6, true)
+		draw_polyline(r[0], r[2], r[1], true)
 	for d in _show:
 		var r: float = d.tall * 0.5
 		var c := Color(DARK, 0.88 * d.strong)
@@ -310,7 +325,7 @@ func _dress(e: Dictionary) -> void:
 		if not is_instance_valid(n):
 			continue
 		var h := MeshInstance3D.new()
-		h.mesh = _hull(n.mesh)
+		h.mesh = K.hull(n.mesh)
 		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		h.visible = false
 		n.add_child(h)
@@ -325,41 +340,6 @@ func _bare(e: Dictionary) -> void:
 	for n in e.nodes:
 		if is_instance_valid(n):
 			n.material_overlay = null
-
-
-## The same shape with one direction for each corner, or the edge would break open there.
-func _hull(of: Mesh) -> ArrayMesh:
-	if _hulls.has(of):
-		return _hulls[of]
-	var points := PackedVector3Array()
-	var ways := {}
-	for i in of.get_surface_count():
-		var a := of.surface_get_arrays(i)
-		var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		for j in p.size():
-			var key := p[j].snappedf(0.002)
-			if not ways.has(key):
-				ways[key] = {}
-			ways[key][n[j].snappedf(0.05)] = true
-		points.append_array(p)
-	var out := PackedVector3Array()
-	out.resize(points.size())
-	for key in ways:
-		var sum := Vector3.ZERO
-		for n in ways[key]:
-			sum += n
-		ways[key] = sum.normalized() * (1.25 if ways[key].size() > 2 else 1.0)
-	for j in points.size():
-		out[j] = ways[points[j].snappedf(0.002)]
-	var m := ArrayMesh.new()
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = out
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_hulls[of] = m
-	return m
 
 
 func _v(a) -> Vector2:

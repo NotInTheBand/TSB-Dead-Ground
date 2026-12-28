@@ -17,6 +17,7 @@ static var _paints := {}
 static var _plain := 0
 static var _shaders := {}
 static var _tools := {}
+static var _hulls := {}		# mesh -> its smooth copy
 
 var _parts := {}		# pattern: [points, normals, colours]
 
@@ -211,3 +212,38 @@ func build(under: Node, how := {}) -> MeshInstance3D:
 		put(i, k, how[k])
 	under.add_child(i)
 	return i
+
+
+## The same shape with one direction for each corner, or the edge would break open there.
+static func hull(of: Mesh) -> ArrayMesh:
+	if _hulls.has(of):
+		return _hulls[of]
+	var points := PackedVector3Array()
+	var ways := {}
+	for i in of.get_surface_count():
+		var a := of.surface_get_arrays(i)
+		var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		for j in p.size():
+			var key := p[j].snappedf(0.002)
+			if not ways.has(key):
+				ways[key] = {}
+			ways[key][n[j].snappedf(0.05)] = true
+		points.append_array(p)
+	var out := PackedVector3Array()
+	out.resize(points.size())
+	for key in ways:
+		var sum := Vector3.ZERO
+		for n in ways[key]:
+			sum += n
+		ways[key] = sum.normalized() * (1.25 if ways[key].size() > 2 else 1.0)
+	for j in points.size():
+		out[j] = ways[points[j].snappedf(0.002)]
+	var m := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = out
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_hulls[of] = m
+	return m
