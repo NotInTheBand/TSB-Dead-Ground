@@ -1,0 +1,125 @@
+{
+	"format": 1,
+	"version": "0.1",
+	"difficulty": "none",
+	"title": "@try.title",
+	"about": "@try.about",
+	"minutes": 3,
+	"tried_with": [],
+	"needs": [],
+	"note": "For trying Dead Ground in the game: one person and ten of the infected on an open field. The part \"dead_ground\" is read by the mod Dead Ground, which does everything here. Without that mod nothing happens and the scenario says so.",
+	"map": {
+		"code": "W3-0C7T-R0H0W2-F-3PWJI",
+		"game": "0.1.261"
+	},
+	"sides": {
+		"west": {
+			"led_by": "players"
+		},
+		"east": {
+			"led_by": "story"
+		}
+	},
+	"seats": {
+		"first": {
+			"side": "west",
+			"name": "@try.seat"
+		}
+	},
+	"places": {
+		"yard": {
+			"at": [
+				42,
+				-368
+			],
+			"radius": 40
+		},
+		"start": {
+			"at": [
+				42,
+				-336
+			],
+			"radius": 4
+		},
+		"elsewhere": {
+			"at": [
+				42,
+				-560
+			],
+			"radius": 20
+		}
+	},
+	"groups": {
+		"hero": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start",
+			"seat": "first",
+			"owner": "player"
+		},
+		"infected": {
+			"side": "east",
+			"units": [
+				"rifles:10",
+				"rifles:4"
+			],
+			"at": "elsewhere",
+			"owner": "story"
+		}
+	},
+	"values": {
+		"dead_ground_done": {
+			"type": "switch",
+			"start": false
+		},
+		"dead_ground_runs": {
+			"type": "switch",
+			"start": false
+		}
+	},
+	"ends_by": "events",
+	"wiped_out": "goes_on",
+	"events": {
+		"through": {
+			"when": {
+				"value": "dead_ground_done",
+				"equals": true
+			},
+			"do": [
+				{
+					"end": "won",
+					"why": "@try.done"
+				}
+			]
+		},
+		"missing": {
+			"when": {
+				"all": [
+					{
+						"after": "0:05"
+					},
+					{
+						"value": "dead_ground_runs",
+						"equals": false
+					}
+				]
+			},
+			"do": [
+				{
+					"end": "lost",
+					"why": "@try.missing"
+				}
+			]
+		}
+	},
+	"dead_ground": {
+		"scene": "try_yard",
+		"at": "yard",
+		"heroes": {
+			"first": "hero"
+		},
+		"infected": "infected"
+	}
+}

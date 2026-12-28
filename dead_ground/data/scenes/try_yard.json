@@ -1,0 +1,352 @@
+{
+ "id": "try_yard",
+ "name": "Try yard",
+ "size": [
+  -40,
+  -40,
+  40,
+  40
+ ],
+ "light": {
+  "hour": 15,
+  "dark": 0.2
+ },
+ "start": [
+  [
+   0,
+   32,
+   -1.571
+  ],
+  [
+   3,
+   32,
+   -1.571
+  ],
+  [
+   -3,
+   32,
+   -1.571
+  ],
+  [
+   6,
+   32,
+   -1.571
+  ]
+ ],
+ "ground": [
+  {
+   "kind": "grass",
+   "rect": [
+    -40,
+    -40,
+    80,
+    80
+   ]
+  }
+ ],
+ "walls": [],
+ "windows": [],
+ "buildings": [],
+ "doors": [],
+ "props": [],
+ "spots": [
+  {
+   "id": "crate",
+   "kind": "search",
+   "at": [
+    3,
+    27
+   ],
+   "label": "Crate",
+   "seconds": 2,
+   "holds": [
+    {
+     "thing": "spade",
+     "count": 1
+    },
+    {
+     "thing": "pistol",
+     "count": 1
+    },
+    {
+     "thing": "pistol_rounds",
+     "count": 16
+    },
+    {
+     "thing": "dressing",
+     "count": 2
+    }
+   ],
+   "for_each_two": false
+  },
+  {
+   "id": "bag",
+   "kind": "search",
+   "at": [
+    -8,
+    4
+   ],
+   "label": "Dropped bag",
+   "seconds": 3,
+   "holds": [
+    {
+     "thing": "stim",
+     "count": 1
+    },
+    {
+     "thing": "bottle",
+     "count": 2
+    }
+   ],
+   "for_each_two": false
+  }
+ ],
+ "infected": [
+  {
+   "id": "stander_1",
+   "kind": "stander",
+   "at": [
+    -6,
+    14
+   ],
+   "facing": 0,
+   "lying": false,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_2",
+   "kind": "stander",
+   "at": [
+    5,
+    10
+   ],
+   "facing": 2.5,
+   "lying": false,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_3",
+   "kind": "stander",
+   "at": [
+    12,
+    2
+   ],
+   "facing": 3.1,
+   "lying": false,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_4",
+   "kind": "stander",
+   "at": [
+    -13,
+    1
+   ],
+   "facing": 0.5,
+   "lying": false,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_5",
+   "kind": "stander",
+   "at": [
+    1,
+    -3
+   ],
+   "facing": 1.6,
+   "lying": true,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_6",
+   "kind": "stander",
+   "at": [
+    8,
+    -9
+   ],
+   "facing": 2.0,
+   "lying": false,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_7",
+   "kind": "stander",
+   "at": [
+    -9,
+    -12
+   ],
+   "facing": 0.8,
+   "lying": false,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_8",
+   "kind": "stander_helmet",
+   "at": [
+    -2,
+    -17
+   ],
+   "facing": 1.6,
+   "lying": false,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_9",
+   "kind": "stander",
+   "at": [
+    14,
+    -20
+   ],
+   "facing": 2.4,
+   "lying": false,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  },
+  {
+   "id": "stander_10",
+   "kind": "stander",
+   "at": [
+    4,
+    -25
+   ],
+   "facing": 1.6,
+   "lying": true,
+   "players": 1,
+   "look": {
+    "clothes": "soldier"
+   }
+  }
+ ],
+ "people": [],
+ "cars": [],
+ "places": {
+  "yard": {
+   "rect": [
+    -40,
+    -40,
+    80,
+    80
+   ],
+   "name": "The yard"
+  },
+  "far_end": {
+   "rect": [
+    -14,
+    -40,
+    28,
+    9
+   ],
+   "name": "Far end"
+  },
+  "half_way": {
+   "rect": [
+    -40,
+    -40,
+    80,
+    42
+   ]
+  }
+ },
+ "tide": {
+  "budget": 0
+ },
+ "course": [
+  {
+   "id": "begin",
+   "when": {
+    "start": true
+   },
+   "do": [
+    {
+     "talk": "begin"
+    },
+    {
+     "goal": "armed"
+    }
+   ]
+  },
+  {
+   "id": "armed",
+   "when": {
+    "done": "crate"
+   },
+   "do": [
+    {
+     "goal_done": "armed"
+    },
+    {
+     "goal": "across"
+    },
+    {
+     "talk": "armed"
+    }
+   ]
+  },
+  {
+   "id": "half",
+   "when": {
+    "enters": [
+     "any",
+     "half_way"
+    ]
+   },
+   "do": [
+    {
+     "rise": "stander_5"
+    },
+    {
+     "rise": "stander_10"
+    },
+    {
+     "talk": "half"
+    }
+   ]
+  },
+  {
+   "id": "there",
+   "when": {
+    "enters": [
+     "all_up",
+     "far_end"
+    ]
+   },
+   "do": [
+    {
+     "goal_done": "across"
+    },
+    {
+     "talk": "there"
+    },
+    {
+     "end": "through"
+    }
+   ]
+  }
+ ]
+}
