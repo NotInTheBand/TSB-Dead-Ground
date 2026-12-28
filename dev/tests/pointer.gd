@@ -24,15 +24,19 @@ func _on(at: Vector2, high := 0.0) -> Vector2:
 
 func _go() -> void:
 	var P = kit.lib.of("body_yard/pointer")
-	for name in P.DRAWN:
+	P._drawing("")
+	for name in P.drawings:
 		var im: Image = P.picture(name, 40).get_image()
 		var used: Rect2i = im.get_used_rect()
-		kit.ok("%s is drawn (%s)" % [name, used], im.get_width() == 40 and used.size.x >= 20 and used.size.y >= 20)
+		kit.ok("%s is drawn (%s)" % [name, used], im.get_height() == 40 and used.size.x >= 20 and used.size.y >= 20)
 	for shape in P.SHAPES:
-		kit.ok("%s has a point to click with" % shape, P.POINTS.has(shape) and Rect2(0, 0, 40, 40).has_point(P.POINTS[shape]))
-	for verb in ["take", "search", "open", "shut", "hit", "shoot", "help", "talk", "go", "no"]:
+		kit.ok("%s has a point to click with" % shape, P.drawings.has(shape) and P.hot(shape, 48).x >= 8 and P.hot(shape, 96) == P.hot(shape, 48) * 2.0)
+	for how in kit.lib.of("body_yard/signs").KINDS.values():
+		for state in ["seen", "pointed", "remembered"]:
+			kit.ok("the sign %s, %s" % [how[2], state], P.drawings.has("sign_%s_%s" % [how[2], state]))
+	for verb in ["take", "search", "open", "shut", "hit", "shoot", "help", "talk", "ride", "go", "no"]:
 		kit.ok("%s has a shape" % verb, P.VERBS.has(verb) and P.SHAPES.has(P.VERBS[verb]))
-	kit.ok("about 40 at 1080 lines, more on a large window", P.pixels(1080) == 40 and P.pixels(2160) == 80 and P.pixels(720) >= 27)
+	kit.ok("about 40 at 1080 lines, more on a large window", P.pixels(1080) == 48 and P.pixels(2160) == 96 and P.pixels(720) == 40)
 
 	yard = load("res://dead_ground/body_yard/yard.tscn").instantiate()
 	var win := SubViewport.new()		# without a window the main one is 64 points wide
@@ -125,6 +129,20 @@ func _go() -> void:
 	kit.ok("what lies in the dark isn't told", pic._is_plain(Vector2(0, 100)) == false)
 
 	_goal()
+	# every spot of the street known at once: what one picture costs
+	v = pic.view.duplicate(true)
+	for x in yard.scene().spots:
+		v.spots[x.id] = {"kind": x.kind, "at": x.at, "label": x.label, "searched": false}
+	pic.signs.take(v)
+	pic.focus = Vector2(6, 105)
+	pic._move_camera(0.0, pic.focus)
+	var began := Time.get_ticks_usec()
+	for i in 200:
+		pic.pick(Vector2(960 + i, 400))
+		pic.signs.frame(0.0, pic.camera, pic.focus, {})
+	var cost := (Time.get_ticks_usec() - began) / 200000.0
+	print("pointing and signs: %.2f ms a picture" % cost)
+	kit.ok("that is quick enough", cost < 3.0)
 	yard.queue_free()
 	await process_frame
 	await process_frame

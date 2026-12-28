@@ -71,12 +71,13 @@ func _at(name: String, id: String, goal: Vector2, share := Vector2.INF) -> void:
 ## All shapes on snow, in shade and on black, in the size for this window and twice as large.
 func _sheet() -> void:
 	var P = yard.cursor
-	var names: Array = P.DRAWN.keys()
-	var sheet := Image.create_empty(names.size() * 90, 3 * 90, false, Image.FORMAT_RGBA8)
+	P._drawing("")
+	var names: Array = P.drawings.keys()
+	var sheet := Image.create_empty(names.size() * 60, 3 * 90, false, Image.FORMAT_RGBA8)
 	for row in 3:
 		sheet.fill_rect(Rect2i(0, row * 90, sheet.get_width(), 90), [Color("#dfe6ee"), Color("#2b3848"), Color("#0b0f13")][row])
 		for i in names.size():
-			var im: Image = P.picture(names[i], 32 if row == 2 else 80).get_image()
+			var im: Image = P.picture(names[i], 32 if row == 2 else 48).get_image()
 			im.convert(Image.FORMAT_RGBA8)
-			sheet.blend_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i(i * 90 + 5, row * 90 + 5))
+			sheet.blend_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i(i * 60 + 5, row * 90 + 5))
 	sheet.save_png(folder + "/sheet.png")

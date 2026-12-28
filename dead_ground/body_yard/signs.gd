@@ -7,11 +7,12 @@ extends Control
 const NEAR := 12.0			# metres from which a sign is seen
 const GRIP := 40.0			# points around a thing in which a click is meant for it, at 1080 lines
 const SMALL := 14.0			# the same for what is hardly wanted any more: an open door, a page that was read
-const SIGN := 30.0
-const EDGE := Color("#fff0b8")
-const DARK := Color("#0a0e12")
-const KINDS := {"search": ["search", "Search", "sign_search"], "read": ["search", "Look at", "sign_read"], "bench": ["search", "Use", "sign_bench"],
-	"stove": ["search", "Use", "sign_stove"], "radio": ["search", "Use", "sign_radio"], "window": ["search", "Look out of", "sign_read"]}
+const SIGN := 40.0			# how high a sign is, its foot included
+const EDGE := Color("#FFF7E0")
+const OVER := Color("#8CC4FF")
+const DARK := Color("#0A0E11")
+const KINDS := {"search": ["search", "Search", "search"], "read": ["search", "Look at", "read"], "bench": ["search", "Use", "bench"],
+	"stove": ["search", "Use", "stove"], "radio": ["search", "Use", "radio"], "window": ["search", "Look out of", "read"]}
 const LESS := ["rug", "swept", "lamp", "lamp_post", "puddle", "wire", "tree"]		# not what somebody means who points at a spot
 
 var lib
@@ -28,7 +29,8 @@ var _lit: ShaderMaterial
 var _over := ""
 var _blinks := {}			# id -> seconds left
 var _rings := []			# round places without a thing: [points, how thick, colour]
-var _show := []				# signs to draw: {at, sign, tall, strong}
+var _tall := 40
+var _show := []				# signs to draw: {at: its foot, sign, strong, over}
 
 
 func _init() -> void:
@@ -46,7 +48,7 @@ func setup(new_lib, new_picture, new_scene: Dictionary) -> void:
 	for d in scene.get("doors", []):
 		_doors[d.id] = d
 	_calm = _paint(EDGE)
-	_bright = _paint(Color.WHITE)
+	_bright = _paint(OVER)
 	_lit = ShaderMaterial.new()
 	_lit.shader = load("res://dead_ground/body_yard/shaders/lit.gdshader")
 
@@ -76,7 +78,7 @@ func take(view: Dictionary) -> void:
 		e.verb = "take" if picture.town.goes.has(id) else how[0]
 		e.label = str(s.label)
 		e.say = "%s: %s" % ["Take" if e.verb == "take" else how[1], e.label]
-		e.sign = "sign_take" if e.verb == "take" else how[2]
+		e.sign = "take" if e.verb == "take" else how[2]
 		e.calm = done and s.kind == "read"
 		if e.nodes.is_empty():
 			var n = picture.town.goes[id] if picture.town.goes.has(id) else _at_place(e.at)
@@ -90,7 +92,7 @@ func take(view: Dictionary) -> void:
 		e.verb = "take"
 		e.label = str(known.get("name", t.thing)) if known is Dictionary else str(t.thing)
 		e.say = "Take: " + e.label
-		e.sign = "sign_take"
+		e.sign = "take"
 		e.nodes = [picture._things[id]] if picture._things.has(id) else []
 		now[id] = e
 	for id in view.get("doors", {}):
@@ -112,7 +114,7 @@ func take(view: Dictionary) -> void:
 			e.say = "%s: stays shut" % e.label
 		elif d.get("locked", false) and not open:
 			e.say = "Locked: " + e.label
-		e.sign = "sign_open"
+		e.sign = "open"
 		e.calm = open or e.verb == "no"
 		if e.nodes.is_empty():
 			for leaf in picture.town.doors[id].leaves:
@@ -159,9 +161,9 @@ func frame(dt: float, camera: Camera3D, me: Vector2, over: Dictionary) -> void:
 	# the edge is as thin in the window however far away the camera is
 	var metre: float = 2.0 * tan(deg_to_rad(camera.fov * 0.5)) * picture.zoom / high
 	for m in [_calm, _bright]:
-		var thin: float = metre * s * (2.4 if m == _calm else 3.4)
+		var thin: float = metre * s * (2.2 if m == _calm else 3.4)
 		m.set_shader_parameter("wide", thin)
-		m.next_pass.set_shader_parameter("wide", thin + metre * s * 2.2)
+		m.next_pass.set_shader_parameter("wide", thin + metre * s * 2.8)
 	_show = []
 	_rings = []
 	var room := 1			# hulls made in one picture
@@ -195,12 +197,12 @@ func frame(dt: float, camera: Camera3D, me: Vector2, over: Dictionary) -> void:
 					n.material_overlay = _lit if look == 2 else null
 		var strong := 0.0
 		if (far < NEAR and not e.calm) or (is_over and e.verb != "no" and not e.calm):
-			strong = 1.0 if seen or is_over else (0.5 if e.type != "door" else 0.0)
+			strong = 1.0 if seen or is_over or e.type != "door" else 0.0
 		e.strong = move_toward(e.strong, strong, dt * 5.0)
 		if e.strong > 0.01:
-			var p := Vector3(e.at.x, _top(e) + 0.55, e.at.y)
+			var p := Vector3(e.at.x, _top(e), e.at.y)
 			if not camera.is_position_behind(p):
-				_show.append({"at": camera.unproject_position(p), "foot": camera.unproject_position(p - Vector3(0, 0.45, 0)), "sign": e.sign, "tall": SIGN * s * (1.3 if is_over else 1.0), "strong": e.strong})
+				_show.append({"at": camera.unproject_position(p) - Vector2(0, 12.0 * s), "sign": "sign_%s_%s" % [e.sign, "pointed" if is_over else ("seen" if seen else "remembered")], "strong": e.strong, "over": is_over})
 		if look > 0 and e.nodes.is_empty():
 			# nothing stands there that could light up: a ring on the ground
 			var ring := PackedVector2Array()
@@ -211,20 +213,19 @@ func frame(dt: float, camera: Camera3D, me: Vector2, over: Dictionary) -> void:
 					break
 				ring.append(camera.unproject_position(q))
 			if ring.size() == 25:
-				_rings.append([ring, (3.4 if look == 2 else 2.4) * s, Color.WHITE if look == 2 else EDGE])
+				_rings.append([ring, (3.4 if look == 2 else 2.4) * s, OVER if look == 2 else EDGE])
 	_apart()
 	queue_redraw()
 
 
-## Two signs never lie on each other: the further one moves up.
+## Two signs never lie on each other: the further one moves up. The one under the pointer keeps its place.
 func _apart() -> void:
-	_show.sort_custom(func(a, b): return a.at.y > b.at.y)
+	_show.sort_custom(func(a, b): return a.at.y > b.at.y if a.over == b.over else a.over)
+	_tall = clampi(roundi(SIGN * get_viewport().get_visible_rect().size.y / 1080.0), 32, 96)
 	for i in _show.size():
 		for j in i:
-			var need: float = (_show[i].tall + _show[j].tall) * 0.5 + 3.0
-			if _show[i].at.distance_to(_show[j].at) < need:
-				var side: float = absf(_show[i].at.x - _show[j].at.x)
-				_show[i].at.y = _show[j].at.y - sqrt(maxf(need * need - side * side, 0.0))
+			if absf(_show[i].at.x - _show[j].at.x) < _tall * 0.8 and absf(_show[i].at.y - _show[j].at.y) < _tall * 0.95:
+				_show[i].at.y = _show[j].at.y - _tall * 0.95
 
 
 func _draw() -> void:
@@ -232,17 +233,8 @@ func _draw() -> void:
 		draw_polyline(r[0], Color(DARK, 0.85), r[1] * 2.6, true)
 		draw_polyline(r[0], r[2], r[1], true)
 	for d in _show:
-		var r: float = d.tall * 0.5
-		var c := Color(DARK, 0.88 * d.strong)
-		var at: Vector2 = d.at.round()
-		var foot: Vector2 = at + Vector2(0, r + r * 0.55)
-		draw_circle(at + Vector2(1, 2), r + 3.0, Color(0, 0, 0, 0.25 * d.strong), true, -1.0, true)
-		draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.5, r * 0.8), at + Vector2(r * 0.5, r * 0.8), foot]), Color(EDGE, d.strong))
-		draw_circle(at, r + 1.5, Color(DARK, d.strong), true, -1.0, true)
-		draw_circle(at, r, Color(EDGE, d.strong), true, -1.0, true)
-		draw_circle(at, r - maxf(1.6, r * 0.13), Color(DARK.lightened(0.06), c.a if d.strong < 1.0 else 1.0), true, -1.0, true)
-		var tall := int(d.tall * 0.68)
-		draw_texture(pointer.picture(d.sign, tall), (at - Vector2(tall, tall) * 0.5).round(), Color(1, 1, 1, d.strong))
+		var p: Texture2D = pointer.picture(d.sign, _tall)
+		draw_texture(p, (d.at - Vector2(p.get_width() * 0.5, _tall * 0.95)).round(), Color(1, 1, 1, d.strong))
 
 
 ## The thing under the pointer: the nearest one in the window, {} if none is near enough. `off`: how many points away.

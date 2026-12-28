@@ -234,7 +234,7 @@ func _find_grips() -> void:
 func _pointed(id: String, f: Dictionary) -> Color:
 	if over.get("id", "") != id:
 		return Color.TRANSPARENT
-	return Color("#ff9a6a") if f.kind == "infected" else Color("#fff0b8")
+	return Color("#FF7A5C") if f.kind == "infected" else Color("#8CC4FF")
 
 
 ## The edge of whoever is held: one's own blue, a friend's colour as on the card, pale for everybody else.
@@ -636,7 +636,7 @@ func ground_at(on: Vector2) -> Vector2:
 
 ## What the pointer is at and what a click there would do:
 ##   {"type": infected | hero | person | car | spot | thing | door | "", "id", "at", "label", "say", "verb", "why"}
-## verb: take search open shut hit shoot help talk go no. `say` is the line beside the pointer, "" for none. `why`: one or
+## verb: take search open shut hit shoot help talk ride go no. `say` is the line beside the pointer, "" for none. `why`: one or
 ## two words, only with "no". Only what is known, the nearest in the window. {} before the first view.
 func pick(on: Vector2) -> Dictionary:
 	if view.is_empty():
@@ -683,7 +683,7 @@ func _at_somebody(id: String, f: Dictionary) -> Dictionary:
 			hit.say = ("Help up: " if hit.verb == "help" else "") + hit.label
 		"car":
 			hit.label = str(e.get("name", "Car"))
-			hit.verb = "open"
+			hit.verb = "ride"
 			hit.say = "Get in: " + hit.label
 		_:
 			hit.label = str(e.get("name", ""))
