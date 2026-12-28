@@ -2,7 +2,7 @@ extends SceneTree
 ## Pictures of whoever sees for a player, of grabs, of tracks and of what lies beyond the walls, and how long the eyes take:
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 1280x720 --script dev/eyes.gd -- <folder> [moment ...]
 
-const ALL := ["men", "men_front", "grab_me", "grab_them", "edge_north", "edge_west", "edge_low", "tracks", "field"]
+const ALL := ["men", "men_front", "grab_me", "grab_them", "edge_north", "edge_west", "edge_low", "tracks", "field", "real_grab"]
 const MEN := {"men": {"zakhar": {"player": "p1"}, "timur": {"player": "p1"}, "lyosha": {"player": "p1"}, "kostya": {"player": "p1"}}}
 
 var yard
@@ -75,9 +75,10 @@ func _men() -> void:
 	await _run(1.0)
 	print("eyes: ", yard.picture.view.get("eyes", []).size())
 	await _keep("men")
-	_measure("the camp")
+	await _measure("the camp")
 	_begin("cooper_street")
-	_measure("the street")
+	await _run(0.5)
+	await _measure("the street")
 
 
 func _men_front() -> void:
@@ -106,7 +107,11 @@ func _measure(where: String) -> void:
 			var t := Time.get_ticks_usec()
 			sight.look(at + Vector2(0, 0.02 * i), 0.03 * i, {"wide": 1.75, "far": 32.0, "near": 3.0}, 0.5, others)
 			took += Time.get_ticks_usec() - t
-		print("%d pairs of eyes: %.2f ms for each picture, in %s" % [many + 1, took / 200000.0, where])
+		await process_frame
+		var from := Time.get_ticks_usec()
+		for i in 40:
+			await process_frame
+		print("%d pairs of eyes, in %s: %.2f ms for the processor in each picture, %.1f ms for all of a picture as it stands" % [many + 1, where, took / 200000.0, (Time.get_ticks_usec() - from) / 40000.0])
 
 
 # ------------------------------------------------------------------ who holds whom
@@ -189,3 +194,19 @@ func _tracks() -> void:
 	yard.wish({"do": "look", "at": [0, 8], "keep": true})
 	await _run(1.0)
 	await _keep("tracks")
+
+
+## The rules themselves: one of them grabs one's own person.
+func _real_grab() -> void:
+	_begin("cooper_street")
+	await _run(1.0, 20)
+	var w = yard.world
+	w.infected.add(w, {"id": "x", "kind": "stander", "at": Vector2(1.5, -11), "facing": -2.3, "look": {"clothes": "coat_grey"}, "lying": false})
+	yard.wish({"do": "look", "at": [1.5, -11], "keep": true})
+	for i in 300:
+		await _run(0.05)
+		if yard.picture._held.has("p1"):
+			break
+	await _run(0.5)
+	print("held: ", yard.picture._held)
+	await _keep("real_me")
