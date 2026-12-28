@@ -162,7 +162,7 @@ scene = {
     "tide": {"budget": 0, "awake_most": 22, "to": [-28, 172], "group": [1, 3], "pause": [5, 10], "wave": 60, "rest": 8,
              "from": [[-34, 146], [-58, 222], [58, 222], [2, 300]]},
     "course": [
-        {"id": "begin", "when": {"start": True}, "do": [{"goal": "battery", "spot": "battery"}]},
+        {"id": "begin", "when": {"start": True}, "do": [{"goal": "battery", "at": [-12.4, 157.9]}]},
         {"id": "dark", "when": {"done": "battery"}, "do": [{"lamp_out": True}, {"talk": "lamp_out", "at": [-13.4, 159.4], "hear": 40}, {"goal_done": "battery"}, {"goal": "start", "at": [0, 204]}]},
         {"id": "torch", "when": {"tied": "torch"}, "do": [{"talk": "torch_left", "at": [-13.4, 159.4], "hear": 8}]},
         {"id": "fitted", "when": {"fitted": "post_van"}, "do": [{"goal_done": "battery"}, {"goal": "start", "at": [0, 204]}, {"talk": "double", "at": [0, 206.5], "hear": 14}]},

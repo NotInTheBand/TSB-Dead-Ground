@@ -12,7 +12,7 @@ Scripts have no `class_name` and no `preload`. `lib.gd` hands them out.
 ## Rules: `rules/world.gd`
 ```
 var w = lib.of("rules/world").new()
-w.setup(lib, body, scene: Dictionary, players: Array, seed: int)
+w.setup(lib, body, scene: Dictionary, players: Array, seed: int, level := "hard")
       # players: [{"id": "p1", "name": "...", "role": "driver"}]
 w.tick(dt)                         # always 0.05 s of time in the scene
 w.wish(player, {"do": ...}) -> String      # "" or a sentence why not
@@ -20,7 +20,13 @@ w.view(player) -> Dictionary       # only what this player's person may know
 w.news(player) -> Array            # what happened since the last call, for this player only
 w.over -> Dictionary               # everybody down is NOT over: it goes on from the last stove (news "back"). {} or {"how": "through" | "lost", "count": {...}}
 ```
-Same scene, seed and wishes: same result. Rules never read the clock of the computer.
+Same scene, seed and wishes: same result.
+
+**Levels.** `level` is "easy", "normal" or "hard" and lies in `w.s.level`, so it is saved. The wish `{"do": "level", "to": "easy"}` changes it at once, in the middle of a match, and only the first player may. The view says it as `level`. Whoever gives none to `setup` gets "hard", which is round 1 as it was. All numbers that differ are in `levels` in `data/numbers.json`, with what each means in its `note`. The rules ask `w.lv("grab")` each time and never keep the answer; `together/guest.gd` asks the same function in `rules/hero.gd`. What else differs:
+- *Easy and Normal, fights by itself* (`for_itself` in `fight.gd`): strikes at whoever comes within reach, turning to them, also while walking or searching, and shoots at whoever is awake within 9 m. The order to walk goes on meanwhile. A chosen target goes first. Never while creeping. An empty pistol gives way to what the other hand holds.
+- *Going down with nobody left on their feet:* after 5 s they get up where they lie, with half their health, no wound more, and unseen for 8 s. Normal allows that twice between two stoves; then everybody comes round at the last named place they came to in peace, with their things (news `back` with `what`: "place", counted in `count.back`).
+- *Searches* last at most 1 s and 2 s, and go on where they were broken off. Something heavy makes room for itself in the bag.
+- `by_level` in a spot: `{"easy": [{"thing", "count"}], ...}` is found there as well. Rules never read the clock of the computer.
 
 ## Body: what the rules ask
 ```
@@ -64,8 +70,8 @@ Townspeople and cars need more words for `act` (talk look carry limp knock cower
   "tide": {"budget": 0},
   "course": [{"id", "when": {...}, "do": [...]}] }
 ```
-Course, `when` (all of them have to be true, each entry comes once): `start`, `after` (seconds, since `from` another entry), `enters` [who|"any"|"all_up", place], `done` spot id, `has` thing, `talk_over` id, `awake` [place, at_least], `players` at_least, `flag`.
-Course, `do`: `{"talk": id}`, `{"goal": id, "text"}`, `{"goal_done": id}`, `{"rise": infected id}`, `{"noise": [kind, x, z]}`, `{"sound": [kind, x, z], "loud"}` (only people hear it), `{"offer": id, "label", "do": [...]}`, `{"flag": name}`, `{"choice": id, "for": "whoever", "answers": [...]}`, `{"end": "through"}`.
+Course, `when` (all of them have to be true, each entry comes once): `start`, `after` (seconds, since `from` another entry), `enters` [who|"any"|"all_up", place], `done` spot id, `has` thing, `talk_over` id, `awake` [place, at_least], `players` at_least, `flag`, `level` [levels], `armed` true or false (whether anybody holds a weapon).
+Course, `do`: `{"talk": id}`, `{"goal": id, "text", "at": [x, z], "spot": spot id, "spot_after": flag}` (where it is: `at`, or where the spot is, once the player had it in sight or the flag is set), `{"goal_done": id}`, `{"rise": infected id}`, `{"noise": [kind, x, z]}`, `{"sound": [kind, x, z], "loud"}` (only people hear it), `{"offer": id, "label", "do": [...]}`, `{"flag": name}`, `{"choice": id, "for": "whoever", "answers": [...]}`, `{"end": "through"}`.
 Talks are in `data/scenes/<id>.words.json` as `[who, how, text]`; `{me}`, `{p1}` to `{p4}` are filled in when shown.
 
 ### What the pieces of a scene mean exactly
@@ -105,6 +111,7 @@ Other rules (people, traffic) join through `w.guests.append(part)`. All are opti
 | `pocket` | `n` 0 to 5, `target` or `at` if it needs one | |
 | `drop` | `n` | |
 | `swap` | | the other weapon |
+| `level` | `to`: easy, normal, hard | only the first player |
 | `help` | `target` | get a friend up |
 | `ability` | `at` or `target` | what only this role can do |
 | `call` | | shout |
@@ -131,7 +138,7 @@ What the screen sends in some cases: `look` with `keep: true` after the order Lo
   "at_hand": null | {"target", "label", "verbs": [{"how", "label", "seconds", "loud": metres, "can", "why"}]},
   "orders": [12 x {"id", "state": "can|on|now|off", "why"}],
           # move attack hold look | take use help drop | ride drive call quiet
-  "goals": [{"id", "text", "done"}], "offers": [{"id", "label"}], "choice": null | {"id", "text", "answers": []} }
+  "level": "easy|normal|hard", "goals": [{"id", "text", "done", "at": [x, z] or missing if nobody knows where}], "offers": [{"id", "label"}], "choice": null | {"id", "text", "answers": []} }
 ```
 `snow` (0 to 1, in `seen` and `me`, may be missing) is how much lies on head and shoulders. Without it the Yard puts some on infected that stand still outside.
 Further fields. `me.ability`: `{"id", "label", "hint", "state": "can|on|now|off"}`. `me.held`: how many hold on, `me.free`: 0 to 1 how nearly free (each `attack` pulls). `me.weapon.clip`, `me.weapon.reloading`. `sight.far` is already the one for where they stand (dark house, torch, scope). An entry in `seen` has `type` (kind of infected), `from` (metres from which this place can be seen at all, less in dark houses); `state` of an infected is `lying|rising|stand|awake|grab|dead`. `doors` have `barred` (only from inside). `choice` has `mine` (only then may this player answer) and `left` (seconds). An offer is taken with the wish `choose` and its `id`.

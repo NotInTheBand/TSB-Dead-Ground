@@ -525,7 +525,7 @@
   {"id": "radio_2", "when": {"after": 10, "from": "roll"}, "do": [{"noise": ["radio", 0, 199]}]},
   {"id": "radio_3", "when": {"after": 22, "from": "roll"}, "do": [{"noise": ["radio", 0, 199]}]},
   {"id": "roll_over", "when": {"talk_over": "roll_close"}, "do": [{"flag": "roll_over"}, {"goal_done": "listen"}, {"goal": "handset", "spot": "handset", "at": [0, 198.8]}]},
-  {"id": "handset", "when": {"done": "handset"}, "do": [{"goal_done": "handset"}, {"choice": "question", "for": "whoever", "seconds": 25, "nobody": 2, "answers": [{"text": "Say your name", "do": [{"talk": "say_name", "at": [0, 199], "hear": 20}, {"flag": "answered"}]}, {"text": "Say Lidia's name", "if": "ilka_heard", "do": [{"talk": "say_ilka", "at": [0, 199], "hear": 20}, {"goal_done": "ilka"}, {"flag": "answered"}]}, {"text": "Say nothing", "do": [{"talk": "say_nothing", "at": [0, 199], "hear": 20}, {"flag": "answered"}]}]}]},
+  {"id": "handset", "when": {"done": "handset"}, "do": [{"goal_done": "handset"}, {"goal": "answer", "at": [0, 198.8]}, {"choice": "question", "for": "whoever", "seconds": 25, "nobody": 2, "answers": [{"text": "Say your name", "do": [{"talk": "say_name", "at": [0, 199], "hear": 20}, {"flag": "answered"}]}, {"text": "Say Lidia's name", "if": "ilka_heard", "do": [{"talk": "say_ilka", "at": [0, 199], "hear": 20}, {"goal_done": "ilka"}, {"flag": "answered"}]}, {"text": "Say nothing", "do": [{"talk": "say_nothing", "at": [0, 199], "hear": 20}, {"flag": "answered"}]}]}]},
   {"id": "end_name", "when": {"talk_over": "say_name"}, "do": [{"end": "through"}]},
   {"id": "end_ilka", "when": {"talk_over": "say_ilka"}, "do": [{"end": "through"}]},
   {"id": "end_nothing", "when": {"talk_over": "say_nothing"}, "do": [{"end": "through"}]}]

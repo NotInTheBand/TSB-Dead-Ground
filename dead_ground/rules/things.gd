@@ -113,6 +113,17 @@ static func give(w, h: Dictionary, thing: String, count: int, rounds := -1) -> i
 	return count
 
 
+## For something heavy: what matters least goes on the ground, so that nobody has to know that this needs two places.
+static func _make_room(w, h: Dictionary, places: int) -> void:
+	for thing in ["bottle", "overshoes", "tin", "pistol_rounds", "crowbar", "spade", "torch", "dressing"]:
+		for n in h.bag.size():
+			if h.bag.filter(func(b): return b.is_empty()).size() >= places:
+				return
+			if h.bag[n].get("thing", "") == thing:
+				w.tell(h.id, {"kind": "no", "text": "You put down: %s" % w.things_data.get(thing, w.weapons.get(thing, {})).get("name", thing)})
+				drop(w, h, n)
+
+
 ## Whether at least one of it can be taken up. Otherwise it would only fall down again beside them.
 static func _has_room(w, h: Dictionary, t: Dictionary) -> bool:
 	var stack := int(w.things_data.get(t.thing, {}).get("stack", 1))
@@ -121,10 +132,14 @@ static func _has_room(w, h: Dictionary, t: Dictionary) -> bool:
 		return true
 	if h.bag.filter(func(b): return b.is_empty()).size() >= places:
 		return places == 1 or has(h, t.thing) == 0
+	if places > 1 and w.lv("fights"):
+		return has(h, t.thing) == 0      # room is made for it
 	return not w.weapons.has(t.thing) and h.bag.any(func(b): return b.get("thing", "") == t.thing and b.count > 0 and b.count < stack)
 
 
 static func _found(w, h: Dictionary, thing: String, count: int, rounds := -1) -> void:
+	if int(w.things_data.get(thing, {}).get("places", 1)) > 1 and w.lv("fights") and has(h, thing) == 0:
+		_make_room(w, h, int(w.things_data[thing].places))
 	var left := give(w, h, thing, count, rounds)
 	if left < count:
 		w.count.found += count - left

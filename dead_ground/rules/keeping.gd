@@ -295,7 +295,7 @@ static func _is_table(x, kind: int) -> bool:
 
 static func _hero(w, from, pattern: Dictionary):
 	var h = _like(from, pattern, ["weapon", "other", "bag", "seen", "spots", "things", "doors", "heard", "tracks", "told"])
-	if h == null or not w.roles.has(h.role) or not h.state in ["up", "grabbed", "down", "dead"]:
+	if h == null or not h.get("car", "") is String or not w.roles.has(h.role) or not h.state in ["up", "grabbed", "down", "dead"]:
 		return null
 	for n in ["weapon", "other"]:
 		if not from.get(n) is Dictionary or not from[n].is_empty() and (not w.weapons.has(from[n].get("id")) or not _is_number(from[n].get("rounds"))):
