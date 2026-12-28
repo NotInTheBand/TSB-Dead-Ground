@@ -36,6 +36,8 @@ var _look_in := 0.0
 var _looked := Vector2.INF
 var _looks := false			# whether the rules were told a place to look at
 var _kept_look = null
+var _still := 0.0			# seconds since the mouse moved
+var _still_on := Vector2.INF
 var _last_click := -10.0
 var _last_at := Vector2.ZERO
 var _over: CanvasLayer
@@ -477,6 +479,9 @@ func _steer(dt: float) -> void:
 		hand.freed()
 		picture.go_to(picture.spot + picture.from_screen(way.normalized() * dt * picture.zoom * 0.85))
 	var inside := Rect2(Vector2.ZERO, win).has_point(on) and not _over_plate(on)
+	_still = 0.0 if on.distance_to(_still_on) > 3.0 or _walk_held else _still + dt
+	if _still == 0.0:
+		_still_on = on
 	var pointer: bool = hand.looks() and (menu.set.steer == "pointer" or Input.is_key_pressed(KEY_CTRL))
 	var lean := Vector2.ZERO
 	if menu.set.leans and hand.follows != "" and pointer:
@@ -488,7 +493,7 @@ func _steer(dt: float) -> void:
 	if _look_in <= 0.0:
 		if _kept_look != null:
 			pass
-		elif pointer:
+		elif pointer and not (_still > 1.2 and view_moves()):		# a hand that rests isn't looking: the eyes go where the feet go
 			var at: Vector2 = picture.ground_at(on)
 			if inside and at.distance_to(_looked) > 0.15 and at.distance_to(picture._me.b) > 0.4:
 				_looked = at
@@ -502,10 +507,16 @@ func _steer(dt: float) -> void:
 			world.wish(me, {"do": "look"})		# without a place: looks where it walks
 	# what is under the pointer
 	var hit: Dictionary = picture.pick(on) if inside and not hand.chosen.is_empty() else {}
+	if hit.get("verb", "") == "no" and _still > 0.4:		# the ground moved under a hand at rest. Nobody was refused anything
+		hit = hit.merged({"verb": "go", "say": "", "why": ""}, true)
 	picture.over = hit
 	cursor.at = on
 	cursor.show_shape(cursor.for_verb(hit.verb) if inside and not hit.is_empty() else "arrow")
 	voices.hint(_label_of(hit), on)
+
+
+func view_moves() -> bool:
+	return picture._me.a.distance_to(picture._me.b) > 0.02
 
 
 ## The left button chooses, one by a click or several by a box. The right one held: walk on after the pointer.

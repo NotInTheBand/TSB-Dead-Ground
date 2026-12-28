@@ -7,6 +7,7 @@ const CHOSEN := Color("#7cc0ff")
 const REST := Color("#dfe6ea")
 const CALLS := Color("#ffd257")		# "choose one of us first"
 const DARK := Color("#05080b")
+const CALM := ["stand", "lying"]		# as rules/infected.gd shows them
 const BLINKS := 0.9			# seconds
 
 var own: Array = []
@@ -15,6 +16,10 @@ var chosen: Array = []
 var _all := {}				# id: {node, dark, light, point, paint}
 var _blink := 0.0
 var _meshes := {}
+var _foes := []
+var _foe_dark := _colour(Color(DARK, 0.75), 0)
+var _foe_calm := _colour(Color("#d8896c", 0.85), 1)
+var _foe_awake := _colour(Color("#ff5a3c"), 1)
 
 
 func show_own(ids: Array, picked: Array) -> void:
@@ -52,6 +57,36 @@ func frame(dt: float, figures: Dictionary, me: String, facing: float) -> void:
 		r.thick.visible = strong
 		r.paint.albedo_color = CALLS if calls else CHOSEN if is_chosen else REST
 		r.paint.albedo_color.a = 1.0 if strong else 0.8
+
+
+## Under every infected in sight, so that nobody takes them for a bush from above: thin while they stand, strong once they come.
+## Whoever may be dead or not (`doubt`) has none.
+func foes(figures: Dictionary, view: Dictionary) -> void:
+	var n := 0
+	for id in view.get("seen", {}):
+		var f = figures.get(id)
+		if f == null or f.kind != "infected" or not f.live or f.state == "dead" or f.doubt:
+			continue
+		if n == _foes.size():
+			var node := Node3D.new()
+			add_child(node)
+			var r := {"node": node}
+			for how in [["calm", 0.52, 0.57, 0.045], ["awake", 0.52, 0.62, 0.055]]:
+				var both := Node3D.new()
+				node.add_child(both)
+				_part(both, _ring(how[1] - how[3], how[2] + how[3], 0.0, how[3]), _foe_dark, 0.0)
+				_part(both, _ring(how[1], how[2], 0.0, 0.0), _foe_calm if how[0] == "calm" else _foe_awake, 0.006)
+				r[how[0]] = both
+			_foes.append(r)
+		var p: Vector3 = f.fig.position
+		_foes[n].node.position = Vector3(p.x, p.y + 0.13, p.z)
+		_foes[n].node.visible = true
+		var calm: bool = f.state in CALM
+		_foes[n].calm.visible = calm
+		_foes[n].awake.visible = not calm
+		n += 1
+	for i in range(n, _foes.size()):
+		_foes[i].node.visible = false
 
 
 func _make() -> Dictionary:

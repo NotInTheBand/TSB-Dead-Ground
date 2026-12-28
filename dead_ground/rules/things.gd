@@ -477,6 +477,20 @@ static func begin(w, h: Dictionary, target: String, how: String) -> void:
 	w.tell(h.id, {"kind": "no", "text": why_not(w, h, target, how, true)})
 
 
+## Walking ends at something shut, and the place is behind it: whoever has only to push opens it and goes on.
+static func open_on_the_way(w, h: Dictionary, want: Dictionary) -> void:
+	for id in h.doors:
+		var d: Dictionary = w.s.doors[id]
+		if d.open or d.broken or h.doors[id].open or not is_in_reach(w, h, id, 0.6) or d.at.distance_to(want.at) > h.at.distance_to(want.at):
+			continue
+		if not verbs(w, h, id).any(func(v): return v.how == "open" and v.can):
+			continue
+		begin(w, h, id, "open")
+		h.doing.then = want.at
+		h.doing.then_run = want.get("run", false) == true
+		return
+
+
 static func work(w, h: Dictionary, dt: float) -> void:
 	var d: Dictionary = h.doing
 	if d.how == "force":
@@ -505,6 +519,8 @@ static func work(w, h: Dictionary, dt: float) -> void:
 	h.doing = {}
 	w.act(h.id, "stand")
 	_finish(w, h, d)
+	if d.get("then") is Vector2 and h.want.is_empty():
+		h.want = {"kind": "go", "at": d.then, "run": d.get("then_run", false) == true}
 	if h.spots.has(d.target):
 		h.spots[d.target] = is_empty_for(w, h, w.s.spots[d.target])
 

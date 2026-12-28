@@ -238,6 +238,8 @@ static func _follow(w, h: Dictionary, dt: float) -> void:
 		"go":
 			if not walk_to(w, h, want.at, want.get("run", false) == true):
 				h.want = {}
+				if h.at.distance_to(want.at) > 1.5 and lv(w, "fights"):
+					w.things.open_on_the_way(w, h, want)
 		"use":
 			var no: String = w.things.why_not(w, h, want.target, want.how, true)
 			if no != "":

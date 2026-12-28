@@ -492,6 +492,7 @@ func frame(dt: float, share: float) -> void:
 			f.queue_free()
 			_leaving.erase(f)
 	rings.frame(dt, _figures, me_id, facing)
+	rings.foes(_figures, view)
 	var grips := []
 	for id in _held:
 		var f: Dictionary = _figures[id]

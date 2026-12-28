@@ -177,7 +177,7 @@ func start_page() -> void:
 			_say(r[2], 15, INK)
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		_say("This PC draws the simple way (OpenGL). Nothing is missing. If it is slow, choose the picture for a weak PC under Settings.", 14, Color("#e0a060"))
-	_say("Your person looks where the pointer is, and you see only that. Right click: walk, hit, search, open. Twice: run. F1 shows all keys.", 15, INK)
+	_say("Your person looks where the pointer is, and you see only that. Right click: walk, hit, search, open. Right click twice: run. Left click chooses your person. F1 shows all keys.", 15, INK)
 	_first = _button("Begin", true, func():
 		save()
 		started.emit(), _in)
@@ -219,7 +219,7 @@ func _switch(v, what: String) -> void:
 const KEYS := [
 	["Pointer", "your person looks there, and you see only that"],
 	["Right click", "walk, hit, shoot, search, open, take: whatever you click. Held: walk on"],
-	["Twice, or Shift", "run. It is loud"],
+	["Right click twice, or Shift", "run. It is loud"],
 	["Left click, a box", "choose who gets your orders: your person, or whoever you hired. Shift: one more, or one less. On bare ground: nobody"],
 	["Double left click", "on your person, or somebody you hired: the camera follows them"],
 	["W A S D", "move the camera. It stays where you leave it, whatever your person does"],

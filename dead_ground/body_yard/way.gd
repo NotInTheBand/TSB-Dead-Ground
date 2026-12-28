@@ -1,5 +1,5 @@
 extends Control
-## Where to go: a mark for the first open goal that has a place (`at` in `view.goals`). Over the place while it is in the
+## Where to go: a mark for the newest open goal that has a place (`at` in `view.goals`). Over the place while it is in the
 ## window, else at the edge with an arrow toward it. Beside it stands how far it is.
 ##   take(view)   frame(dt, camera, me, room, keep_off)
 
@@ -27,8 +27,7 @@ func take(view: Dictionary) -> void:
 	for g in view.get("goals", []):
 		var at = g.get("at")
 		if not g.get("done", false) and at is Array and at.size() >= 2:
-			goal = {"id": g.id, "text": g.get("text", ""), "at": Vector2(at[0], at[1])}
-			return
+			goal = {"id": g.id, "text": g.get("text", ""), "at": Vector2(at[0], at[1])}		# the newest one counts
 
 
 ## `room`: the part of the window in which the mark may be. `keep_off`: a plate in it that stays free.

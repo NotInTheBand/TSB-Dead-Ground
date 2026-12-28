@@ -811,6 +811,13 @@ func _levels() -> void:
 	w.things.give(w, w.s.heroes.p1, "spade", 1)
 	kit.run(w, 0.2)
 	kit.ok("then on to the south", w.view("p1").goals[0].done and w.view("p1").goals[1].get("at") is Array and w.s.infected.number_35.state == "rising")
+	# a gate that only has to be pushed doesn't stop whoever wants to get past it
+	for level in ["easy", "hard"]:
+		w = _on(level, kit.street())
+		w.things.give(w, w.s.heroes.p1, "spade", 1)
+		w.wish("p1", {"do": "go", "at": [0, 24]})
+		var there: float = kit.until(w, 40.0, func(): return w.s.heroes.p1.at.distance_to(Vector2(0, 24)) < 1.0)
+		kit.ok("the gate opens on the way, but not on hard (%s, %s)" % [level, w.s.heroes.p1.at], (there < 40.0) == (level == "easy"))
 
 
 func _same_again() -> void:
