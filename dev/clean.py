@@ -7,7 +7,7 @@ Without --history it looks at the files that git has or would take. With it, als
 words, and every version of every file. --words has one private word on each line, --game finds passages that stand in the game's own
 scripts, too. Neither may be in the repository. It says where something is, never what, because GitHub shows its output to everybody.
 """
-import argparse, re, subprocess, sys
+import argparse, gzip, io, re, subprocess, sys
 from pathlib import Path
 
 MOST = 8_000_000
@@ -78,6 +78,9 @@ class Look:
 
     def file(self, where, name, data):
         kind = Path(name).suffix.lower()
+        if name.lower().endswith(".glb.gz"):         # our vehicles: look at what is in it
+            data = gzip.GzipFile(fileobj=io.BytesIO(data)).read(MOST + 1)
+            kind = ".glb"
         if self.words and self.words.search(name):
             self.bad.append(f"{where}: a private word in its name")
         if kind in KINDS:

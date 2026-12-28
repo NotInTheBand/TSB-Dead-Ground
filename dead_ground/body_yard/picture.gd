@@ -13,6 +13,7 @@ var scene := {}
 var settings := {}
 var town
 var sight
+var night				# body_yard/night.gd, or null in scenes by day
 var effects
 var voices			# set by yard.gd, lies over the picture
 var sounds
@@ -36,6 +37,7 @@ var lead := Vector2.ZERO
 var bottom := 0.0		# where the card begins, in the window
 
 var _memory
+var _warms := true			# people are still read from the disk, one kind in each picture
 var _figures := {}		# id -> {fig, a, b, fa, fb, live}
 var _leaving := []
 var _grips				# body_yard/grips.gd: who holds whom
@@ -63,6 +65,11 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	town.setup(lib, scene, good)
 	sight = lib.of("body_yard/sight").new()
 	sight.setup(scene, self, _haze)
+	if scene.get("light", {}).get("night", false):
+		night = lib.of("body_yard/night").new()
+		night.setup(self, scene, sight, lib.of("body_yard/kit"), lib.json("data/numbers").night)
+		night.panes = town.panes
+		sight.night = night
 	effects = lib.of("body_yard/effects").new()
 	add_child(effects)
 	effects.setup(lib)
@@ -75,6 +82,7 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	signs.setup(lib, self, scene)
 	way = lib.of("body_yard/way").new()
 	flat.add_child(way)
+	way.setup(lib)
 	effects.on_click = signs.blink
 	_grips = lib.of("body_yard/grips").new()
 	add_child(_grips)
@@ -167,9 +175,11 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 		var d: Dictionary = v.doors[id]
 		town.door(id, d.get("open", false) or d.get("broken", false), _first)
 		sight.door(id, d.get("open", false) or d.get("broken", false))
+	if me.has("post"):
+		town.post(me.post)
 	_memory.keep(v, sees)
 	var now: Dictionary = v.seen.duplicate()
-	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "snow": me.get("snow", 0.0), "mine": true}
+	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id if me.get("hands", "") == "" else "hands", "holds": me.get("hands", "")}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "snow": me.get("snow", 0.0), "mine": true}
 	var old: Dictionary = _memory.stale()
 	for id in now:
 		_show(id, now[id])
@@ -271,6 +281,12 @@ func _show(id: String, e: Dictionary) -> void:
 	if not _figures.has(id):
 		var fig = lib.of("body_yard/car" if e.kind == "car" else "body_yard/figure").new()
 		var look: Dictionary = e.get("look", {}).duplicate()
+		if e.kind == "car":
+			fig.night = night != null
+			for c in scene.get("cars", []):		# one that is still where the scene put it has stood there for days
+				if c.id == id and _v(c.at).distance_to(at) < 0.3 and not e.get("engine", false):
+					look.stood = true
+					look.bonnet = c.get("needs", "") != ""
 		fig.setup(lib, id, e.get("type", e.kind), look)
 		add_child(fig)
 		_figures[id] = {"fig": fig, "a": at, "b": at, "fa": float(e.facing), "fb": float(e.facing), "live": true, "whom": "", "kind": e.kind, "state": ""}
@@ -288,6 +304,7 @@ func _show(id: String, e: Dictionary) -> void:
 	f.b = at
 	f.fb = float(e.facing)
 	f.kind = e.kind
+	f.torch = e.get("look", {}).get("torch", false) == true and f.state != "dead"
 	f.fig.act("grabbed" if e.get("state", "") in ["grabbed", "held"] else e.get("act", "stand"))
 	f.state = e.get("state", "")
 	if e.kind != "car":
@@ -299,8 +316,14 @@ func _show(id: String, e: Dictionary) -> void:
 	f.doubt = e.get("doubt", false)
 	if e.kind == "car":
 		f.fig.show_state(e)
-	if e.kind == "hero":
-		f.fig.hold(_in_hand(e.get("look", {}).get("weapon", "")))
+	if e.kind in ["hero", "person"]:
+		# a soldier has a rifle, unless the look says something else, such as "hands" for a cook
+		var worn: Dictionary = e.get("look", {})
+		var arms: bool = e.kind == "person" and str(worn.get("clothes", "")).begins_with("soldier")
+		f.fig.hold(_in_hand(worn.get("weapon", "rifle" if arms else "")))
+		f.fig.carry(str(worn.get("holds", "")))
+	if e.kind in ["hero", "person"]:
+		f.fig.carry_torch(f.torch)
 
 
 func _in_hand(id) -> String:
@@ -353,7 +376,7 @@ func news(list: Array) -> void:
 		match n.kind:
 			"say":
 				if n.get("how", "near") in ["near", "typed", "shout"] and n.has("at") and voices != null:
-					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)), str(n.get("under", "")))
+					voices.say(str(n.get("who", "")), str(n.get("name", "")), str(n.text), _v(n.at), float(n.get("off", 0.0)), float(n.get("seconds", 4.0)), str(n.get("under", "")), n.get("answers", false) == true)
 				if marks != null and n.has("at") and float(n.get("off", 0.0)) > 0.0:
 					marks.heard("say", _v(n.at), n.off, 0.6)
 			"noise":
@@ -447,15 +470,16 @@ func frame(dt: float, share: float) -> void:
 	var at: Vector2 = _me.a.lerp(_me.b, share)
 	var facing: float = lerp_angle(_me.fa, _me.fb, share)
 	var s: Dictionary = view.me.sight
-	for k in _sight:
+	for k in ["wide", "far", "near"]:
 		_sight[k] = lerpf(_sight[k], s[k], 1.0 - exp(-dt * 7.0))
 	if view.me.state == "dead":
 		_sight.far = 1.5
+	_sight.most = _in_light(_sight.far, s.far)
 	var others := []
 	for e in _eyes.values():
 		e.wide = lerpf(e.wide, e.to[0], 1.0 - exp(-dt * 7.0))
 		e.far = lerpf(e.far, e.to[1], 1.0 - exp(-dt * 7.0))
-		others.append({"at": e.a.lerp(e.b, share), "facing": lerp_angle(e.fa, e.fb, share), "wide": e.wide, "far": e.far, "near": e.near})
+		others.append({"at": e.a.lerp(e.b, share), "facing": lerp_angle(e.fa, e.fb, share), "wide": e.wide, "far": e.far, "near": e.near, "most": _in_light(e.far, e.to[1])})
 	sight.look(at, facing, _sight, _haze, others)
 	var places := {}
 	var names := {}
@@ -499,6 +523,8 @@ func frame(dt: float, share: float) -> void:
 		grips.append({"held": id, "at": Vector2(f.fig.position.x, f.fig.position.z), "y": f.fig.position.y, "top": f.fig.top(), "name": names.has(id),
 			"by": _held[id].map(func(n): return Vector2(_figures[n].fig.position.x, _figures[n].fig.position.z))})
 	_grips.frame(dt, grips)
+	if night != null:
+		night.frame(dt, focus, view, _carried(at, facing))
 	town.frame(dt, _time, sight)
 	effects.frame(dt)
 	_move_camera(dt, at)
@@ -522,6 +548,28 @@ func _beside(f: Dictionary, share: float) -> Vector2:
 	return p
 
 
+## How far what lies in light is seen, by eyes that see so far without. As in rules/sight.gd.
+func _in_light(far: float, without: float) -> float:
+	return maxf(far, night.numbers.lit) if night != null and without >= night.numbers.far else far
+
+
+## Torches and headlights, where the picture shows them.
+func _carried(at: Vector2, facing: float) -> Array:
+	var out := []
+	if view.me.conditions.has("torch") and view.me.state != "dead":
+		out.append({"id": me_id, "kind": "torch", "at": at, "look": facing})
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		if id == me_id or not f.live:
+			continue
+		var on := Vector2(f.fig.position.x, f.fig.position.z)
+		if f.kind == "car" and f.fig.shines():
+			out.append({"id": id, "kind": "beam", "at": on + Vector2.from_angle(f.fig.facing) * 2.4, "look": f.fig.facing})
+		elif f.torch:
+			out.append({"id": id, "kind": "torch", "at": on, "look": f.fig.facing})
+	return out
+
+
 func _is_in(p: Vector2) -> bool:
 	for h in town.houses.values():
 		if h.enter and h.rect.has_point(p):
@@ -530,12 +578,16 @@ func _is_in(p: Vector2) -> bool:
 
 
 func _move_camera(dt: float, at: Vector2) -> void:
+	if _warms:
+		_warms = lib.of("body_yard/figure").warm(lib)
 	if follows in ["me", me_id]:
 		spot = at
 	elif follows != "" and _figures.has(follows) and _figures[follows].live:
 		var p: Vector3 = _figures[follows].fig.position
 		spot = Vector2(p.x, p.z)
 	focus = focus.lerp(spot + pan + lead, 1.0 - exp(-dt * (6.0 if follows != "" else 14.0)))
+	if night != null and view.is_empty():		# behind the first page
+		night.frame(dt, focus, {"me": {"id": ""}}, [])
 	var up := Vector3(0, sin(PITCH), cos(PITCH)).rotated(Vector3.UP, yaw) * zoom
 	# the card covers the lower edge, so the middle of what is left is the middle
 	var high := get_viewport().get_visible_rect().size.y
@@ -607,6 +659,17 @@ func on_screen(id: String) -> Vector2:
 		return Vector2.INF
 	var on := camera.unproject_position(p)
 	return on if get_viewport().get_visible_rect().has_point(on) else Vector2.INF
+
+
+## Where words may not lie: on whoever one is, and on the infected in sight, dangers first of all.
+func keep_clear() -> Dictionary:
+	var out := {}
+	for id in _figures:
+		var f: Dictionary = _figures[id]
+		if id == me_id or f.live and f.kind == "infected" and f.state != "dead":
+			var low := camera.unproject_position(f.fig.position)
+			out[id] = Rect2(low, Vector2.ZERO).expand(camera.unproject_position(f.fig.top())).grow(6.0)
+	return out
 
 
 ## What a window in the picture should leave free: [Rect2, how bad it is to cover it].
@@ -685,7 +748,7 @@ func _at_somebody(id: String, f: Dictionary) -> Dictionary:
 		"car":
 			hit.label = str(e.get("name", "Car"))
 			hit.verb = "ride"
-			hit.say = "Get in: " + hit.label
+			hit.say = ("Something is missing: " if e.get("lacks", false) else "Get in: ") + hit.label
 		_:
 			hit.label = str(e.get("name", ""))
 			hit.say = hit.label		# one walks up to them. "talk" is for when the rules know a click for it
@@ -705,6 +768,8 @@ func _is_plain(at: Vector2) -> bool:
 
 
 func let_go() -> void:
+	if night != null:
+		night.let_go()
 	sight.let_go()
 
 

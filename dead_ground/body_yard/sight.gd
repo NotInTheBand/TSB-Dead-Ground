@@ -15,6 +15,8 @@ var wide := 1.75
 var far := 32.0
 var near := 3.0
 
+var night				# night.gd, or null by day
+
 var _still: Array = []		# what never moves: [a, b]
 var _doors := {}			# id: [a, b, open]
 var _all: Array[Dictionary] = []	# for each pair: {at, facing, wide, far, near, rays, was, home, walls}, as they are drawn
@@ -41,7 +43,7 @@ func setup(scene: Dictionary, host: Node, haze: float) -> void:
 	for n in MOST:
 		var rays := PackedFloat32Array()
 		rays.resize(ROUND)
-		_all.append({"at": Vector2.ZERO, "facing": 0.0, "wide": wide, "far": 0.5, "near": 0.1, "rays": rays, "was": [], "home": Vector2.INF, "walls": []})
+		_all.append({"at": Vector2.ZERO, "facing": 0.0, "wide": wide, "far": 0.5, "most": 0.5, "near": 0.1, "rays": rays, "was": [], "home": Vector2.INF, "walls": []})
 	var s: Array = scene.size
 	_size = Rect2(s[0], s[1], s[2] - s[0], s[3] - s[1]).grow(4.0)
 	_find_still(scene)
@@ -81,6 +83,8 @@ func door(id: String, open: bool) -> void:
 		_doors[id][2] = open
 		for e in _all:
 			e.was = []
+		if night != null:
+			night.cast_anew(_doors[id][0])
 
 
 ## `others`: [{at, facing, wide, far, near}] of everybody else who sees for this player.
@@ -91,7 +95,7 @@ func look(new_at: Vector2, new_facing: float, sight: Dictionary, haze: float, ot
 	far = maxf(sight.get("far", far), 0.5)
 	near = sight.get("near", near)
 	_count = mini(1 + others.size(), MOST)
-	var fresh := _take(0, {"at": at, "facing": facing, "wide": wide, "far": far, "near": near})
+	var fresh := _take(0, {"at": at, "facing": facing, "wide": wide, "far": far, "near": near, "most": sight.get("most", far)})
 	# the others take turns when all of them walk. Their place and their walls always go together, so nothing tears
 	var left := CASTS - 1
 	for i in _count - 1:
@@ -112,7 +116,7 @@ func look(new_at: Vector2, new_facing: float, sight: Dictionary, haze: float, ot
 		var e: Dictionary = _all[n]
 		rays.append_array(e.rays.to_byte_array())
 		_eyes_image.set_pixel(n, 0, Color(e.at.x, e.at.y, e.facing, e.wide))
-		_eyes_image.set_pixel(n, 1, Color(e.far, e.near, 0.0, 0.0))
+		_eyes_image.set_pixel(n, 1, Color(e.far, e.near, e.most, 0.0))
 	_image.set_data(ROUND, MOST, false, Image.FORMAT_RF, rays)
 	_texture.update(_image)
 	_eyes_texture.update(_eyes_image)
@@ -122,7 +126,7 @@ func look(new_at: Vector2, new_facing: float, sight: Dictionary, haze: float, ot
 
 func _take(n: int, from: Dictionary) -> bool:
 	var e: Dictionary = _all[n]
-	var now := [from.at, from.facing, from.wide, from.far, from.near]
+	var now := [from.at, from.facing, from.wide, from.far, from.near, from.get("most", from.far)]
 	if now == e.was:
 		return false
 	e.was = now
@@ -131,8 +135,9 @@ func _take(n: int, from: Dictionary) -> bool:
 	e.wide = from.wide
 	e.far = maxf(from.far, 0.5)
 	e.near = from.near
-	_cast(e)
-	var r := maxf(e.far, e.near * 1.05)
+	e.most = maxf(e.far, from.get("most", 0.0))		# how far what lies in light is seen
+	cast(e)
+	var r := maxf(e.most, e.near * 1.05)
 	var part := Rect2(e.at - Vector2(r, r), Vector2(r, r) * 2.0)
 	_sheets[n].position = (part.position - _size.position) / _size.size * Vector2(_view.size)
 	_sheets[n].size = part.size / _size.size * Vector2(_view.size)
@@ -146,7 +151,7 @@ func has(p: Vector2, behind := 0.3) -> bool:
 		var e: Dictionary = _all[n]
 		var v: Vector2 = p - e.at
 		var d := v.length()
-		if d > e.near and (d > e.far or absf(angle_difference(v.angle(), e.facing)) > e.wide * 0.5):
+		if d > e.near and (d > e.far and (d > e.most or night == null or not night.is_lit(p)) or absf(angle_difference(v.angle(), e.facing)) > e.wide * 0.5):
 			continue
 		var i := int(fposmod(v.angle(), TAU) / TAU * ROUND) % ROUND
 		if d <= 1.0 / maxf(e.rays[i], 0.001) + behind:
@@ -154,10 +159,15 @@ func has(p: Vector2, behind := 0.3) -> bool:
 	return false
 
 
+## The rays of one's own eyes, for the torch in the same hand.
+func own_rays() -> PackedFloat32Array:
+	return _all[0].rays
+
+
 ## Could anybody see something in there? Asked first, because it costs little.
 func may_reach(r: Rect2) -> bool:
 	for n in _count:
-		if r.grow(_all[n].far).has_point(_all[n].at):
+		if r.grow(_all[n].most).has_point(_all[n].at):
 			return true
 	return false
 
@@ -194,11 +204,11 @@ func _v(a: Array) -> Vector2:
 
 ## Each wall is laid over the directions it covers. 1 / distance along a straight wall is a plain sum of sine and
 ## cosine, so the card can fill in between two directions without steps.
-func _cast(e: Dictionary) -> void:
+func cast(e: Dictionary) -> void:
 	var from: Vector2 = e.at
-	if from.distance_to(e.home) > AROUND or e.get("home_far", 0.0) < e.far:
+	if from.distance_to(e.home) > AROUND or e.get("home_far", 0.0) < e.most:
 		e.home = from
-		e.home_far = e.far + 2.0
+		e.home_far = e.most + 2.0
 		e.walls = _still.filter(func(s): return Geometry2D.get_closest_point_to_segment(from, s[0], s[1]).distance_to(from) < e.home_far + AROUND)
 	var rays: PackedFloat32Array = e.rays
 	rays.fill(1.0 / 60.0)
@@ -217,11 +227,11 @@ func _lay(rays: PackedFloat32Array, e: Dictionary, a: Vector2, b: Vector2) -> vo
 		return
 	n /= l
 	var off := n.dot(a)
-	if absf(off) > e.far:
+	if absf(off) > e.most:
 		return
 	var t := clampf(-a.dot(line) / (l * l), 0.0, 1.0)
 	var close := (a + line * t).length()
-	if close > e.far:
+	if close > e.most:
 		return
 	if absf(off) < 0.01:
 		off = 0.01 if off >= 0.0 else -0.01

@@ -377,8 +377,9 @@ func show(fresh: bool) -> void:
 			people.append([look.place(heard.get("at")), clampf(look.num(heard, "off", 5.0), 1.0, 60.0), snappedf(clampf(1.0 - look.num(heard, "age") / 20.0, 0.25, 1.0), 0.05), state])
 		else:
 			people.append(null)
+	var own: Array = s.men().map(func(o) -> Array: return [look.place(o.get("at")).snappedf(0.2), look.text(o, "is") == "down"]).filter(func(o) -> bool: return o[0].is_finite())
 	var now := [at.snappedf(0.1), snappedf(facing, 0.02), off, people, down, look.dict(s.me, "sight"), look.dict(s.me, "car").is_empty(),
-		eyes.map(func(e): return [e[1].snappedf(0.2), snappedf(e[2], 0.04), e[3], e[4]])]
+		eyes.map(func(e): return [e[1].snappedf(0.2), snappedf(e[2], 0.04), e[3], e[4]]), own, look.place(s.goal().get("at"))]
 	if not fresh and now == _last:
 		return
 	if _last.is_empty() or _last[4] != down or fresh:
@@ -452,6 +453,16 @@ func _draw_signs() -> void:
 		_fan(there, e[1], e[2], e[3], 0.7)
 		signs.draw_circle(there, 3.6 * u, dark)
 		signs.draw_circle(there, 2.4 * u, pale)
+	var goal: Vector2 = _last[9]
+	if goal.is_finite():
+		var there := (off + _to(goal)).clamp(Vector2(10, 10) * u, Vector2(side, side) - Vector2(10, 10) * u)
+		var flag = look.picture("goal-mark", 20 * u / 32.0)
+		if flag != null:
+			signs.draw_texture_rect(flag, Rect2(there - Vector2(10, 10) * u, Vector2(20, 20) * u), false)
+	for o in _last[8]:                      # one's hired men: small white dots
+		var there: Vector2 = (off + _to(o[0])).clamp(Vector2(5, 5) * u, Vector2(side, side) - Vector2(5, 5) * u)
+		signs.draw_circle(there, 5.2 * u, dark)
+		signs.draw_circle(there, 3.6 * u, look.DOWN if o[1] else Color.WHITE)
 	for i in mini(3, _last[3].size()):
 		var f = _last[3][i]
 		if f == null:

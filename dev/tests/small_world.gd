@@ -65,6 +65,10 @@ func put(id: String, at_: Vector2, side: String) -> void:
 
 ## ---- What the rules ask
 
+func lv(what: String):
+	return {"posts": 1.0, "mercy": 0.0}.get(what)		# as on hard
+
+
 func roll() -> float:
 	return dice.randf()
 

@@ -12,7 +12,7 @@ var w
 var d := {}  ## data/posts.json
 var posts := {}  ## data of the scene: id -> {side, at, men, begins, fights, minds, lines}
 ## post -> {trust, is: "" | "calls" | "warned", since, who, answered, next, ended, seen_last, dead}
-const CLOTH_FAR := 120.0         # metres to a post from which a white cloth is worth holding up
+const CLOTH_FAR := 70.0         # metres to a post from which a white cloth is worth holding up
 
 var m := {}
 var cloths := {}  ## hero -> since when it is up. The world keeps the weapon of whoever is in here on their back.
@@ -53,6 +53,10 @@ func seen(id: String) -> Array:
 			if w.is_up(man) and w.sees(man, w.look(man), who, d.sees, 200.0):
 				out.append(who)
 				break
+	# whoever walks beside somebody who is seen is seen, too: at night only one of them carries the light
+	for who in w.party():
+		if not who in out and out.any(func(o): return w.at(o).distance_to(w.at(who)) < 7.0) and not w.wall_between(_middle(id), w.at(who)):
+			out.append(who)
 	return out
 
 
@@ -142,6 +146,8 @@ func wish(hero: String, what: Dictionary) -> bool:
 			"truth":
 				_say(id, "truth")
 				_hold(id)
+				if _fights(id) != "" and not m[_fights(id)].get("held", false):
+					w.tell("heard_truth", {"post": id, "to": hero})
 			"man_shouts":
 				w.noise(w.at(offer.man), d.shout, "shout", offer.man)
 				_say(id, "man_shouts", offer.man)
@@ -149,6 +155,7 @@ func wish(hero: String, what: Dictionary) -> bool:
 			"answer":
 				m[id].talk = {"who": hero, "left": d.talk.seconds, "far": w.at(hero).distance_to(_middle(id))}
 				_say(id, "answer", hero)
+				w.tell("listens", {"post": id, "to": hero})
 			_:
 				m[id].answered.append(offer.do)
 				_say(id, offer.do, offer.get("man", hero))
@@ -213,6 +220,8 @@ func _talk(id: String, now: Dictionary, dt: float) -> void:
 	var far: float = w.at(hero).distance_to(_middle(id))
 	if not w.is_up(hero) or hero not in now.get("sees", []) or far < minf(now.talk.far - 3.0, d.talk.keeps) or stance(id) == "open":
 		now.erase("talk")
+		if w.is_up(hero) and stance(id) != "open":
+			w.tell("listens_no_more", {"post": id, "to": hero})
 		return
 	if w.pace(hero) > 0.3:
 		return
@@ -324,8 +333,13 @@ func _meet(id: String, now: Dictionary, men: Array) -> void:
 
 
 ## The infected first, then those they fight, then a party they hold for enemies: only after a warning, and never who goes away.
+## Whoever has just been brought down by them and gets up again is left alone for a while (`mercy`, by level).
 func _shoot(id: String, now: Dictionary, men: Array) -> void:
 	var other := _fights(id)
+	var party: Array = w.party()
+	for who in party:
+		if not w.is_up(who):
+			now.get_or_add("fallen", {})[who] = w.time
 	for man in men:
 		if w.time < float(now.next.get(man, 0.0)):
 			continue
@@ -337,7 +351,7 @@ func _shoot(id: String, now: Dictionary, men: Array) -> void:
 			if not w.wall_between(at, w.at(foe)) and (target == "" or at.distance_to(w.at(foe)) < at.distance_to(w.at(target))):
 				target = foe
 		if target == "" and now.is == "warned" and stance(id) == "hostile" and w.time - now.since > 4.0 and not now.has("talk"):
-			var near: Array = now.get("sees", []).filter(func(who): return w.is_up(who) and w.at(who).distance_to(_middle(id)) < d.calls_at and not _goes_away(id, who))
+			var near: Array = now.get("sees", []).filter(func(who): return w.is_up(who) and not cloths.has(who) and w.at(who).distance_to(_middle(id)) < d.calls_at and not _goes_away(id, who) and w.time - float(now.get("fallen", {}).get(who, -INF)) > w.lv("mercy"))
 			var others: Array = near.filter(func(who): return w.side(who) != posts[id].side)
 			target = _nearest(others if not others.is_empty() else near, at)
 		if target == "" and other != "" and not now.has("truce") and not now.get("held", false):
@@ -352,7 +366,7 @@ func _shoot(id: String, now: Dictionary, men: Array) -> void:
 			w.noise(at, d.loud, "shot", man)
 			w.tell("post_shoots", {"post": id, "man": man, "at": target})
 			if w.roll() < hits:
-				w.harm(target, d.damage if not w.is_foe(target) else 45.0, man)
+				w.harm(target, 45.0 if w.is_foe(target) else d.damage * (w.lv("posts") if target in party else 1.0), man)
 
 
 func _brings_others(id: String) -> bool:

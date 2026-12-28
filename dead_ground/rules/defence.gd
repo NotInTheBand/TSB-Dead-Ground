@@ -12,6 +12,8 @@ extends RefCounted
 ## Soldiers, refugees and cars belong to the crew, refugees.gd and the town. All of ours lies in w.s.defence, as plain data.
 
 const KIND := "defence"
+const POCKET := 16		# rounds for one's own pistol, each time
+const ENOUGH := 80		# whoever has so many is offered no more
 const REACH := 2.4               # metres, to do something here
 const CLOSE := 4.5               # so near nobody waits for an order any more
 
@@ -20,11 +22,13 @@ var crew
 var d := {}
 var words := {}
 
+var errand
 var _w
 
 
 func setup(w, town_, crew_) -> void:
 	_w = w
+	errand = w.lib.of("rules/errand")
 	town = town_
 	crew = crew_
 	d = w.scene.defence
@@ -37,7 +41,7 @@ func setup(w, town_, crew_) -> void:
 		for id in d.sides[name].get("men", []):
 			rounds[id] = int(int(d.get("rounds", 14)) * _level("rounds"))
 	w.s.defence = {"sides": sides, "boxes": int(d.get("boxes", {}).get("many", 0)), "carries": {}, "doing": {}, "rounds": rounds, "hold": false, "shots": 0, "horn": false, "beep": 0.0,
-		"medic": {"is": "", "to": "", "told": false, "saw": {}, "gap": 0}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}, "cranked": 0.0}
+		"medic": {"is": "", "to": "", "told": false, "saw": {}, "gap": 0}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}, "cranked": 0.0, "errands": {}}
 	w.saved.defence = w.s.defence.duplicate(true)      # the world made its first copy before we were there
 	crew.may_fire = _may_fire
 	w.guests.append(self)
@@ -78,6 +82,9 @@ func tick(w, dt: float) -> void:
 		_press()
 	for id in m.runs.keys():
 		_run(m, id)
+	for h in w.s.heroes.values():
+		if errand.due(m.errands, h):
+			wish(w, h, {"do": "use", "target": KIND})
 
 
 # ---------------------------------------------------------------- what players do here
@@ -117,6 +124,7 @@ func _done(m: Dictionary, h: Dictionary, how: String) -> void:
 			if m.boxes > 0 and not m.carries.has(h.id):
 				m.boxes -= 1
 				m.carries[h.id] = true
+				_pocket(h, POCKET)
 		"leave":
 			var side: Dictionary = m.sides[part[1]]
 			if m.carries.erase(h.id):
@@ -127,11 +135,10 @@ func _done(m: Dictionary, h: Dictionary, how: String) -> void:
 				_w.noise.make(_w, "door", h.at, 6.0, h.id)
 		"rounds":
 			var side: Dictionary = m.sides[part[1]]
-			var n := mini(16, side.left)
+			var n := mini(POCKET, side.left)
 			if n > 0:
 				side.left -= n
-				_w.things.give(_w, h, "pistol_rounds", n)
-				_w.tell(h.id, {"kind": "found", "thing": "pistol_rounds", "count": n})
+				_pocket(h, n)
 		"crank":
 			_w.light.switch(_w, d.crank["from"], true)
 			m.cranked = float(d.crank.gives)
@@ -141,6 +148,63 @@ func _done(m: Dictionary, h: Dictionary, how: String) -> void:
 			if not m.medic.told:
 				m.medic.told = true
 				_w.course.do(_w, [{"talk": "tell_marsh", "at": _w.plain(crew.world.at(d.medic.tells)), "hear": 25}], h.id)
+
+
+## Whoever opens a box fills their own pockets first.
+func _pocket(h: Dictionary, n: int) -> void:
+	var taken: int = n - _w.things.give(_w, h, "pistol_rounds", n)
+	if taken > 0:
+		_w.tell(h.id, {"kind": "found", "thing": "pistol_rounds", "count": taken})
+
+
+## Whoever has a pistol and nothing left to shoot with is told where there is more: at a box that somebody has brought, or
+## where the others are. And whoever has a box in the hands, where it is needed.
+func own_goals(h: Dictionary) -> Array:
+	var m: Dictionary = _w.s.defence
+	if not d.has("boxes") or h.state != "up":
+		return []
+	var out := []
+	# once they come, every open side is worth a word
+	for name in _to_shut(m):
+		# beside it, on our side: whoever stands at the mark mustn't stand in the way
+		var door: Dictionary = _w.s.doors[d.sides[name].door]
+		out.append({"id": "shut_" + name, "text": words.get("goals", {}).get("shut", ""), "done": false, "at": _w.plain(door.at.move_toward(_w.from_plain(d.sides[name].box), 2.2))})
+	if m.horn and words.get("goals", {}).has("horn"):
+		out.append({"id": "horn", "text": words.goals.horn, "done": false, "at": _w.plain(_w.from_plain(d.horn.at))})
+	return out + _box_goal(h, m)
+
+
+## The sides whose gate stands open although they are coming.
+func _to_shut(m: Dictionary) -> Array:
+	if not m.press or m.medic.is == "goes" or _w.s.flags.has("east"):
+		return []
+	return d.sides.keys().filter(func(name):
+		var door = _w.s.doors.get(d.sides[name].get("door", ""))
+		return door != null and door.open and not door.broken and door.kind == "gate")
+
+
+func _box_goal(h: Dictionary, m: Dictionary) -> Array:
+	var to = null
+	var least := INF
+	var carries: bool = m.carries.has(h.id)
+	if not carries and (not _is_out(h) or m.boxes == 0 and m.sides.values().all(func(s): return s.left <= 0)):
+		return []
+	for name in d.sides:
+		if d.sides[name].has("box") and (not m.sides[name].box if carries else m.sides[name].left > 0):
+			var far: float = h.at.distance_to(_w.from_plain(d.sides[name].box))
+			if far < least:
+				least = far
+				to = d.sides[name].box
+	if not carries and to == null:
+		to = d.boxes.at
+	if to == null:
+		return []
+	return [{"id": "box" if carries else "rounds", "text": words.get("goals", {}).get("box" if carries else "rounds", ""), "done": false, "at": [float(to[0]), float(to[1])]}]
+
+
+func _is_out(h: Dictionary) -> bool:
+	var guns := [h.weapon, h.other].filter(func(g): return str(g.get("id", "")).begins_with("pistol"))
+	return not guns.is_empty() and guns.all(func(g): return int(g.get("rounds", 0)) == 0) and _w.things.has(h, "pistol_rounds") == 0
 
 
 func _offers(h: Dictionary) -> Array:
@@ -153,7 +217,7 @@ func _offers(h: Dictionary) -> Array:
 		if d.sides[name].has("box") and _near(h, d.sides[name].box):
 			if m.carries.has(h.id):
 				out.append(_verb("leave " + name, 1.0))
-			elif m.sides[name].left > 0:
+			elif m.sides[name].left > 0 and _w.things.has(h, "pistol_rounds") < ENOUGH:
 				out.append(_verb("rounds " + name, 1.5))
 	if d.has("crank") and _w.s.dark.has(d.crank["from"]) and _near(h, d.crank.at):
 		out.append(_verb("crank", float(d.crank.seconds)))
@@ -179,7 +243,39 @@ func at_hand(_w2, h: Dictionary):
 	return null if all.is_empty() else {"target": KIND, "label": words.get("at", {}).get(all[0].how.get_slice(" ", 0), ""), "verbs": all}
 
 
+## What a right click can mean here.
+func _things(h: Dictionary) -> Array:
+	var m: Dictionary = _w.s.defence
+	var out := []
+	if d.has("boxes") and m.boxes > 0 and not m.carries.has(h.id):
+		out.append([_w.from_plain(d.boxes.at), 3.0])		# the pile lies beside where one stands
+	for name in d.sides:
+		if d.sides[name].has("box") and (m.carries.has(h.id) or m.sides[name].left > 0 and _w.things.has(h, "pistol_rounds") < POCKET):
+			out.append(_w.from_plain(d.sides[name].box))
+	if d.has("crank") and _w.s.dark.has(d.crank["from"]):
+		out.append(_w.from_plain(d.crank.at))
+	if m.horn:
+		out.append(_w.from_plain(d.horn.at))
+	if d.has("medic") and m.medic.saw.has(h.id) and not m.medic.told and m.medic.is == "back" and crew.world.is_up(d.medic.tells):
+		out.append(crew.world.at(d.medic.tells))
+	return out
+
+
 func wish(w, h: Dictionary, what: Dictionary):
+	if what.get("do", "") == "go" and h.state == "up" and h.get("car", "") == "":
+		# a gate of wire is thin: a click near one that has to be shut means it
+		for name in _to_shut(w.s.defence):
+			var door: Dictionary = w.s.doors[d.sides[name].door]
+			var to: Vector2 = what.get("at", Vector2.INF)
+			if h.doors.has(d.sides[name].door) and to.is_finite() and to.distance_to(Geometry2D.get_closest_point_to_segment(to, door.from, door.to)) < 1.6 and h.at.distance_to(door.at) < 25.0:
+				return w.hero.wish(w, h, {"do": "use", "target": d.sides[name].door, "how": "close", "run": what.get("run", false)})
+	if what.get("do", "") == "use" and what.get("how", "") in ["", "open"] and w.s.defence.press and not w.s.flags.has("east"):
+		# a click from afar on the sign of a shut gate goes there. Only whoever stands at it opens it, while they come
+		for name in d.sides:
+			var door = w.s.doors.get(d.sides[name].get("door", ""))
+			if door != null and what.get("target", "") == d.sides[name].door and not door.open and h.at.distance_to(door.at) > 7.0:
+				return w.hero.wish(w, h, {"do": "go", "at": d.sides[name].box, "run": what.get("run", false)})
+	errand.note(w.s.defence.errands, h, what, _things(h) if what.get("do", "") == "go" else [])
 	if what.get("do", "") != "use" or what.get("target", "") != KIND:
 		return null
 	if h.state != "up":
@@ -197,11 +293,30 @@ func wish(w, h: Dictionary, what: Dictionary):
 func me(w, h: Dictionary) -> Dictionary:
 	var m: Dictionary = w.s.defence
 	var out := {"post": {"boxes": m.boxes, "sides": {}}}
+	if m.horn:
+		out.post.horn = true
+	# who comes running out of the dark isn't always one of them
+	if _w.s.has("refugees"):
+		var friends := {}
+		for id in d.get("runs", []):		# the Russians, once they come
+			if crew.world.men.has(id) and _w.s.flags.has("east") and not _w.s.flags.has("held"):
+				friends[id] = crew.world.at(id)
+		for id in friends:
+			if _w.sight.is_in_sight(w, h, friends[id]) and out.post.get("run", []).size() < 6 and not out.post.get("run", []).any(func(o): return _w.from_plain(o).distance_to(friends[id]) < 5.0):
+				out.post.get_or_add("run", []).append(_w.plain(friends[id]))
+		for id in _w.s.refugees.who:
+			var p = town.people.by_id.get(id) if _w.s.refugees.who[id].is in ["comes", "waits", "round"] else null
+			if p != null and _w.sight.is_in_sight(w, h, p.at) and not out.post.get("flee", []).any(func(o): return _w.from_plain(o).distance_to(p.at) < 5.0):
+				out.post.get_or_add("flee", []).append(_w.plain(p.at))
 	for name in m.sides:
 		out.post.sides[name] = m.sides[name].left if m.sides[name].box else -1
 	if m.carries.has(h.id):
 		out.hands = "rounds"
 	return out
+
+
+func carried(hero: String) -> String:
+	return "rounds" if _w.s.defence.carries.has(hero) else ""
 
 
 # ---------------------------------------------------------------- the soldiers
@@ -213,6 +328,10 @@ func _may_fire(id: String, foe: String) -> bool:
 		if _w.count.shots == m.shots and not _is_close(foe):
 			return false
 		m.hold = false
+	# nobody shoots past one of us from behind: whoever is at a player's throat is the player's own
+	var there: Vector2 = _w.s.infected[foe].at
+	if not crew.world.at(id).distance_to(there) < 6.0 and _w.s.heroes.values().any(func(h): return h.state in ["up", "grabbed"] and h.at.distance_to(there) < 4.0):
+		return false
 	if not m.rounds.has(id):
 		return true
 	if m.rounds[id] <= 0:
@@ -413,7 +532,9 @@ func do(w, e: Dictionary, _who: String) -> bool:
 			w.infected.add(w, {"id": one.id, "kind": one.get("kind", "stander"), "at": one.at, "facing": float(one.get("facing", 0.0)), "look": one.get("look", {}), "lying": one.get("lying", false)})
 			if one.has("to"):
 				w.infected.wake(w, w.s.infected[one.id])
-				w.s.infected[one.id].place = w.from_plain(one.to)
+				var up: Array = w.on_their_feet()		# "player": whoever is nearest just then
+				up.sort_custom(func(a, b): return a.at.distance_squared_to(w.from_plain(one.at)) < b.at.distance_squared_to(w.from_plain(one.at)))
+				w.s.infected[one.id].place = w.from_plain(one.to) if one.to is Array else up[0].at if not up.is_empty() else w.s.infected[one.id].at
 	elif e.has("rides"):
 		town.traffic.ride(e.id, e.rides, w.from_plain(e.from), w.from_plain(e.to), float(e.speed))
 		m.ram = {"car": e.id, "to": e.to, "breaks": e.get("breaks", ""), "hit": {}}
@@ -437,7 +558,7 @@ func do(w, e: Dictionary, _who: String) -> bool:
 
 
 ## `when`: "left": at most so many infected are on their feet and nobody is still to come, "fallen": [ids], "near": [infected id, [x, z], metres],
-## "sounds": whether the horn does, "side": [name, "open"], "rode": the car that has come to a stop
+## "sounds": whether the horn does, "side": [name, "open"], "rode": the car that has come to a stop, "boxes_out": true once each box lies at a side or was used up on the way
 func when(w, k: String, v):
 	match k:
 		"left":
@@ -449,6 +570,8 @@ func when(w, k: String, v):
 			return i != null and i.state != "dead" and i.at.distance_to(w.from_plain(v[1])) < float(v[2])
 		"sounds":
 			return w.s.defence.horn == v
+		"boxes_out":
+			return (w.s.defence.boxes == 0 and w.s.defence.carries.is_empty()) == v
 		"rode":
 			return w.s.defence.rode.has(v)
 		"side":

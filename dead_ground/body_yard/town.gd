@@ -6,21 +6,34 @@ const THICK := 0.28			# of a house's wall
 const SILL := 0.9
 const LINTEL := 2.1
 const LOW_CUT := 1.22			# how much of a house stays when it is opened
-const PLASTERS := [Color("#9c8762"), Color("#768884"), Color("#8f8b79"), Color("#8f7764"), Color("#7f876c")]
+const PLASTERS := [Color("#ab9156"), Color("#6f8f8c"), Color("#9d9781"), Color("#a07c60"), Color("#7f8c69"), Color("#a8895f"), Color("#7b8a9a")]
+const WOODS := [Color("#6e5a44"), Color("#5f7a72"), Color("#7b6a4a"), Color("#5a6f82"), Color("#7a5546")]
+const BARE := ["tree", "wire", "sheet_body", "field_kitchen"]		# no more snow than their models have
+const CAMP := [Color("#66705a"), Color("#6f6b58"), Color("#5c675f")]		# barracks
+const TRIMS := [Color("#b9b4a3"), Color("#a8b3b0"), Color("#c2b48f"), Color("#8fa3a0")]
 const BRICKS := [Color("#6d4b3f"), Color("#735846"), Color("#614a43")]
-const ROOFS := [Color("#7d4030"), Color("#6b4436"), Color("#5d6360"), Color("#70675c")]
+# what lies under the snow, and its colour
+const ROOFS := [[10, Color("#8a4430")], [10, Color("#74402f")], [12, Color("#6f6d66")], [11, Color("#55625d")], [10, Color("#7d4a33")], [11, Color("#6d4a3c")]]
 
 var lib
 var K
+var _pile := {}				# the prop whose boxes are counted
+var _boxes := []
+var _post_now := {}
+var _scene_sides := {}		# side of a post -> where its box is put
 var houses := {}		# id: {rect, top, parts: [MeshInstance3D], cut, open, enter, roof}
 var doors := {}			# id: {node, open, at, wide, swing, kind, now}
 var lamps := {}			# house -> its lights
 var _houses := []
+var _lights := []
 var fires := []			# [light, strength, seed] that flicker
+var panes := {}			# light -> the window that shines while it burns
+var smoke := []			# [node, house] over chimneys where somebody heats
 var goes := {}			# spot -> what stands there until somebody takes it
 var props := {}			# id: node
 var big := []			# what hides itself: {node, at, points, most, reach}
 
+var night := false		# then night.gd has all the light, and nothing shines on what is only remembered
 var beyond				# body_yard/beyond.gd: the land behind the last wall
 
 var _dice := RandomNumberGenerator.new()
@@ -34,7 +47,12 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 	_stuff.K = K
 	_stuff.camp = lib.of("body_yard/camp").new()
 	_stuff.camp.K = K
+	_stuff.vehicles = lib.of("body_yard/vehicles").of(lib)
+	_stuff.vehicles.ready_for(scene)
+	_stuff.things = lib.of("body_yard/things").of(lib)
+	_lights = scene.get("lights", [])
 	_dice.seed = hash(scene.id)
+	night = scene.get("light", {}).get("night", false)
 	_noise()
 	beyond = lib.of("body_yard/beyond").new()
 	beyond.make(self, scene, K, _stuff)
@@ -56,6 +74,9 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 			m.position = Vector3(x.at[0], 0.03, x.at[1])
 			goes[x.id] = m
 	_trees(scene)
+	for side in scene.get("defence", {}).get("sides", {}):
+		if scene.defence.sides[side].has("box"):
+			_scene_sides[side] = scene.defence.sides[side].box
 
 
 # ------------------------------------------------------------------ the ground
@@ -77,19 +98,72 @@ func _noise() -> void:
 	im.generate_mipmaps()
 	rubble = ImageTexture.create_from_image(im)
 	RenderingServer.global_shader_parameter_set("rubble", rubble)
+	if snow == null:
+		snow = _drifts()
 
 var rubble: ImageTexture
+static var snow: ImageTexture		# the same everywhere, so it's made once
+
+
+## How snow lies: its slope to the east and to the south (0.5 is flat), its height, and the grain of its surface.
+func _drifts() -> ImageTexture:
+	const N := 256
+	var high := FastNoiseLite.new()
+	high.seed = 31
+	high.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	high.frequency = 0.022
+	high.fractal_octaves = 3
+	high.fractal_gain = 0.42
+	var h := high.get_seamless_image(N, N).get_data()
+	high.seed = 32
+	high.frequency = 0.3
+	var g := high.get_seamless_image(N, N).get_data()
+	var all := PackedByteArray()
+	all.resize(N * N * 4)
+	for y in N:
+		for x in N:
+			var i := y * N + x
+			# over a few points, because a picture has only 256 heights
+			var east := h[y * N + (x + 3) % N] - h[y * N + (x + N - 3) % N]
+			var south := h[((y + 3) % N) * N + x] - h[((y + N - 3) % N) * N + x]
+			all[i * 4] = clampi(128 + east * 2, 0, 255)
+			all[i * 4 + 1] = clampi(128 + south * 2, 0, 255)
+			all[i * 4 + 2] = h[i]
+			all[i * 4 + 3] = g[i]
+	var im := Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, all)
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
 
 
 const KINDS := {
 	"road": [0, Color("#4d4f4e")], "pavement": [1, Color("#686760")], "grass": [2, Color("#5c5c40")],
 	"yard": [3, Color("#6a5f50")], "floor": [4, Color("#7a5f45")], "tiles": [5, Color("#6f6d63")], "waste": [6, Color("#4c4c3a")],
+	"ice": [7, Color("#5f6a72")],
 }
+var _roads: Array[Rect2] = []
+var _worn: Array[Vector4] = []		# where the snow is trodden down: x, z, how wide, how much
 
 
 func _ground(scene: Dictionary) -> void:
 	var s: Array = scene.size
 	_plate("waste", [s[0] - 60.0, s[1] - 60.0, s[2] - s[0] + 120.0, s[3] - s[1] + 120.0], -0.02)
+	_roads.clear()
+	_worn.clear()
+	for g in scene.get("ground", []):
+		if g.kind == "road":
+			_roads.append(Rect2(g.rect[0], g.rect[1], g.rect[2], g.rect[3]))
+	for d in scene.get("doors", []):
+		_worn.append(Vector4((d.from[0] + d.to[0]) * 0.5, (d.from[1] + d.to[1]) * 0.5, 4.2 if d.get("kind", "") == "gate" else 3.2, 0.9))
+	for p in scene.get("props", []):
+		if p.get("kind", "") in ["stove", "field_kitchen"]:		# where people stand and wait
+			_worn.append(Vector4(p.at[0], p.at[1], 4.4, 0.8))
+		elif p.get("kind", "") == "tent":
+			_worn.append(Vector4(p.at[0], p.at[1] + p.size[1] * 0.5, 3.4, 0.7))
+	for b in scene.get("buildings", []):
+		if not b.get("enter", false) and b.get("look", "") != "shed":
+			# in front of the painted doors, see _blind_sides
+			var west: bool = b.rect[0] + b.rect[2] * 0.5 > 0.0
+			_worn.append(Vector4(b.rect[0] - 0.8 if west else b.rect[0] + b.rect[2] + 0.8, b.rect[1] + b.rect[3] * 0.5, 2.6, 0.8))
 	var up := 0.0
 	for g in scene.get("ground", []):
 		_plate(g.kind, g.rect, up)
@@ -114,75 +188,406 @@ func _plate(kind: String, r: Array, y: float, inside := false) -> void:
 	paint.set_shader_parameter("beyond", beyond.picture)
 	paint.set_shader_parameter("beyond_area", Vector4(beyond.area.position.x, beyond.area.position.y, beyond.area.size.x, beyond.area.size.y))
 	paint.set_shader_parameter("box", Vector4(r[0], r[1], r[2], r[3]))
+	if not inside:
+		paint.set_shader_parameter("snow", snow)
+		_near(paint, kind, Rect2(r[0], r[1], r[2], r[3]))
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
 
+## What lies beside a piece of ground and leaves its marks on it.
+func _near(paint: ShaderMaterial, kind: String, r: Rect2) -> void:
+	if kind in ["grass", "waste", "ice"]:
+		return
+	var roads := PackedVector4Array()
+	for o in _roads:
+		if roads.size() < 6 and not (kind == "road" and o == r) and o.grow(0.3).intersects(r):
+			roads.append(Vector4(o.position.x, o.position.y, o.size.x, o.size.y))
+	var worn := PackedVector4Array()
+	for w in _worn:
+		if worn.size() < 12 and r.grow(w.z).has_point(Vector2(w.x, w.y)):
+			worn.append(w)
+	paint.set_shader_parameter("roads_n", roads.size())
+	paint.set_shader_parameter("worn_n", worn.size())
+	roads.resize(6)
+	worn.resize(12)
+	paint.set_shader_parameter("roads", roads)
+	paint.set_shader_parameter("worn", worn)
+
+
 # ------------------------------------------------------------------ houses
+
+## What a house is made of, always the same for the same one. The data may say it; most of it comes from its name.
+func _style(b: Dictionary, scene: Dictionary) -> Dictionary:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(str(b.id) + "looks")
+	for i in 3:
+		dice.randf()
+	var look: String = b.get("look", "")
+	var camp: bool = look == "" and str(scene.id).begins_with("echo")
+	var out := {"dice": dice, "look": look, "pattern": K.PLASTER, "colour": PLASTERS[dice.randi() % PLASTERS.size()], "trim": TRIMS[dice.randi() % TRIMS.size()],
+		"under": ROOFS[dice.randi() % ROOFS.size()], "shape": ["gable", "half", "hip", "gable", "half"][dice.randi() % 5], "steep": 0.27, "camp": camp, "flat": false, "wood": false, "bare": dice.randf_range(0.2, 0.46)}
+	if look == "":
+		look = "barracks" if camp else ["plaster", "wood", "plaster", "brick", "flat", "plaster", "wood"][dice.randi() % 7]
+	match look:
+		"brick":
+			out.pattern = K.BRICK
+			out.colour = BRICKS[dice.randi() % BRICKS.size()]
+		"wood":
+			out.pattern = K.LOGS
+			out.colour = WOODS[dice.randi() % WOODS.size()]
+			out.wood = true
+		"flat":
+			out.pattern = K.PANEL
+			out.colour = [Color("#8f897a"), Color("#86897f"), Color("#978a70")][dice.randi() % 3]
+			out.flat = true
+			out.bare = 0.12
+		"barracks":
+			out.pattern = K.BOARDS
+			out.colour = CAMP[dice.randi() % CAMP.size()]
+			out.trim = Color("#8d8a76")
+			out.under = [K.SNOWY_SHEET, Color("#565c55")] if dice.randf() < 0.6 else [K.SNOWY_SLATE, Color("#66665f")]
+			out.shape = "gable"
+			out.steep = 0.17
+		"shed":
+			out.pattern = K.BOARDS
+			out.colour = Color("#7c7466")
+			out.trim = Color("#5b5145")
+			out.under = [K.SNOWY_SHEET, Color("#6d6a62")]
+			out.shape = "gable"
+			out.steep = 0.16
+		"official":
+			out.colour = Color("#a08d56")
+			out.trim = Color("#bdb6a2")
+			out.under = [K.SNOWY_SHEET, Color("#59655f")]
+			out.shape = "hip"
+	return out
+
 
 func _house(b: Dictionary, scene: Dictionary) -> void:
 	var r := Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3])
 	var enter: bool = b.get("enter", false)
 	var high: float = b.get("height", 6.0)
-	var look: String = b.get("look", "plaster")
-	var n: int = absi(hash(b.id))
-	var pattern: int = K.BRICK if look == "brick" else (K.BOARDS if look == "shed" else K.PLASTER)
-	var c: Color = BRICKS[n % BRICKS.size()] if look == "brick" else (Color("#7c7466") if look == "shed" else PLASTERS[n % PLASTERS.size()])
-	if look == "official":
-		c = Color("#988858")
-		high = b.height
-	var trim := Color("#918c7f") if look != "shed" else Color("#5b5145")
+	var how := _style(b, scene)
+	var pattern: int = how.pattern
+	var c: Color = how.colour
+	var trim: Color = how.trim
+	# the snow makes a roof thicker, so what carries it begins lower: the house hides no more of the street than it did
+	var top := high - 0.2
+	var wall_top := top if how.flat else top - 0.09		# under the slope, which begins lower outside
+	var plain: bool = how.look == "shed" or how.camp
 	var k = K.new()
 	var ground_floor := 0.0
 	if enter:
 		ground_floor = 2.8
 		_ground_floor(k, b, r, scene, pattern, c)
 	else:
-		# nobody ever gets in: a shell, dark inside when it is opened for the view
-		k.wall(pattern, r.position, Vector2(r.end.x, r.position.y), 0, high, THICK, c, THICK * 0.5)
-		k.wall(pattern, Vector2(r.position.x, r.end.y), r.end, 0, high, THICK, c, THICK * 0.5)
-		k.wall(pattern, r.position, Vector2(r.position.x, r.end.y), 0, high, THICK, c, -THICK * 0.5)
-		k.wall(pattern, Vector2(r.end.x, r.position.y), r.end, 0, high, THICK, c, -THICK * 0.5)
+		# nobody ever gets in: dark inside when it is opened for the view
 		k.box(K.PLAIN, Vector3(r.get_center().x, LOW_CUT - 0.1, r.get_center().y), Vector3(r.size.x - THICK, 0.05, r.size.y - THICK), Color("#1c1f21"))
-	if enter:
-		k.wall(pattern, r.position, Vector2(r.end.x, r.position.y), ground_floor, high, THICK, c, THICK * 0.5)
-		k.wall(pattern, Vector2(r.position.x, r.end.y), r.end, ground_floor, high, THICK, c, THICK * 0.5)
-		k.wall(pattern, r.position, Vector2(r.position.x, r.end.y), ground_floor, high, THICK, c, -THICK * 0.5)
-		k.wall(pattern, Vector2(r.end.x, r.position.y), r.end, ground_floor, high, THICK, c, -THICK * 0.5)
-	if look != "shed":
-		# a base of stone, a band between the floors, one under the roof
-		for band in [[0.0, 0.42, 0.1, c.darkened(0.45)], [2.95, 3.12, 0.08, trim], [high - 0.22, high, 0.16, trim]]:
-			if enter and band[0] < 0.1:
-				continue
-			var o: float = band[2]
-			var e := r.grow(o * 0.5)
-			for w in [[e.position, Vector2(e.end.x, e.position.y)], [Vector2(e.position.x, e.end.y), e.end], [e.position, Vector2(e.position.x, e.end.y)], [Vector2(e.end.x, e.position.y), e.end]]:
-				k.wall(K.PLASTER, w[0], w[1], band[0], band[1], THICK + o, band[3], (THICK + o) * 0.5)
+	k.wall(pattern, r.position, Vector2(r.end.x, r.position.y), ground_floor, wall_top, THICK, c, THICK * 0.5)
+	k.wall(pattern, Vector2(r.position.x, r.end.y), r.end, ground_floor, wall_top, THICK, c, THICK * 0.5)
+	k.wall(pattern, r.position, Vector2(r.position.x, r.end.y), ground_floor, wall_top, THICK, c, -THICK * 0.5)
+	k.wall(pattern, Vector2(r.end.x, r.position.y), r.end, ground_floor, wall_top, THICK, c, -THICK * 0.5)
+	# a base of stone, a band between the floors, one under the roof
+	var bands := [[0.0, 0.5, 0.12, Color("#4a4843")]]
+	if how.wood:
+		bands.append([top - 0.42, top - 0.14, 0.1, trim.darkened(0.2)])
+	elif how.flat:
+		bands.append([top - 0.12, top + 0.06, 0.12, c.darkened(0.25)])
+	elif not plain:
+		bands.append_array([[2.95, 3.1, 0.08, trim.darkened(0.12)], [top - 0.45, top - 0.19, 0.18, trim.darkened(0.05)]])
+	for band in bands:
+		if enter and band[0] < 0.1:
+			continue
+		var o: float = band[2]
+		var e := r.grow(o * 0.5)
+		for w in [[e.position, Vector2(e.end.x, e.position.y)], [Vector2(e.position.x, e.end.y), e.end], [e.position, Vector2(e.position.x, e.end.y)], [Vector2(e.end.x, e.position.y), e.end]]:
+			k.wall(K.PLASTER if band[0] < 0.1 and not (how.wood or plain) else K.PLAIN, w[0], w[1], band[0], band[1], THICK + o, band[3], (THICK + o) * 0.5)
+	if how.wood or how.camp:		# boards at the corners
+		for p in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+			if not enter:
+				k.box(K.PLAIN, Vector3(p.x, top * 0.5 + 0.12, p.y), Vector3(0.44, top - 0.56, 0.44), trim.darkened(0.15))
 	for w in scene.get("windows", []):
 		if w.get("building", "") == b.id:
-			_window(k, w, r, trim, enter)
-	_blind_sides(k, b, r, scene, trim, high)
+			_window(k, w, r, how, enter)
+	var gaps := _blind_sides(k, b, r, scene, how, top)
+	_entrances(k, r, scene, how, gaps)
+	_foot(k, b, r, gaps)
+	if not plain and not enter:
+		for x in [r.position.x + 0.35, r.end.x - 0.35]:
+			k.pole(K.PLAIN, Vector3(x, 0.25, r.end.y + 0.26), Vector3(x, top - 0.1, r.end.y + 0.26), 0.055, 0.055, Color("#5b5f5e"), 5)
+			k.pole(K.PLAIN, Vector3(x, 0.25, r.position.y - 0.26), Vector3(x, top - 0.1, r.position.y - 0.26), 0.055, 0.055, Color("#5b5f5e"), 5)
 	var walls = k.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 0.95, "snow_from": 0.6 if enter else 0.05})
 	# the roof is a thing of its own, because it is known as soon as the house was seen
 	var t = K.new()
-	var rise := 0.0
-	var roof_colour: Color = ROOFS[(n / 7) % ROOFS.size()]
-	var tiles: int = K.TILES if roof_colour.r > roof_colour.b * 1.35 else K.SHEET
-	if look == "official":
-		roof_colour = Color("#59625f")
-		tiles = K.SHEET
-	if look == "shed":
-		roof_colour = Color("#6d6a62")
-		tiles = K.SHEET
-	rise = minf(r.size.x, r.size.y) * (0.16 if look == "shed" else 0.27)
-	t.gable(tiles, r, high, rise, 0.45, roof_colour, pattern, c)
-	for i in 1 + n % 2:
-		var at := Vector3(r.position.x + r.size.x * (0.28 + 0.4 * i), high + rise * 0.72, r.position.y + r.size.y * (0.42 - 0.02 * i))
-		t.box(K.BRICK, at + Vector3(0, 0.45, 0), Vector3(0.75, 1.7, 0.75), Color("#6f5146"))
-		t.box(K.PLAIN, at + Vector3(0, 1.33, 0), Vector3(0.88, 0.1, 0.88), Color("#4b4a47"))
+	var rise: float = minf(r.size.x, r.size.y) * how.steep
+	var chimneys: Array = _flat_roof(t, r, top, how) if how.flat else _roof(t, r, top, rise, how)
 	var roof = t.build(self, {"reach": 0.5, "snow": 1.0})
 	houses[b.id] = {"rect": r, "top": high + rise + 1.5, "parts": [walls, roof], "roof": roof, "cut": 1000.0, "open": 0.0, "enter": enter, "known": 0.0, "high": high}
+	for l in scene.get("lights", []):
+		if l.kind in ["window", "fire", "lantern"] and r.grow(1.2).has_point(_v(l.at)) and not chimneys.is_empty():
+			_smoke(chimneys[0], b.id)
+			break
+
+
+## Slopes, snow, eaves, dormers and chimneys. Gives the tops of the chimneys.
+func _roof(t, r: Rect2, low: float, rise: float, how: Dictionary) -> Array:
+	const OUT := 0.36			# with the snow over it still less than half a metre
+	var dice: RandomNumberGenerator = how.dice
+	var along_x := r.size.x >= r.size.y
+	var c := r.get_center()
+	var hu := (r.size.x if along_x else r.size.y) * 0.5		# half along the ridge
+	var hv := (r.size.y if along_x else r.size.x) * 0.5		# half across
+	var u := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+	var v := Vector3(0, 0, 1) if along_x else Vector3(-1, 0, 0)
+	var at := func(a: float, b: float, y: float) -> Vector3:
+		return Vector3(c.x, y, c.y) + u * a + v * b
+	var slope := rise / hv
+	var hip: bool = how.shape == "hip"
+	var half: bool = how.shape == "half"
+	var run := hv + OUT
+	var end := hu + (OUT if hip else OUT * 0.7)
+	var lowest := low - slope * OUT
+	var full := slope * run
+	var from := 0.0 if hip else 0.55
+	var less := run if hip else (run * (1.0 - from) if half else 0.0)
+	var under: int = how.under[0]
+	var colour: Color = how.under[1]
+	var dark: Color = Color("#4b4a44") if not how.wood else how.trim.darkened(0.2)
+	var seed_ := float(absi(hash(r.position)) % 500)
+	for s in [-1.0, 1.0]:
+		var slid := []
+		for i in dice.randi_range(1, 2 if hv < 5.0 else 3):
+			slid.append([dice.randf_range(-0.8, 0.8) * end, dice.randf_range(0.3, 1.0), dice.randf_range(0.25, 0.75)])
+		t.sheet(under, at.call(0, run * s, lowest), u * s, -v * s, run, full, end, colour, {"from": from, "less": less, "bare": how.bare, "slid": slid, "seed": seed_, "thick": 0.19})
+		# below it, dark, and the board and the gutter along the eaves
+		var h0 := lowest - 0.13
+		var below := [at.call(-end, run * s, h0), at.call(end, run * s, h0)]
+		if half:
+			below.append_array([at.call(end, run * (1.0 - from) * s, lowest + full * from - 0.2), at.call(end - less, 0, lowest + full - 0.2), at.call(less - end, 0, lowest + full - 0.2), at.call(-end, run * (1.0 - from) * s, lowest + full * from - 0.2)])
+		else:
+			below.append_array([at.call(end - less, 0, lowest + full - 0.2), at.call(less - end, 0, lowest + full - 0.2)])
+		if s < 0:
+			below.reverse()
+		t.face(K.PLAIN, below, Color("#23211e"))
+		var e0: Vector3 = at.call(-end, (run - 0.02) * s, lowest - 0.08)
+		var e1: Vector3 = at.call(end, (run - 0.02) * s, lowest - 0.08)
+		t.wall(K.PLAIN, Vector2(e0.x, e0.z), Vector2(e1.x, e1.z), lowest - 0.17, lowest - 0.01, 0.05, dark)
+		if not (how.camp or how.look == "shed" or how.wood):
+			t.pole(K.PLAIN, at.call(-end + 0.05, (run + 0.05) * s, lowest - 0.1), at.call(end - 0.05, (run + 0.05) * s, lowest - 0.1), 0.065, 0.065, Color("#6c706e"), 5)
+		_icicles(t, at.call(-end, (run + 0.06) * s, lowest - 0.06), at.call(end, (run + 0.06) * s, lowest - 0.06), slid, s, dice)
+		# the ends: a slope of their own, or a gable with its boards
+		if hip:
+			t.sheet(under, at.call(end * s, 0, lowest), -v * s, -u * s, run, full, run, colour, {"less": run, "bare": how.bare, "slid": [[dice.randf_range(-0.4, 0.4) * run, dice.randf_range(0.3, 0.7), dice.randf_range(0.2, 0.45)]], "seed": seed_})
+			var g0: Vector3 = at.call((end - 0.02) * s, -run, 0)
+			var g1: Vector3 = at.call((end - 0.02) * s, run, 0)
+			t.wall(K.PLAIN, Vector2(g0.x, g0.z), Vector2(g1.x, g1.z), lowest - 0.17, lowest - 0.01, 0.05, dark)
+			for q in [-1.0, 1.0]:
+				t.pole(K.PLAIN, at.call(end * s, run * q, lowest + 0.02), at.call((end - run) * s, 0, lowest + full + 0.02), 0.07, 0.07, colour.darkened(0.35), 4)
+		else:
+			var cutoff := from if half else 1.0
+			var gable := [at.call(hu * s, -hv, low - 0.15), at.call(hu * s, hv, low - 0.15)]
+			var up := full * cutoff + lowest - 0.06
+			if half:
+				gable.append_array([at.call(hu * s, run * (1.0 - from), up), at.call(hu * s, -run * (1.0 - from), up)])
+				t.sheet(under, at.call(end * s, 0, lowest + full * from), -v * s, -u * s, run * (1.0 - from), full * (1.0 - from), run * (1.0 - from), colour, {"less": run * (1.0 - from), "bare": how.bare * 0.6, "seed": seed_})
+			else:
+				gable.append(at.call(hu * s, 0, up))
+			if s > 0:
+				gable.reverse()
+			t.face(how.pattern, gable, how.colour)
+			for q in [-1.0, 1.0]:
+				_board(t, at.call(end * s, run * q, lowest - 0.06), at.call(end * s, run * (1.0 - cutoff) * q, lowest + full * cutoff - 0.06), dark if not how.wood else how.trim)
+			if not how.look == "shed" and rise > 2.2:
+				var spot: Vector3 = at.call(hu * s, 0, 0)
+				_frame(t, Vector2(spot.x, spot.z), Vector2(u.x, u.z) * s, 0.9, low + 0.45, 1.05, how, false, false, 0.0)
+	# the ridge itself, seen where the wind has cleared it
+	var ridge := end - less
+	if ridge > 0.4:
+		t.pole(K.PLAIN, at.call(-ridge, 0, lowest + full + 0.03), at.call(ridge, 0, lowest + full + 0.03), 0.11, 0.11, colour.darkened(0.3), 5)
+	var tall := func(a: float, b: float) -> float:		# how high the roof is there
+		var in_ := hv - absf(b)
+		if hip:
+			in_ = minf(in_, hu - absf(a))
+		return low + slope * in_
+	var taken := []
+	if not (how.camp or how.look == "shed") and hv > 5.0:
+		for s in [-1.0, 1.0]:
+			var n: int = [0, 1, 2, 1][dice.randi() % 4]
+			for i in n:
+				var a := (0.0 if n == 1 else (i - 0.5) * hu * 0.9) + dice.randf_range(-0.8, 0.8)
+				if hip:
+					a *= 0.6
+				_dormer(t, at, a, s, hv - 1.9, tall.call(0.0, hv - 1.9), slope, u, v, how, seed_)
+				taken.append(Vector2(a, s))
+	var out := []
+	for i in 1 + dice.randi() % 2:
+		var a := hu * ([-0.36, 0.3][i] as float) * (0.5 if hip else 1.0) + dice.randf_range(-0.6, 0.6)
+		var b := hv * dice.randf_range(0.12, 0.24) * (1.0 if dice.randf() < 0.5 else -1.0)
+		var y: float = tall.call(a, b)
+		var m: Vector3 = at.call(a, b, y)
+		if how.camp or how.look == "shed":
+			t.pole(K.PLAIN, m - Vector3(0, 0.2, 0), m + Vector3(0, 1.15, 0), 0.11, 0.11, Color("#3b3a38"), 7)
+			t.pole(K.PLAIN, m + Vector3(0, 1.2, 0), m + Vector3(0, 1.36, 0), 0.24, 0.03, Color("#4d4c49"), 7)
+			out.append(m + Vector3(0, 1.3, 0))
+			break
+		var up := rise * 0.95 + low + 0.45 - y
+		t.box(K.BRICK, m + Vector3(0, up * 0.5 - 0.3, 0), Vector3(0.78, up + 0.6, 0.62), Color("#77503f"), Basis(u, Vector3.UP, u.cross(Vector3.UP)))
+		t.box(K.PLAIN, m + Vector3(0, up - 0.12, 0), Vector3(0.94, 0.14, 0.78), Color("#5a5049"), Basis(u, Vector3.UP, u.cross(Vector3.UP)))
+		t.box(K.PLASTER, m + Vector3(0, up + 0.1, 0), Vector3(0.42, 0.2, 0.3), Color("#2a2725"), Basis(u, Vector3.UP, u.cross(Vector3.UP)))
+		# lead around it, dark: here the snow melts first
+		t.box(K.GLASS, m + Vector3(0, 0.12, 0), Vector3(1.05, 0.5, 0.95), Color("#39393a"), Basis(u, Vector3.UP, u.cross(Vector3.UP)))
+		out.append(m + Vector3(0, up + 0.2, 0))
+	return out
+
+
+## A board along the edge of a gable.
+func _board(t, a: Vector3, b: Vector3, colour: Color) -> void:
+	var way := (b - a).normalized()
+	var side := way.cross(Vector3.UP).normalized()
+	t.box(K.PLAIN, (a + b) * 0.5, Vector3(a.distance_to(b), 0.2, 0.07), colour, Basis(way, side.cross(way), side))
+
+
+func _icicles(t, a: Vector3, b: Vector3, slid: Array, s: float, dice: RandomNumberGenerator) -> void:
+	var l := a.distance_to(b)
+	var x := dice.randf_range(0.5, 3.0)
+	while x < l - 0.4:
+		if K.soft(a.x + a.z + x, 3.0 * s, 2.2) > 0.25:
+			var tall := dice.randf_range(0.14, 0.42)
+			var p := a.lerp(b, x / l)
+			t.pole(K.SNOW, p - Vector3(0, tall, 0), p, 0.005, 0.03, Color.WHITE, 3)
+		x += dice.randf_range(0.14, 0.4)
+
+
+## A window that looks out of the roof. `b` is how far from the ridge it stands, on the side `s`.
+func _dormer(t, at: Callable, a: float, s: float, b: float, y: float, slope: float, u: Vector3, v: Vector3, how: Dictionary, seed_: float) -> void:
+	const WIDE := 0.85			# half of it
+	const HIGH := 1.05
+	var ridge := y + HIGH + 0.42
+	var deep := (ridge - y) / slope
+	var m: Vector3 = at.call(a, (b - deep * 0.5) * s, y + HIGH * 0.5 - 0.3)
+	t.box(how.pattern, m, Vector3(WIDE * 2.0, HIGH + 0.6, deep), how.colour, Basis(u, Vector3.UP, u.cross(Vector3.UP)))
+	var front := [at.call(a - WIDE, b * s, y + HIGH - 0.02), at.call(a + WIDE, b * s, y + HIGH - 0.02), at.call(a, b * s, ridge)]
+	if s > 0:
+		front.reverse()
+	t.face(how.pattern, front, how.colour)
+	for q in [-1.0, 1.0]:
+		var half := deep * 0.5 + 0.15
+		var edge: Vector3 = at.call(a + (WIDE + 0.22) * q, (b + 0.3 - half) * s, y + HIGH - 0.1)
+		t.sheet(how.under[0], edge, -v * q, -u * q, WIDE + 0.22, 0.54, half, how.under[1], {"thick": 0.15, "step": 0.5, "bare": 0.15, "seed": seed_})
+		_board(t, at.call(a + (WIDE + 0.22) * q, (b + 0.3) * s, y + HIGH - 0.14), at.call(a, (b + 0.3) * s, ridge - 0.02), how.trim.darkened(0.1))
+	var p: Vector3 = at.call(a, b * s, 0)
+	_frame(t, Vector2(p.x, p.z), Vector2(v.x, v.z) * s, 0.85, y + 0.16, 0.8, how, false, false, 0.0)
+
+
+## Flat, with a low wall around it, a hatch and pipes.
+func _flat_roof(t, r: Rect2, top: float, how: Dictionary) -> Array:
+	var dice: RandomNumberGenerator = how.dice
+	var c := r.get_center()
+	var y := top - 0.42
+	t.sheet(K.SNOWY_SLATE, Vector3(c.x, y, r.end.y), Vector3(1, 0, 0), Vector3(0, 0, -1), r.size.y, 0.01, r.size.x * 0.5, Color("#3f4040"), {"bare": 0.3, "thick": 0.24, "step": 0.6, "seed": r.position.x})
+	for w in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.position.x, r.end.y), r.end], [r.position, Vector2(r.position.x, r.end.y)], [Vector2(r.end.x, r.position.y), r.end]]:
+		t.cap(w[0], w[1], top + 0.05, THICK + 0.12, 0.1, 0.8)
+		# blown against the low wall
+		t.bank(w[0], w[1], (c - (w[0] + w[1]) * 0.5).normalized(), 1.1, 0.3, y + 0.15)
+	var hatch := c + Vector2(dice.randf_range(-0.25, 0.25) * r.size.x, dice.randf_range(-0.2, 0.2) * r.size.y)
+	t.box(K.PLASTER, Vector3(hatch.x, y + 0.7, hatch.y), Vector3(2.2, 1.4, 1.8), how.colour.darkened(0.1))
+	t.cap(hatch - Vector2(1.2, 0), hatch + Vector2(1.2, 0), y + 1.4, 2.0, 0.24)
+	var out := []
+	for i in 3:
+		var p := r.position + r.size * Vector2(0.2 + 0.3 * i + dice.randf_range(-0.06, 0.06), dice.randf_range(0.3, 0.7))
+		if p.distance_to(hatch) > 2.0:
+			t.pole(K.PLAIN, Vector3(p.x, y, p.y), Vector3(p.x, y + 1.0, p.y), 0.13, 0.13, Color("#4b4c4b"), 7)
+			t.pole(K.PLAIN, Vector3(p.x, y + 1.05, p.y), Vector3(p.x, y + 1.2, p.y), 0.26, 0.05, Color("#5a5b59"), 7)
+			out.append(Vector3(p.x, y + 1.2, p.y))
+	return out
+
+
+## Snow along the foot of a house, blown there. Not before a door, not where the next house stands.
+func _foot(k, b: Dictionary, r: Rect2, gaps: Array) -> void:
+	var o := THICK * 0.5 + 0.05
+	var g := r.grow(o)
+	for w in [[g.position, Vector2(g.end.x, g.position.y), Vector2(0, -1)], [Vector2(g.position.x, g.end.y), g.end, Vector2(0, 1)], [g.position, Vector2(g.position.x, g.end.y), Vector2(-1, 0)], [Vector2(g.end.x, g.position.y), g.end, Vector2(1, 0)]]:
+		var l: float = w[0].distance_to(w[1])
+		var from := -1.0
+		var x := 0.0
+		while x <= l + 0.01:
+			var p: Vector2 = w[0].lerp(w[1], x / l)
+			var free := _is_free(b, p + w[2] * 0.5) and x < l - 0.2
+			for q in gaps:
+				free = free and p.distance_to(q) > 1.15
+			if free and from < 0.0:
+				from = x
+			elif not free and from >= 0.0:
+				k.bank(w[0].lerp(w[1], from / l), p, w[2], 0.62, 0.34)
+				from = -1.0
+			x += 0.25
+
+
+## Does no other house stand there?
+func _is_free(b: Dictionary, p: Vector2) -> bool:
+	for other in _houses:
+		if other.id != b.id and Rect2(other.rect[0], other.rect[1], other.rect[2], other.rect[3]).grow(0.2).has_point(p):
+			return false
+	return true
+
+
+## A little roof and a step at every door that can be opened. It hangs over the door's upper edge and ends before the door
+## itself would be hidden.
+func _entrances(k, r: Rect2, scene: Dictionary, how: Dictionary, gaps: Array) -> void:
+	for d in scene.get("doors", []):
+		var a := _v(d.from)
+		var b := _v(d.to)
+		var m := (a + b) * 0.5
+		var out := _side_of(m, r)
+		if out == Vector2.ZERO:
+			continue
+		gaps.append(m)
+		if d.get("kind", "") == "gate":
+			gaps.append_array([a, b])
+			continue
+		_hood(k, m, out, a.distance_to(b) + 0.2, how)
+		var s: Vector2 = m + out * (THICK * 0.5 + 0.24)
+		var turn := Basis(Vector3.UP, atan2(out.x, out.y))
+		k.box(K.PLAIN, Vector3(s.x, 0.03, s.y), Vector3(a.distance_to(b) + 0.5, 0.08, 0.5), Color("#83817a"), turn)
+
+
+func _hood(k, m: Vector2, out: Vector2, wide: float, how: Dictionary) -> void:
+	var turn := Basis(Vector3.UP, atan2(out.x, out.y))
+	var at := Vector3(m.x, 0, m.y)
+	var along := turn * Vector3(1, 0, 0)
+	k.sheet(K.SNOWY_SHEET, at + turn * Vector3(0, 2.88, THICK * 0.5 + 0.4), along, turn * Vector3(0, 0, -1), 0.4, 0.2, wide * 0.5, Color("#5d625c"), {"thick": 0.1, "step": 0.4})
+	k.box(K.PLAIN, at + turn * Vector3(0, 2.83, THICK * 0.5 + 0.39), Vector3(wide, 0.09, 0.04), how.trim.darkened(0.25), turn)
+	for s in [-1, 1]:
+		k.pole(K.PLAIN, at + turn * Vector3(s * wide * 0.44, 2.5, THICK * 0.5), at + turn * Vector3(s * wide * 0.44, 2.82, THICK * 0.5 + 0.36), 0.03, 0.03, Color("#4b463d"), 4)
+
+
+## Which way it is out of the house from a place in its walls. Nothing for one inside.
+func _side_of(m: Vector2, r: Rect2) -> Vector2:
+	if not r.grow(0.1).has_point(m):
+		return Vector2.ZERO
+	for q in [[m.x - r.position.x, Vector2(-1, 0)], [r.end.x - m.x, Vector2(1, 0)], [m.y - r.position.y, Vector2(0, -1)], [r.end.y - m.y, Vector2(0, 1)]]:
+		if absf(q[0]) < 0.1:
+			return q[1]
+	return Vector2.ZERO
+
+
+## Somebody heats here.
+func _smoke(from: Vector3, id: String) -> void:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(3.0, 5.0)
+	m.mesh = q
+	var paint := ShaderMaterial.new()
+	paint.shader = load("res://dead_ground/body_yard/shaders/smoke.gdshader")
+	paint.set_shader_parameter("own", fposmod(from.x * 0.37 + from.z * 0.11, 1.0))
+	m.material_override = paint
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = from + Vector3(0.9, 2.3, 0)
+	m.visible = false
+	add_child(m)
+	smoke.append([m, id])
 
 
 func _ground_floor(k, b: Dictionary, r: Rect2, scene: Dictionary, pattern: int, c: Color) -> void:
@@ -220,7 +625,7 @@ func _is_corner(p: Vector2, r: Rect2) -> bool:
 	return (absf(p.x - r.position.x) < 0.05 or absf(p.x - r.end.x) < 0.05) and (absf(p.y - r.position.y) < 0.05 or absf(p.y - r.end.y) < 0.05)
 
 
-func _window(k, w: Dictionary, r: Rect2, trim: Color, enter: bool) -> void:
+func _window(k, w: Dictionary, r: Rect2, how: Dictionary, enter: bool) -> void:
 	var a := _v(w.from)
 	var b := _v(w.to)
 	var m := (a + b) * 0.5
@@ -233,10 +638,8 @@ func _window(k, w: Dictionary, r: Rect2, trim: Color, enter: bool) -> void:
 	if through and wide > 3.0:
 		low = 0.55
 	var tall := (LINTEL + 0.15 - low) if through else 1.35
-	if enter and up and houses.is_empty() and false:
-		return
-	_frame(k, m, out, wide, low, tall, trim, w.get("lamp", false), through)
-	if w.get("lamp", false):
+	_frame(k, m, out, wide, low, tall, how, w.get("lamp", false), through)
+	if w.get("lamp", false) and not night:
 		var l := OmniLight3D.new()
 		l.position = Vector3(m.x + out.x * 0.9, low + 0.7, m.y + out.y * 0.9)
 		l.light_color = Color("#ffbd6e")
@@ -246,51 +649,107 @@ func _window(k, w: Dictionary, r: Rect2, trim: Color, enter: bool) -> void:
 		add_child(l)
 
 
-func _frame(k, m: Vector2, out: Vector2, wide: float, low: float, tall: float, trim: Color, lamp: bool, through: bool) -> void:
+## `most_snow`: how high it lies on the sill. `plain`: no boards and no curtains.
+func _frame(k, m: Vector2, out: Vector2, wide: float, low: float, tall: float, how: Dictionary, lamp: bool, through: bool, most_snow := 0.1, plain := false) -> void:
 	var turn := Basis(Vector3.UP, atan2(out.x, out.y))
 	var at := Vector3(m.x, low + tall * 0.5, m.y)
 	var o := THICK * 0.5
+	var trim: Color = how.trim
+	var n := absi(hash("window %.1f %.1f" % [m.x, m.y])) >> 3
 	if not through:
-		k.box(K.GLOW if lamp else K.GLASS, at + turn * Vector3(0, 0, o + 0.01), Vector3(wide, tall, 0.04), Color("#e9a955") if lamp else Color("#2a3438"), turn)
-		if (absi(hash(m)) % 5) == 0 and not lamp:		# somebody nailed boards over it
+		k.box(K.GLOW if lamp else K.GLASS, at + turn * Vector3(0, 0, o + 0.01), Vector3(wide, tall, 0.04), Color("#e9a955") if lamp else Color("#1f282c"), turn)
+		if (n % 7) == 0 and not lamp and not plain:		# somebody nailed boards over it
 			for i in 3:
-				k.box(K.BOARDS, at + turn * Vector3(0, (i - 1) * tall * 0.3, o + 0.07), Vector3(wide * 1.15, 0.17, 0.04), Color("#6e5c47"), turn * Basis(Vector3.BACK, 0.06 * (i - 1)))
-		elif (absi(hash(m)) % 3) == 0 and not lamp:		# curtains drawn
-			k.box(K.CLOTH, at + turn * Vector3(-wide * 0.27, 0, o + 0.032), Vector3(wide * 0.42, tall * 0.96, 0.02), Color("#7f7a6a"), turn)
+				k.box(K.BOARDS, at + turn * Vector3(0, (i - 1) * tall * 0.31, o + 0.12), Vector3(wide * 1.2, 0.2, 0.04), Color("#7d6a50"), turn * Basis(Vector3.BACK, 0.09 * (((n >> (3 + i)) % 3) - 1)))
+		elif (n % 3) == 0 and not lamp and not plain:		# curtains drawn
+			k.box(K.CLOTH, at + turn * Vector3(-wide * 0.27, 0, o + 0.032), Vector3(wide * 0.42, tall * 0.96, 0.02), Color("#7b776a"), turn)
+		elif (n % 3) == 1 and not lamp and not plain:
+			for s in [-1, 1]:
+				k.box(K.CLOTH, at + turn * Vector3(s * wide * 0.37, 0, o + 0.032), Vector3(wide * 0.24, tall * 0.96, 0.02), Color("#68655e"), turn)
+	# the casing stands out from the wall, the panes lie behind it
+	var deep := THICK * 0.7 + 0.12
 	for s in [-1, 1]:
-		k.box(K.PLAIN, at + turn * Vector3(s * wide * 0.5, 0, o * 0.6), Vector3(0.09, tall + 0.1, THICK * 0.7 + 0.08), trim, turn)
-		k.box(K.PLAIN, at + turn * Vector3(0, s * tall * 0.5, o * 0.6), Vector3(wide + 0.16, 0.09, THICK * 0.7 + (0.2 if s < 0 else 0.08)), trim, turn)
+		k.box(K.PLAIN, at + turn * Vector3(s * (wide * 0.5 + 0.05), 0, o * 0.6 + 0.02), Vector3(0.15, tall + 0.1, deep), trim, turn)
+		if how.wood and not through and wide < 1.5:		# shutters, open
+			k.box(K.BOARDS, at + turn * Vector3(s * (wide * 0.5 + 0.37), 0, o + 0.04), Vector3(0.46, tall, 0.05), how.colour.lerp(Color("#3f5d63"), 0.6), turn)
+	k.box(K.PLAIN, at + turn * Vector3(0, tall * 0.5 + 0.05, o * 0.6 + 0.03), Vector3(wide + 0.32, 0.17, deep + 0.03), trim, turn)
+	k.box(K.PLAIN, at + turn * Vector3(0, -tall * 0.5 - 0.03, o + 0.02), Vector3(wide + 0.34, 0.08, 0.3), trim.darkened(0.12), turn)
+	if most_snow > 0.0 and not through:
+		var side := turn * Vector3(wide * 0.5 + 0.12, 0, 0)
+		var on := at + turn * Vector3(0, 0, o + 0.09)
+		k.cap(Vector2(on.x - side.x, on.z - side.z), Vector2(on.x + side.x, on.z + side.z), low + 0.005, 0.17, most_snow, 0.6)
 	if not through or wide < 3.0:
-		k.box(K.PLAIN, at + turn * Vector3(0, 0, o + 0.03), Vector3(0.05, tall, 0.04), trim, turn)
-		k.box(K.PLAIN, at + turn * Vector3(0, tall * 0.18, o + 0.03), Vector3(wide, 0.05, 0.04), trim, turn)
+		k.box(K.PLAIN, at + turn * Vector3(0, 0, o + 0.045), Vector3(0.06, tall, 0.05), trim, turn)
+		k.box(K.PLAIN, at + turn * Vector3(0, tall * 0.18, o + 0.045), Vector3(wide, 0.06, 0.05), trim, turn)
 
 
-## The data only has windows where they matter, toward the street. The sides that one can see from above get blind ones.
-func _blind_sides(k, b: Dictionary, r: Rect2, scene: Dictionary, trim: Color, high: float) -> void:
-	if b.get("look", "") == "shed":
-		return
-	var first := 1 if b.get("enter", false) else 0
-	var x := r.position.x + 1.6
-	while x < r.end.x - 1.4:
-		for f in range(first, 2):
-			if 1.6 + f * 3.1 + 1.0 < high:
-				_frame(k, Vector2(x, r.end.y), Vector2(0, 1), 1.1, SILL + f * 3.1, 1.35, trim, false, false)
-		x += 3.4
-	# steps and a painted door for houses nobody can enter
-	if not b.get("enter", false):
+## The data only has windows where they matter, toward the street. The other sides get blind ones, and a house nobody can
+## enter a painted door. Where a light of the data belongs to a window, that one shines. Gives where doors are.
+func _blind_sides(k, b: Dictionary, r: Rect2, scene: Dictionary, how: Dictionary, high: float) -> Array:
+	var gaps := []
+	if how.look == "shed":
+		return gaps
+	var enter: bool = b.get("enter", false)
+	var real := []			# [place, floor, way out]
+	for w in scene.get("windows", []):
+		if w.get("building", "") == b.id:
+			var m := (_v(w.from) + _v(w.to)) * 0.5
+			real.append([m, int(w.get("floor", 0)), _side_of(m, r)])
+	var door := Vector2.INF
+	if not enter:
 		var west := r.get_center().x > 0.0
-		var z := r.position.y + r.size.y * 0.5
-		var clear := true
-		for w in scene.get("windows", []):
-			if w.get("building", "") == b.id and int(w.floor) == 0 and absf((w.from[1] + w.to[1]) * 0.5 - z) < 1.3:
-				clear = false
-		if not clear:
-			z += 1.7
-		var side := r.position.x if west else r.end.x
-		var s := -1.0 if west else 1.0
-		k.box(K.BOARDS, Vector3(side + s * (THICK * 0.5 + 0.02), 1.15, z), Vector3(0.06, 2.1, 1.05), [Color("#5a4636"), Color("#46544a"), Color("#4a4f5a")][absi(hash(b.id)) % 3])
-		k.box(K.PLAIN, Vector3(side + s * (THICK * 0.5 + 0.02), 2.26, z), Vector3(0.14, 0.12, 1.3), trim)
-		k.box(K.PLASTER, Vector3(side + s * 0.45, 0.08, z), Vector3(0.7, 0.16, 1.5), Color("#8a887f"))
+		door = Vector2(r.position.x if west else r.end.x, r.position.y + r.size.y * 0.5)
+		for w in real:
+			if w[1] == 0 and w[0].distance_to(door) < 1.3:
+				door.y += 1.7
+				break
+		if _is_free(b, door + Vector2(-0.6 if west else 0.6, 0)):
+			_painted_door(k, door, Vector2(-1, 0) if west else Vector2(1, 0), b, how)
+			gaps.append(door)
+	var lit := []			# windows that shine: [place, floor, way out, id of the light]
+	for l in scene.get("lights", []):
+		var p := _v(l.at)
+		if l.kind == "window" and r.grow(1.3).has_point(p) and not r.has_point(p):
+			var on := p.clamp(r.position + Vector2.ONE * 1.2, r.end - Vector2.ONE * 1.2)
+			var out := Vector2(signf(p.x - on.x), 0) if (p.x < r.position.x or p.x > r.end.x) else Vector2(0, signf(p.y - on.y))
+			on = Vector2(r.position.x if out.x < 0 else r.end.x, on.y) if out.x != 0.0 else Vector2(on.x, r.position.y if out.y < 0 else r.end.y)
+			var up := int(float(l.get("high", 1.8)) > 3.0)
+			if real.all(func(w): return w[1] != up or w[0].distance_to(on) > 1.0):
+				lit.append([on, up, out, l.id])
+	for l in lit:
+		var pane = K.new()
+		_frame(pane, l[0], l[2], 1.15, SILL + l[1] * 3.1, 1.35, how, true, false)
+		panes[l[3]] = pane.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 0.95, "snow_from": 0.05, "glow": 0.6})
+		panes[l[3]].position = Vector3(l[2].x, 0.0, l[2].y) * 0.025		# before the dark one that is there when it goes out
+		_frame(k, l[0], l[2], 1.15, SILL + l[1] * 3.1, 1.35, how, false, false, 0.1, true)
+	var every := 2.5 if how.camp else 3.4
+	var floors := [1] if enter else ([0] if high < 4.0 else [0, 1])
+	for q in [[Vector2(r.position.x, r.end.y), r.end, Vector2(0, 1)], [r.position, Vector2(r.end.x, r.position.y), Vector2(0, -1)], [r.position, Vector2(r.position.x, r.end.y), Vector2(-1, 0)], [Vector2(r.end.x, r.position.y), r.end, Vector2(1, 0)]]:
+		var l: float = q[0].distance_to(q[1])
+		for f in floors:
+			var low: float = SILL + f * 3.1
+			if low + 1.7 > high or (q[2] != Vector2(0, 1) and real.any(func(w): return w[1] == f and w[2] == q[2])):
+				continue
+			var x := 1.6
+			while x < l - 1.4:
+				var p: Vector2 = q[0].lerp(q[1], x / l)
+				x += every
+				if f == 0 and p.distance_to(door) < 1.4 or not _is_free(b, p + q[2] * 0.5) or lit.any(func(w): return w[1] == f and w[0].distance_to(p) < 1.6):
+					continue
+				_frame(k, p, q[2], 1.1, low, 1.35 if not how.camp else 0.95, how, false, false)
+	return gaps
+
+
+func _painted_door(k, m: Vector2, out: Vector2, b: Dictionary, how: Dictionary) -> void:
+	var turn := Basis(Vector3.UP, atan2(out.x, out.y))
+	var at := Vector3(m.x, 0, m.y)
+	var o := THICK * 0.5
+	k.box(K.BOARDS, at + turn * Vector3(0, 1.15, o + 0.03), Vector3(1.05, 2.1, 0.08), [Color("#5a4636"), Color("#46544a"), Color("#4a4f5a")][absi(hash(b.id)) % 3], turn)
+	for s in [-1, 1]:
+		k.box(K.PLAIN, at + turn * Vector3(s * 0.59, 1.15, o + 0.04), Vector3(0.13, 2.2, 0.14), how.trim, turn)
+	k.box(K.PLAIN, at + turn * Vector3(0, 2.28, o + 0.04), Vector3(1.32, 0.14, 0.16), how.trim, turn)
+	k.box(K.PLAIN, at + turn * Vector3(0, 0.08, 0.5), Vector3(1.6, 0.16, 0.7), Color("#83817a"), turn)
+	_hood(k, m, out, 1.5, how)
 
 
 # ------------------------------------------------------------------ walls, doors, things
@@ -305,6 +764,7 @@ func _walls(scene: Dictionary) -> void:
 			var c := Color("#86786a") if hash(str(w.from)) % 2 == 0 else Color("#8b8779")
 			k.wall(K.PLASTER, a, b, 0, w.height, 0.26, c, 0.13)
 			k.wall(K.PLAIN, a, b, w.height, w.height + 0.09, 0.42, Color("#5f5d57"), 0.2)
+			k.cap(a, b, w.height + 0.07, 0.42, 0.13)
 			var n := int(l / 4.0)
 			for i in range(1, n):
 				var p := a.lerp(b, float(i) / n)
@@ -357,7 +817,12 @@ func _door(d: Dictionary) -> void:
 	if d.get("kind", "") == "wedged":
 		var c = K.new()
 		_stuff.make(c, {"kind": "chair", "size": [0.45, 0.45]}, _dice)
-		var chair = c.build(node, {"reach": 0.8})
+		var chair = _stuff.things.standing({"kind": "chair", "size": [0.45, 0.45]}, Vector2(0, 1))
+		if chair == null:
+			chair = c.build(node, {"reach": 0.8})
+		else:
+			node.add_child(chair)
+			K.put(chair, "reach", 0.8)
 		chair.position = Vector3(wide * 0.5, 0.05, -0.4)
 		chair.rotation.x = -0.25
 	doors[d.id] = {"leaves": leaves, "open": d.get("open", false), "now": 1.0 if d.get("open", false) else 0.0, "at": (a + b) * 0.5, "gate": gate, "a": a, "b": b}
@@ -377,10 +842,18 @@ func _wire_door(d: Dictionary, node: Node3D, a: Vector2, b: Vector2) -> void:
 		var k = K.new()
 		var w := wide / (2.0 if gate else 1.0)
 		_stuff.camp.wire(k, w - 0.1, 1.15, _dice)
-		var m = k.build(hinge, {"reach": 0.6})
+		var m = _stuff.things.wing(w - 0.06) if gate else _stuff.things.standing({"kind": "wire", "size": [w - 0.1, 0.6], "height": 1.15}, Vector2(0, 1))
+		if m != null:
+			hinge.add_child(m)
+			K.put(m, "reach", 0.6)
+			leaves.append(hinge)
+			if not gate:
+				m.position.x = w * 0.5
+			continue
+		m = k.build(hinge, {"reach": 0.6})
 		m.position.x = w * 0.5
 		leaves.append(hinge)
-	doors[d.id] = {"leaves": leaves, "open": d.get("open", false), "now": 1.0 if d.get("open", false) else 0.0, "at": (a + b) * 0.5, "gate": gate, "flat": not gate, "a": a, "b": b}
+	doors[d.id] = {"leaves": leaves, "open": d.get("open", false), "now": 1.0 if d.get("open", false) else 0.0, "at": (a + b) * 0.5, "gate": gate, "flat": not gate, "thin": true, "a": a, "b": b}
 	_swing(doors[d.id])
 
 
@@ -403,19 +876,60 @@ func door(id: String, open: bool, at_once := false) -> void:
 			_swing(doors[id])
 
 
-func _prop(p: Dictionary, good: bool) -> void:
-	var k = K.new()
-	var how: Dictionary = _stuff.make(k, p, _dice)
-	if k.is_empty():
+## The boxes of a post: those that are left lie where the scene has them (`counted` at the prop), the others at the sides.
+func post(now: Dictionary) -> void:
+	if _pile.is_empty() or now == _post_now:
 		return
-	var size: Array = p.get("size", [1, 1])
-	var flat: bool = p.get("height", 1.0) < 0.1
-	var m = k.build(self, {"reach": 0.5 if not flat else 0.2, "snow": 0.0 if how.get("stove", false) or p.get("light", false) else 0.9, "snow_from": 0.25})
+	_post_now = now.duplicate(true)
+	for old in _boxes:
+		old.queue_free()
+	_boxes = []
+	var at := []
+	for i in int(now.get("boxes", 0)):
+		at.append([_pile.at[0] - 0.75 + 0.75 * (i % 3) + (0.35 if i > 2 else 0.0), 0.35 * (i / 3), _pile.at[1]])
+	for side in now.get("sides", {}):
+		if now.sides[side] >= 0 and _scene_sides.has(side):
+			at.append([_scene_sides[side][0], 0.0, _scene_sides[side][1]])
+	for a in at:
+		var k = K.new()
+		k.box(K.BOARDS, Vector3(0, 0.17, 0), Vector3(0.68, 0.34, 0.46), Color("#8a6a3e"))
+		k.box(K.PLAIN, Vector3(0, 0.17, 0), Vector3(0.7, 0.07, 0.48), Color("#4d4a38"))
+		var m = k.build(self, {"reach": 0.5, "snow": 0.2, "snow_from": 0.25})
+		m.position = Vector3(a[0], a[1], a[2])
+		m.rotation.y = 0.12 * sin(a[0] * 7.0 + a[1] * 5.0)
+		_boxes.append(m)
+
+
+func _prop(p: Dictionary, good: bool) -> void:
+	if p.get("counted", false):
+		_pile = p
+		return
 	var up := 0.0
 	for b in houses.values():
 		if b.enter and b.rect.has_point(_v(p.at)):
 			up = 0.09
-			K.put(m, "snow", 0.0)
+	var size: Array = p.get("size", [1, 1])
+	var flat: bool = p.get("height", 1.0) < 0.1
+	var how := {}
+	var m = _stuff.vehicle(p, _dice, up == 0.0)
+	if m != null:
+		add_child(m)
+		K.put(m, "reach", 0.5)
+		K.put(m, "snow", _stuff.vehicles.BURNT if p.get("state", "") == "burnt" else _stuff.vehicles.SNOWED)
+	else:
+		m = _stuff.thing(p, _dice, _front(p), _lamp_at(p), how)
+		if m != null:
+			add_child(m)
+			K.put(m, "reach", 0.5)
+			K.put(m, "snow", 0.0 if how.get("stove", false) or p.get("light", false) or p.kind in BARE else _stuff.things.SNOWED)
+	if m == null:
+		var k = K.new()
+		how = _stuff.make(k, p, _dice)
+		if k.is_empty():
+			return
+		m = k.build(self, {"reach": 0.5 if not flat else 0.2, "snow": 0.0 if how.get("stove", false) or p.get("light", false) else 0.9, "snow_from": 0.25})
+	if up > 0.0:
+		K.put(m, "snow", 0.0)
 	m.position = Vector3(p.at[0], up, p.at[1])
 	m.rotation.y = -float(p.get("turn", 0.0))
 	props[p.id] = m
@@ -426,7 +940,7 @@ func _prop(p: Dictionary, good: bool) -> void:
 		for c in [Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1), Vector2(-1, 0)]:
 			round_it.append(_v(p.at) + (c * (h + Vector2(0.06, 0.06))).rotated(float(p.get("turn", 0.0))))
 		big.append({"node": m, "at": _v(p.at), "points": round_it, "most": h.length() * 2.0 + 0.3, "reach": 0.3})
-	if how.get("stove", false) or p.get("light", false):
+	if (how.get("stove", false) or p.get("light", false)) and not night:
 		var l := OmniLight3D.new()
 		l.position = m.position + Vector3(0, 0.9, 0) + (m.basis * Vector3(0, 0, float(size[1]) * 0.5 + 0.35))
 		l.light_color = Color("#ff9d4d")
@@ -438,6 +952,34 @@ func _prop(p: Dictionary, good: bool) -> void:
 		for b in _houses:
 			if Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3]).has_point(_v(p.at)):
 				lamps[b.id] = lamps.get(b.id, []) + [l]
+
+
+## Where the front of a thing looks: away from the nearest wall, or else to the south, where the camera is.
+func _front(p: Dictionary) -> Vector2:
+	var size: Array = p.get("size", [1, 1])
+	var ways := [Vector2(0, 1), Vector2(0, -1)] if size[0] >= size[1] else [Vector2(1, 0), Vector2(-1, 0)]
+	if absf(float(p.get("turn", 0.0))) > 0.3:
+		return ways[0]
+	var far := []
+	for w in ways:
+		var least := 6.0
+		var from: Vector2 = _v(p.at) + w * (float(size[1]) if size[0] >= size[1] else float(size[0])) * 0.4
+		for b in _houses:
+			var r := Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3])
+			var way := _through(r, from, w)
+			if way.x <= way.y and way.y > 0.0:
+				least = minf(least, way.x if way.x > 0.0 else way.y)
+		far.append(least)
+	return ways[1] if far[1] > far[0] + 0.4 else ways[0]
+
+
+## Where the light hangs that belongs to a thing, seen from it. INF: there is none.
+func _lamp_at(p: Dictionary) -> Vector3:
+	for l in _lights:
+		var off := (_v(l.at) - _v(p.at)).rotated(-float(p.get("turn", 0.0)))
+		if l.kind != "window" and off.length() < 1.6:
+			return Vector3(off.x, float(l.get("high", 1.0)), off.y)
+	return Vector3.INF
 
 
 ## Whose lamps have gone out, as the view says it (`me.lamps_out`).
@@ -460,7 +1002,8 @@ func _trees(scene: Dictionary) -> void:
 	for i in 4:
 		var k = K.new()
 		_stuff._tree(k, _dice, 6.0 + i)
-		kinds.append(k.mesh())
+		var ours = _stuff.things.tree(i, 6.0 + i)
+		kinds.append(ours if ours != null else k.mesh())
 	for i in 90:
 		var at := Vector2(_dice.randf_range(s[0] - 8.0, s[2] + 8.0), _dice.randf_range(s[1] - 8.0, s[3] + 8.0))
 		var free := true
@@ -475,7 +1018,7 @@ func _trees(scene: Dictionary) -> void:
 			m.scale = Vector3.ONE * _dice.randf_range(0.8, 1.2)
 			K.put(m, "tint", Color.WHITE)
 			K.put(m, "reach", 1.0)
-			K.put(m, "snow", 0.8)
+			K.put(m, "snow", 0.8 if m.mesh.get_surface_count() != 1 else 0.0)
 			add_child(m)
 			taken.append(Rect2(at - Vector2(2, 2), Vector2(4, 4)))
 
@@ -534,6 +1077,9 @@ func frame(dt: float, time: float, sight) -> void:
 			var cut := 1000.0
 			if h.open > 0.0:
 				cut = lerpf(h.top, LOW_CUT, 1.0 - pow(1.0 - h.open, 2.0))
+			for q in smoke:
+				if houses[q[1]] == h:
+					q[0].visible = h.known > 0.0 and h.open < 0.5
 			for p in h.parts:
 				K.put(p, "cut", cut)
 				p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if h.open < 0.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -541,6 +1087,9 @@ func frame(dt: float, time: float, sight) -> void:
 			if h.known > 0.0 or _was_seen(h.rect, sight):
 				h.known = minf(h.known + dt * 2.0, 1.0)
 				K.put(h.roof, "known_all", h.known)
+				for q in smoke:
+					if houses[q[1]] == h:
+						q[0].visible = true
 	if sight != null:
 		for b in big:
 			var to := 0.3

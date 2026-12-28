@@ -67,6 +67,6 @@ void fragment() {
 	if (a < 0.01) {
 		discard;
 	}
-	ALBEDO = to_give(sight_shade(vec3(0.075, 0.09, 0.12), sight_live(at, 0.05), 1.0));
+	ALBEDO = to_give(sight_shade(vec3(0.075, 0.09, 0.12), night_shade(vec3(0.075, 0.09, 0.12), night_light(at)), sight_live(at, 0.05), 1.0));
 	ALPHA = a * 0.78;
 }

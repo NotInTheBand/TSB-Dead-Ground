@@ -191,7 +191,7 @@ func _goal() -> void:
 						var d: Vector2 = Vector2.from_angle(TAU * g / 16.0)
 						var right := Vector2(cam.global_basis.x.x, cam.global_basis.x.z).normalized()
 						var ahead := Vector2(look.x, look.z).normalized()
-						if d.dot(right) * way._way.x < -0.05 or d.dot(ahead) * way._way.y > 0.05:
+						if d.dot(right) * way.toward.x < -0.05 or d.dot(ahead) * way.toward.y > 0.05:
 							wrong += 1
 					elif way.spot.distance_to(cam.unproject_position(Vector3(way.goal.at.x, 2.2, way.goal.at.y))) > 1.0:
 						wrong += 1

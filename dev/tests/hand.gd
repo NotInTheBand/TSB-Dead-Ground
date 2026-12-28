@@ -32,6 +32,7 @@ func _initialize() -> void:
 	h.click("timur")
 	_ok("a click chooses one and moves no camera", h.chosen == ["timur"] and h.follows == "")
 	_ok("the order goes to him", h.order(go).get("who") == "timur" and not go.has("who"))
+	_ok("in words that get through to the rules", h.order(go).keys().all(func(k): return typeof(k) == TYPE_STRING))
 	_ok("the gaze follows the pointer only for the own person", not h.looks())
 	h.click("p1", true)
 	_ok("Shift adds", h.chosen == ["timur", "p1"] and h.order(go).who == "timur,p1" and h.looks())

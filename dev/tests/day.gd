@@ -88,6 +88,31 @@ func _crowd() -> int:
 
 
 ## Drives as far as it goes, asks nobody.
+## A crash isn't the end of the drive: the car backs out by itself and goes round.
+func _try_after_a_crash() -> void:
+	_start(1)
+	kit.run(w, 6.0)
+	w.wish("p1", {"do": "choose", "id": "radio_off"})
+	w.wish("p1", {"do": "use", "target": "patrol", "how": "drive"})
+	kit.until(w, 20.0, func(): return w.s.heroes.p1.get("car", "") == "patrol")
+	kit.run(w, 6.0)
+	var mine = town.traffic.cars.patrol
+	town.traffic._make("wreck", "van", mine.at + mine.nose * 40.0, mine.facing + PI)
+	town.traffic.stands("wreck")
+	town.traffic.cars.wreck.crashed = 1.0
+	var from: Vector2 = mine.at
+	w.wish("p1", {"do": "go", "at": from + mine.nose * 39.0})
+	kit.until(w, 20.0, func(): return mine.at.distance_to(town.traffic.cars.wreck.at) < 6.0)
+	kit.run(w, 3.0)
+	mine.at = town.traffic.cars.wreck.at - mine.nose * (mine.half + town.traffic.cars.wreck.half + 0.2)		# nose to nose
+	w.body.put("patrol", "car", mine.at, mine.facing, mine.look)
+	print("  stands %.1f m before it" % mine.at.distance_to(town.traffic.cars.wreck.at))
+	var to: Vector2 = from + mine.nose * 75.0
+	w.wish("p1", {"do": "go", "at": to})
+	kit.ok("round what stands there (%s, to %s)" % [mine.at, to], kit.until(w, 40.0, func(): return mine.at.distance_to(to) < 5.0) < INF)
+	print("  ends at %s, %s %s" % [mine.at, mine.mode, mine.why])
+
+
 func _try_straight_through() -> void:
 	_start()
 	w.wish("p1", {"do": "use", "target": "patrol", "how": "drive"})

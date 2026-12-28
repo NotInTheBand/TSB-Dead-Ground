@@ -1,5 +1,5 @@
 extends Control
-## One player's screen: card, map, pockets, orders, friends, talk. It shows views, tells news and says wishes, as
+## One player's screen: card, own people, map, pockets, hints, orders, friends, talk. It shows views, tells news and says wishes, as
 ## docs/BODY.md has them, and knows neither the rules nor the place where it all happens.
 ##
 ##     var screen = lib.of("screen/screen").new()
@@ -18,7 +18,7 @@ extends Control
 signal wished(wish: Dictionary)
 signal wants_place(what: String)        ## an order needs a place or somebody on the ground; "" when it no longer does
 signal map_pressed(at: Vector2)         ## a click on the map: the camera may go there
-signal face_pressed(twice: bool)        ## a click on the own face: choose this person. Twice: follow them, too
+signal own_pressed(id: String, twice: bool, more: bool)     ## a click on one of one's own: choose them. Twice: follow them, too. More: Shift
 signal folded(yes: bool)                ## the twelve orders were put away or taken out
 
 ## What an order can ask for on the ground, and what a target would be: "place", "being", "any".
@@ -31,7 +31,7 @@ const ABILITY_ASKS := {"medic": true, "driver": true}
 const ABILITY_VERBS := ["drag", "pick"]
 ## By their place on the keyboard, so that they lie the same way under the hand on every one. W, A, S, D are the camera's, and Q and E turn it.
 const KEYS := {"move": KEY_M, "attack": KEY_F, "hold": KEY_H, "look": KEY_R, "take": KEY_C, "use": KEY_T, "help": KEY_X, "drop": KEY_G,
-	"ride": KEY_V, "drive": KEY_B, "call": KEY_J, "quiet": KEY_Z, "ability": KEY_N, "offer": KEY_Y, "goals": KEY_O, "traits": KEY_I, "torch": KEY_L}
+	"ride": KEY_V, "drive": KEY_B, "call": KEY_J, "quiet": KEY_Z, "ability": KEY_N, "offer": KEY_Y, "goals": KEY_O, "traits": KEY_I, "torch": KEY_L, "all": KEY_K}
 
 var look
 var view := {}
@@ -49,13 +49,21 @@ var chatting := false
 var ways_open := false
 var traits_open := false
 var friend_down := false
-var is_folded := false                  # only the few keys that do something now, instead of all twelve orders
-var chosen: Array = [""]                # names of whoever is chosen, "" for the own person. Empty: nobody
-var me_chosen := true
-var _face_when := -10.0
+var is_folded := true                   # only the few keys that do something now, instead of all twelve orders
+var chosen: Array = []                  # ids of whoever is chosen, the first one fills the card. Empty: nobody
+var follows := ""                       # whom the camera follows
+var kinds := {}                         # data/hired.json: what hired men are and carry
+var _men: Array = []
+var _told := false                      # until somebody says who is chosen, it is the own person
+var _free_until := 0.0
+var _own_last := ""
+var _own_when := -10.0
 
 # where the pieces are
-var top := 0
+var top := 0                            # the card's upper edge. It stays where it is while nobody is chosen, so that the picture doesn't jump
+var fy := 0                             # of the photo, which stands out above it
+var roof := 0                           # windows stand above this
+var hx := 0                             # the hints
 var cx := 0
 var cw := 0
 var px := 0
@@ -68,6 +76,10 @@ var map
 var card
 var pockets
 var orders
+var hints
+var own
+var edge                                # somebody of one's own who needs help outside of the picture
+var fresh_thing                         # what came into a pocket for the first time
 var friends
 var talk
 var tip
@@ -94,12 +106,13 @@ func setup(lib) -> void:
 	look = lib.of("screen/look").new()
 	look.setup(lib)
 	look.measure(Vector2(1920, 1080), 100.0)
-	for part in ["map", "friends", "card", "pockets", "orders", "talk", "window", "tip"]:
+	kinds = lib.json("data/hired").get("men", {})
+	for part in ["map", "friends", "card", "own", "pockets", "hints", "orders", "edge", "fresh_thing", "talk", "window", "tip"]:
 		set(part, lib.of("screen/" + part).new())
 		get(part).setup(self)
 	_hint = new_sheet()
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for q in [card.p, pockets.p, orders.p, window.p, friends.p]:
+	for q in [card.p, own.p, pockets.p, hints.p, orders.p, window.p, friends.p, edge.p]:
 		q.over.connect(func(_id: String) -> void: _again = true)
 	resized.connect(_lay)
 	_ready_ = true
@@ -117,6 +130,7 @@ func set_scene(scene: Dictionary) -> void:
 	map.set_scene(scene)
 	talk.said.clear()
 	talk.notes.clear()
+	fresh_thing.begin()
 	_longest.clear()
 	_put_off = ""
 	cancel_place()
@@ -135,17 +149,106 @@ func fold_orders(yes: bool) -> void:
 		refresh(true)
 
 
-## What screen/hand.gd knows, for the card.
-func show_chosen(names: Array, own: bool) -> void:
-	if names != chosen or own != me_chosen:
-		chosen = names.duplicate()
-		me_chosen = own
+## The button and its key.
+func fold_all() -> void:
+	fold_orders(not is_folded)
+	folded.emit(is_folded)
+
+
+## What screen/hand.gd knows: `chosen` and `follows`.
+func show_chosen(ids: Array, whom := "") -> void:
+	if not _told or ids != chosen or whom != follows:
+		_told = true
+		chosen = ids.duplicate()
+		follows = whom
 		refresh()
 
 
-func press_face() -> void:
-	face_pressed.emit(real - _face_when < 0.4)
-	_face_when = real
+func my_id() -> String:
+	return look.text(me, "id", "me")
+
+
+## One's hired men, as the view has them.
+func men() -> Array:
+	return _men
+
+
+func man(id: String) -> Dictionary:
+	for m in men():
+		if m.id == id:
+			return m
+	return {}
+
+
+func chosen_men() -> Array:
+	return men().filter(func(m) -> bool: return m.id in chosen)
+
+
+## Only hired men are chosen: orders go to them, and what one's own person could do right now doesn't matter.
+func only_men() -> bool:
+	return not chosen.is_empty() and not my_id() in chosen
+
+
+## Whose card stands there: an id of one's own, "" for nobody.
+func who_shows() -> String:
+	return chosen[0] if not chosen.is_empty() else ""
+
+
+func has_tabs() -> bool:
+	return not men().is_empty()
+
+
+## The name of somebody's painted face.
+func painted(id: String) -> String:
+	return look.face_art(look.text(me, "role")) if id == my_id() else id if look.FACES.has(id) else "man"
+
+
+func press_own(id: String, more := false) -> void:
+	var twice := id == _own_last and real - _own_when < 0.4
+	_own_last = id
+	_own_when = real
+	own_pressed.emit(id, twice, more and not twice)
+
+
+## A click on a hint or an order.
+func press(id: String) -> void:
+	match id:
+		"fold": fold_all()
+		"now.swap": swap()
+		"now.torch": torch()
+		"men.follow": wish({"do": "follow"})
+		"men.fire": men_fire()
+		_: order(id.get_slice(".", 1))
+
+
+## If one of the chosen men doesn't shoot, all may. Otherwise none.
+func men_fire() -> void:
+	var all := chosen_men()
+	wish({"do": "hold_fire" if not all.is_empty() and all.all(func(m) -> bool: return m.get("fire") is bool and m.fire) else "fire"})
+
+
+func is_torch_on() -> bool:
+	return "torch" in look.list(me, "conditions")
+
+
+func has_lights_on() -> bool:
+	return look.list(view, "orders").any(func(o) -> bool: return look.text(o, "id") == "quiet" and look.text(o, "state") == "on")
+
+
+## What there is to do just now: the newest open goal that has a place, as body_yard/way.gd marks it, else the newest open one.
+func goal() -> Dictionary:
+	var open: Array = look.list(view, "goals").filter(func(q) -> bool: return q is Dictionary and not (q.get("done") is bool and q.done) and look.text(q, "text") != "")
+	var placed := open.filter(func(q) -> bool: return look.place(q.get("at")).is_finite())
+	return placed[-1] if not placed.is_empty() else open[-1] if not open.is_empty() else {}
+
+
+## Plates that marks at the edge of the window go around.
+func plates() -> Array:
+	var all := []
+	for q in [friends.p, talk.what, talk.g, talk.p]:
+		if q.visible:
+			all.append_array(q.solid)
+	return all
 
 
 func torch_at() -> int:
@@ -156,6 +259,9 @@ func torch_at() -> int:
 
 
 func torch() -> void:
+	if not look.dict(me, "car").is_empty():
+		order("quiet")                  # the car's lights: L is always light
+		return
 	var n := torch_at()
 	if n < 0:
 		tell(look.say("said.no_torch"))
@@ -173,10 +279,14 @@ func _lay() -> void:
 	pw = 3 * m.pocket + 2 * m.g + 2 * m.pad - 4
 	ow = 4 * m.cellw + 3 * m.g + 2 * m.pad
 	top = m.H - m.h
+	fy = m.H - m.pad - m.faceh - 8
+	roof = top
 	ox = m.w - ow
-	var free: float = ox - m.map - cw - pw - m.gap
-	cx = 4 * roundi(maxf(m.map + free / 2.0, minf((m.w - cw - pw - m.gap) / 2.0, ox - cw - pw - 2 * m.gap)) / 4.0)
+	# one group in the middle, but always so that both columns of hints fit beside it
+	var side: int = 2 * m.hintw + m.g + m.gap
+	cx = 2 * roundi(maxf(m.map + m.gap, minf((m.w - cw - pw - m.gap) / 2.0, m.w - m.gap - side - cw - pw - m.gap)) / 2.0)
 	px = cx + cw + m.gap
+	hx = px + pw + m.gap
 	x1 = cx + m.pad + m.face + 16
 	window.top = top - 10
 	refresh(true)
@@ -189,15 +299,25 @@ func show_view(given: Dictionary) -> void:
 	me = look.dict(view, "me")
 	now = look.num(view, "time", now)
 	turn += 1
+	_men = look.list(me, "men").filter(func(m) -> bool: return m is Dictionary and look.text(m, "id") != "").slice(0, 4)
+	if not _told:
+		chosen = [my_id()]
+		follows = my_id()
 	friend_down = look.list(view, "friends").any(func(f) -> bool: return look.text(f, "state") == "down")
 	if view.get("choice") == null:
 		_put_off = ""
 	if look.text(me, "state") != "down":
 		_longest.erase("me")
+		_longest.erase("own." + my_id())
 	for f in look.list(view, "friends"):
 		if look.text(f, "state") != "down":
 			_longest.erase("friend." + look.text(f, "id"))
+	for m in men():
+		if look.text(m, "is") != "down":
+			_longest.erase("own." + m.id)
 	var state: String = look.text(me, "state", "up")
+	if state == "grabbed":
+		_free_until = real + 1.5
 	if state != "up" and ways_open:
 		ways_open = false
 	if state == "dead" and asking != "":
@@ -211,12 +331,16 @@ func refresh(fresh := false) -> void:
 		return
 	fresh = _anew
 	_anew = false
+	roof = top - (look.m.ownh + 4 if has_tabs() else 0)
 	map.show(fresh)
 	friends.show(fresh)
 	card.show(fresh)
+	own.show(fresh)
 	pockets.show(fresh)
 	orders.show(fresh)
+	hints.show(fresh)
 	tip.show(fresh)
+	fresh_thing.show(fresh)
 	window.show(fresh)
 	talk.show(fresh)
 
@@ -234,6 +358,9 @@ func news(list: Array) -> void:
 				var thing: String = look.thing_name(look.text(n, "thing", "other"))
 				var count := int(look.num(n, "count", 1))
 				talk.note(look.say("found.one", {"thing": thing}) if count < 2 else look.say("found.many", {"thing": thing, "n": count}), look.TEXT)
+			"rubles":
+				if look.num(n, "more", 0) > 0:
+					talk.note("+%d %s" % [int(look.num(n, "more", 0)), look.thing_name("rubles")], look.HEALTH)
 			"hit":
 				if look.text(n, "who") == look.text(me, "id", "?"):
 					_hurt_until = real + 0.35
@@ -256,6 +383,7 @@ func _process(dt: float) -> void:
 		refresh()
 	if _ready_:
 		talk.fade()
+		fresh_thing.tick(dt)
 		_point()
 
 
@@ -281,11 +409,23 @@ func order(id: String) -> void:
 		tell(why if why != "" else look.say("said.not_now"))
 		return
 	var car: Dictionary = look.dict(me, "car")
+	if only_men() and id in ["help", "ride"]:       # what is at one's own hand is nothing to them
+		if id == "ride":
+			men_fire()
+		elif look.text(me, "state") == "down":
+			wish({"do": "help", "target": my_id()})
+		else:
+			var fallen := men().filter(func(m) -> bool: return look.text(m, "is") == "down")
+			if fallen.size() == 1:
+				wish({"do": "help", "target": fallen[0].id})
+			else:
+				ask("help")
+		return
 	match id:
 		"attack":
-			if look.text(me, "state") == "grabbed":
+			if look.text(me, "state") == "grabbed" and not only_men():
 				wish({"do": "attack"})          # each time a little more free
-			else:
+			elif real >= _free_until:        # who is just free pressed once too often, and has no time for a question
 				ask(id)
 		"hold":
 			cancel_place()
@@ -678,6 +818,7 @@ func key(event: InputEvent) -> bool:
 				"goals": talk.show_goals()
 				"traits": show_traits()
 				"torch": torch()
+				"all": fold_all()
 				"offer":
 					var all := offers()
 					if all.is_empty():

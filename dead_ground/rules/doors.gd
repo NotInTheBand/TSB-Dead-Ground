@@ -41,12 +41,21 @@ static func swing(w, id: String, open: bool, by: String, quiet := false) -> void
 
 ## Whether somebody stands in it, so that it can't be shut.
 static func is_blocked(w, id: String) -> bool:
+	return _blocker(w, id) != ""
+
+
+static func why_blocked(w, id: String, asks: String) -> String:
+	var who := _blocker(w, id)
+	return "You stand in it yourself. Step aside" if who == asks else "One of them lies or stands in it" if w.s.infected.has(who) else "Somebody stands in it"
+
+
+static func _blocker(w, id: String) -> String:
 	var d: Dictionary = w.s.doors[id]
 	for part in [w.s.heroes, w.s.infected]:
 		for o in part.values():
 			if o.at.distance_to(Geometry2D.get_closest_point_to_segment(o.at, d.from, d.to)) < 0.55:
-				return true
-	return false
+				return o.id
+	return ""
 
 
 ## The shut door that somebody has to break to get there: the one with the least way round, in reach of both.

@@ -116,7 +116,7 @@ func take(view: Dictionary) -> void:
 			e.say = "Locked: " + e.label
 		e.sign = "open"
 		e.calm = open or e.verb == "no"
-		if e.nodes.is_empty():
+		if e.nodes.is_empty() and not picture.town.doors[id].get("thin", false):		# round each strand of wire it would be a black bar
 			for leaf in picture.town.doors[id].leaves:
 				for m in leaf.get_children():
 					if m is MeshInstance3D:

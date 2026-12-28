@@ -8,11 +8,13 @@ Window stays black or closes at once? Start "If nothing shows, start this.bat". 
 Slow? Settings, Picture: for a weak PC.
 
 WHAT IT IS ABOUT
-Winter, somewhere cold. You lead one person, seen from above.
+A winter night, somewhere cold. You lead one person, seen from above.
 You see only what your person looks at. The rest stays as you last saw it, in shade, and may be wrong by now.
 Noise wakes them. The living breathe in the cold, and the dead don't.
-The first page has four scenes. Begin with "The street": you start in a laundry yard and have to get through to the post office.
-The van is about something heavy to carry, The post is a place to hold, and in the Safehouse nobody has to do anything.
+The first page has six scenes. Begin with "The street": you start in a laundry yard and have to get through to the post office.
+OP North is a drive with nobody to fight, The post a place to hold, in the Safehouse nobody has to do anything, The van is about
+something heavy to carry, and at The river soldiers no longer know whom to shoot at.
+"Go on" at the end of a scene leads to the next one, with everything you carry and whoever you hired.
 
 THE FIRST MINUTE
 1. Move the pointer. Your person looks there.
@@ -24,8 +26,8 @@ The yellow sign shows the way to what you have to do next.
 EASY, NORMAL, HARD
 On the first page. Later in a break (Esc), if you play alone or host. Begin with Easy.
 Easy     They notice you late and hurt less. Your person hits back by itself, heals a little, and always gets up again.
-Normal   They come faster and hurt more. Your person still hits back by itself, and gets up again
-         twice between two stoves. After that you begin again a little further back.
+Normal   They come faster and hurt more. Your person still hits back by itself. Whoever goes down
+         with nobody left to help comes round a little further back, with everything they carry.
 Hard     Your person does only what you say. Every noise counts. If everybody is down, you begin again at the last
          stove you came to.
 
@@ -53,6 +55,7 @@ L                  your torch, if you have one
 N                  what only your person can do
 1 to 6             use what is in that pocket
 M, H, R            move, stay, look. M and R wait for a click on the place
+K                  all orders, or only those you need now
 J, Enter           call out, say something
 O, I               what to do, and how good your person is at things
 Esc, F11           a break, whole screen
@@ -78,8 +81,8 @@ THREE QUESTIONS, WHEN YOU ARE THROUGH OR DEAD
 3. Did you want to open the next door?
 
 WHAT ISN'T THERE YET
-There is no sound yet, and you can't save. People and houses are simple shapes.
-It was tried on Linux and in Wine, without a graphics card. Nobody has started it on a real Windows PC yet.
+There is no sound yet, and you can't save.
+It was tried on Linux and in Wine, without a graphics card.
 
 Your name is not kept, it only stands there while the program runs. Settings are kept in %APPDATA%\Godot\app_userdata\Dead Ground - The Yard.
 

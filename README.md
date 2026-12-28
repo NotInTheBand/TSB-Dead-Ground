@@ -2,7 +2,9 @@
 
 A cooperative survival scenario for one to four players, for the Steam game Defilade, made with [The Scenario Box](https://github.com/NotInTheBand/The-Scenario-Box). A patrol has to get through a town in which the dead get up again.
 
-**State (December 2026): being built. Nothing of it has been tried in the real game, and there is no download yet.** What can be tried is the Yard, a test bench of our own in simple shapes, without Defilade.
+**State (December 2026): being built, and there is no download yet.** What can be tried is the Yard, a test bench of our own, without Defilade.
+
+On 28 December 2026 a first try ran in the real game (Defilade 0.1.277, DefiladeSE 1.3.2, in a copy of the game): the small scenario *Try yard*, started twice, four minutes in all. A script played it, not a person. It ran to the end both times without a crash, and 70 of 73 checks were fine. So nothing is known yet about how it plays there. The version here is newer than the one in that try. The six scenes, with their townspeople and cars, exist only in the Yard so far, and playing together hasn't been tried in the real game.
 
 You lead one person, seen from above. You see only what this person looks at. Everything else stays as you last saw it, in shade, your friends included. Everything useful costs you sight or silence.
 
@@ -11,7 +13,7 @@ You lead one person, seen from above. You see only what this person looks at. Ev
 - `dead_ground/data/`: every number, name and scene, as `.json`.
 - `dead_ground/screen/`: the card, map, commands and voices.
 - `dead_ground/together/`: one to four players. The host runs the rules, the others get only what their own person knows.
-- `dead_ground/body_defilade/`, `main.gd`, `mod.json`: Dead Ground as a mod for Defilade, over a battle of The Scenario Box. Tried only outside the game (28 December 2026).
+- `dead_ground/body_defilade/`, `main.gd`, `mod.json`: Dead Ground as a mod for Defilade, over a battle of The Scenario Box. One short try in the real game so far, see above.
 - `dev/pack_mod.py` packs both mods for the `mods` folder.
 - `dead_ground_missions/`: its scenarios, a mod of its own because a pack for The Scenario Box holds nothing but data. *Try yard* is the first.
 - `dead_ground/body_yard/`: the Yard, a small town of our own in plain Godot, to try the rules without Defilade.

@@ -59,6 +59,11 @@ func _hero(id: String) -> Variant:
 
 ## ---- Who and where
 
+## What differs by level (numbers.json, `levels`).
+func lv(what: String):
+	return w.lv(what)
+
+
 func roll() -> float:
 	return w.rng.randf()
 
@@ -392,7 +397,7 @@ func say(id: String, words: String, small: String, how: String, _pause := 0.9) -
 			continue
 		var g: Dictionary = w.noise.guess(w, h, from, far)
 		w.tell(h.id, {"kind": "say", "who": id, "name": name_of(id), "how": "shout" if how == "shout" else "near", "text": words, "under": small,
-			"seconds": snappedf(seconds, 0.1), "at": w.plain(g.at), "off": snappedf(g.off, 0.1)})
+			"seconds": snappedf(seconds, 0.1), "at": w.plain(g.at), "off": snappedf(g.off, 0.1), "answers": crew.hired != null and crew.hired.m.has(id)})
 
 
 func tell(what: String, more: Dictionary) -> void:

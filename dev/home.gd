@@ -48,22 +48,25 @@ func _go() -> void:
 	_ok("two men, and it has closed", w.view("p1").me.get("men", []).size() == 2 and not yard.plates.counter.visible)
 	await _walk(Vector2(16, 6))
 	await _pass(4.0)
-	yard.plates.men.choose("timur")
-	yard.plates.men.choose("kostya", true)
+	yard.screen.press_own("timur")
+	yard.screen.press_own("kostya", true)
 	await _pass(0.3)
 	await _keep("men")
-	yard.wish({"do": "go", "at": Vector2(8, 6), "who": ",".join(["p1"] + yard.plates.picked())})
+	yard.wish({"do": "go", "at": Vector2(8, 6), "who": ",".join(["p1"] + yard.hand.chosen)})
 	await _pass(5.0)
 	await _keep("three_sent")
 	_ok("each at a place of his own", crew.world.at("timur").distance_to(crew.world.at("kostya")) > 0.8 and crew.world.at("timur").distance_to(w.s.heroes.p1.at) > 0.8 and crew.world.at("timur").distance_to(Vector2(8, 6)) < 4.0)
-	for b in yard.plates.orders.get_children():
-		b.pressed.emit()
-	_ok("the last button said not to shoot", not crew.hired.m.timur.fire and crew.hired.m.timur.order == "hold")
+	yard.screen.press("order.hold")
+	yard.screen.press("men.fire")
+	_ok("two clicks: hold, and don't shoot", not crew.hired.m.timur.fire and crew.hired.m.timur.order == "hold")
 	yard.wish({"do": "follow", "who": "timur,kostya"})
+	yard.hand.click("p1")
 	yard.wish({"do": "go", "at": Vector2(36, 12), "run": true})
 	for i in 900:
 		if not yard.running:
 			break
+		if not yard.screen.offers().is_empty():
+			yard.screen.take_offer(yard.screen.offers()[0].id)
 		await _pass(0.05)
 	await _keep("out")
 	_ok("out through the gate", not yard.running)

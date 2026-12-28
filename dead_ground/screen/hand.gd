@@ -102,5 +102,5 @@ func order(wish: Dictionary) -> Dictionary:
 	if chosen == [me] or not what in FOR_MEN:
 		return wish
 	var out := wish.duplicate()
-	out.who = ",".join(chosen)
+	out["who"] = ",".join(chosen)		# `out.who` would be a StringName, which rules/world.gd doesn't let through
 	return out

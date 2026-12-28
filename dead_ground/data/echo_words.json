@@ -164,7 +164,8 @@
    "hired": [
     [
      "Пятьсот? И всё?",
-     "Okay. I am yours."
+     "Five hundred? Is all?",
+     "Five hundred? That's all?"
     ]
    ],
    "come": [
@@ -1044,6 +1045,15 @@
   "lyosha": "rifleman",
   "kostya": "rifleman"
  },
+ "job_holds": {"wire": "take the roll to the gap", "generator": "take the belt to the generator", "rucksack": "take it to the table where men are hired", "soup": "take the pot to the Russian tents"},
+ "job_spots": {"generator_tank": "The tank", "generator_belt": "The belt", "generator_plug": "The plug"},
+ "job_steps": {
+  "wire": ["fetch roll {n} of {of}", "fasten it"],
+  "generator": ["look at the tank, the belt and the plug", "its belt is torn. The bus outside the gate has one that fits", "put the belt on"],
+  "rucksack": ["it lies outside, beyond the south gate"],
+  "medic": ["she follows you"],
+  "watch": ["two minutes at the west gate"]
+ },
  "jobs": {
   "soup": "Take the soup across",
   "wire": "Close the wire with Kostya",
@@ -1067,13 +1077,14 @@
   "put_down": "Put it down",
   "look": "Look at it",
   "stop": "Stop",
-  "leave": "Leave it",
+  "leave": "Give it up: {job}",
   "counter": "Who can be hired",
   "raise": "Hold up the white cloth",
   "lower": "Put the cloth away",
   "speak": "Say who you are",
   "man_speaks": "Let him speak",
   "man_shouts": "Let him shout across",
-  "truth": "Tell them the truth"
+  "truth": "Tell them the truth",
+  "answer": "Answer him"
  }
 }

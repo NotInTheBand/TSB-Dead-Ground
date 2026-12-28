@@ -91,6 +91,8 @@ static func give(w, h: Dictionary, thing: String, count: int, rounds := -1) -> i
 					return count - 1
 			return count
 		return count - 1
+	if thing == "torch" and count > 0 and w.light.is_night(w) and has(h, "torch") == 0:
+		h.torch = true		# at night nobody puts one into a pocket. Whoever wants the dark puts it out
 	var stack := int(w.things_data.get(thing, {}).get("stack", 1))
 	var places := int(w.things_data.get(thing, {}).get("places", 1))
 	if places > 1:
@@ -142,7 +144,7 @@ static func _found(w, h: Dictionary, thing: String, count: int, rounds := -1) ->
 		_make_room(w, h, int(w.things_data[thing].places))
 	var left := give(w, h, thing, count, rounds)
 	if left < count:
-		w.count.found += count - left
+		w.count.found += 1
 		w.tell(h.id, {"kind": "found", "thing": thing, "count": count - left})
 	if left > 0:
 		lay(w, thing, left, w.body.nearest(h.at, h.at + Vector2.from_angle(w.rng.randf() * TAU) * 0.6) if w.body.has_method("nearest") else h.at, {} if rounds < 0 else {"rounds": rounds})
@@ -278,11 +280,14 @@ static func stand_for(w, h: Dictionary, target: String) -> Vector2:
 			tries.append(at + Vector2.from_angle(TAU * k / 12.0) * 1.15)
 		tries.sort_custom(func(a, b): return h.at.distance_squared_to(a) < h.at.distance_squared_to(b))
 		var house: String = w.body.is_inside(at)
+		var good: Variant = null
 		for p in tries:
 			var q: Vector2 = w.body.nearest(h.at, p) if w.body.has_method("nearest") else p
 			if q.distance_to(at) <= w.numbers.walk.reach and w.body.is_inside(q) == house and w.body.way(h.at, q) < INF:
-				return q
-		return at
+				if w.body.sees(q, at.move_toward(q, 0.8)):
+					return q
+				good = q if good == null else good		# beside it, but the crate itself is in between
+		return at if good == null else good
 	else:
 		return place_of(w, target, h.at)
 	var best: Vector2 = tries[0]
@@ -328,10 +333,12 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 			"search":
 				if is_empty_for(w, h, x):
 					return []
-				return [_verb("search", "Search", minf(x.seconds * quick, w.lv("search")), x.get("loud", 0.0))]
+				return [_verb("search", x.get("verb", "Search"), minf(x.seconds * quick, w.lv("search")), x.get("loud", 0.0))]
 			"read":
 				return [_verb("read", "Look", 0.6)]
 			"radio":
+				if w.s.did.has(target):		# whoever took it was asked once, and that was all
+					return []
 				return [_verb("answer", "Take the handset", x.seconds)]
 			"stove":
 				var again: bool = x.took.has(h.id)
@@ -356,7 +363,7 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 		var swings: Array = d.swings if d.swings.size() == 2 else [dn.open, dn.open]
 		var bar: bool = d.bar and w.body.is_inside(h.at) != ""
 		if d.open:
-			var out := [_verb("close", "Close", swings[1], n.loud.door, not w.doors.is_blocked(w, target), "Somebody stands in it")]
+			var out := [_verb("close", "Close", swings[1], n.loud.door, not w.doors.is_blocked(w, target), w.doors.why_blocked(w, target, h.id))]
 			if bar:
 				out.append(_verb("bar", "Close and bar", dn.bar, n.loud.door, out[0].can, out[0].why))
 			return out
@@ -434,11 +441,12 @@ static func at_hand(w, h: Dictionary):
 			best = id
 	if doing != "":
 		best = doing
-	if best == "" or h.get("car", "") != "":
+	# somebody who is tied there counts more than what lies about
+	if best == "" or h.get("car", "") != "" or doing == "" and w.s.has("tied") and w.s.tied.get("is", "") == "calls":
 		for g in w.guests:
 			if g.has_method("at_hand"):
 				var hand = g.at_hand(w, h)
-				if hand != null:
+				if hand != null and (best == "" or h.get("car", "") != "" or w.s.has("tied") and hand.target == w.scene.tied.who):
 					return hand
 	if best == "":
 		return null
@@ -483,7 +491,7 @@ static func open_on_the_way(w, h: Dictionary, want: Dictionary) -> void:
 		var d: Dictionary = w.s.doors[id]
 		if d.open or d.broken or h.doors[id].open or not is_in_reach(w, h, id, 0.6) or d.at.distance_to(want.at) > h.at.distance_to(want.at):
 			continue
-		if not verbs(w, h, id).any(func(v): return v.how == "open" and v.can):
+		if not verbs(w, h, id).any(func(v): return v.how == "open" and v.can and v.seconds < 3.0):		# a heavy gate only by an order for it: a click that misses mustn't let them in
 			continue
 		begin(w, h, id, "open")
 		h.doing.then = want.at
@@ -566,7 +574,7 @@ static func _finish(w, h: Dictionary, d: Dictionary) -> void:
 		"close", "bar":
 			if d.how == "close" or w.s.doors[d.target].open:
 				if w.doors.is_blocked(w, d.target):
-					w.tell(h.id, {"kind": "no", "text": "Somebody stands in it"})
+					w.tell(h.id, {"kind": "no", "text": w.doors.why_blocked(w, d.target, h.id)})
 					return
 				w.doors.swing(w, d.target, false, h.id)
 			if d.how == "bar":

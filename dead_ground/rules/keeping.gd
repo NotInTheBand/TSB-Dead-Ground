@@ -161,8 +161,11 @@ static func _put_all(w, s: Dictionary, acts: Dictionary) -> void:
 		w.body.take(id)
 	for h in s.heroes.values():
 		w.body.put(h.id, "hero", h.at, h.facing, {"role": h.role})
-	for i in s.infected.values():
-		w.body.put(i.id, "infected", i.at, i.facing, i.look)
+	# the living first: in a battle of Defilade there may be fewer soldiers left than there were infected
+	for dead in [false, true]:
+		for i in s.infected.values():
+			if (i.state == "dead") == dead:
+				w.body.put(i.id, "infected", i.at, i.facing, i.look)
 	for id in acts:
 		if s.heroes.has(id) or s.infected.has(id):
 			w.body.act(id, acts[id], 0.0)

@@ -55,7 +55,7 @@ func _go() -> void:
 	kit.ok("the rings blink", p.rings._blink > 0.0)
 	await _run(1.0)
 	kit.ok("nobody goes when nobody is chosen", _at().distance_to(from) < 0.1)
-	kit.ok("the card says so", yard.screen.card.p.labels["chosen"].text == "Nobody chosen")
+	kit.ok("the card says so", yard.screen.own.p.labels["strip.word"].text == "Nobody chosen")
 	yard._left(_on("p1"), false)
 	kit.ok("a click chooses again, the camera stays", h.chosen == ["p1"] and h.follows == "")
 	yard._left(_on("p1"), false)

@@ -80,7 +80,7 @@ func _pictures() -> void:
 
 
 func _enter(state: String) -> void:
-	for part in [screen.card, screen.pockets, screen.orders]:
+	for part in [screen.card, screen.pockets, screen.orders, screen.hints, screen.own]:
 		part.p.hovered = ""
 	screen.traits_open = false
 	screen.ways_open = false
@@ -91,6 +91,9 @@ func _enter(state: String) -> void:
 	screen.talk.goals_kept = false
 	screen.talk._goals_until = 0.0
 	screen.talk._last_goals = []
+	screen.fresh_thing.begin()
+	screen.fold_orders(state not in ["open", "order"])
+	screen.show_chosen(Views.chosen(state)[0], Views.chosen(state)[1])
 	var view: Dictionary = Views.of(state)
 	for i in 60:                                # the map fills with what is seen
 		screen.show_view(view)
@@ -98,8 +101,11 @@ func _enter(state: String) -> void:
 		"upgrade": screen.open_ways()
 		"pocket": screen.pockets.p._hover("pocket.1")
 		"order": screen.orders.p._hover("order.help")
-		"traits": screen.card.p._hover("traits")
-		"tag": screen.card.p._hover("tag")
+		"traits", "names": screen.card.p._hover("name")
+		"weapon": screen.card.p._hover("weapon")
+		"new":
+			view.me.bag[5] = {"thing": "chemist_key", "count": 1}
+			screen.show_view(view)
 		"asking": screen.order("attack")
 		"chat": screen.start_chat()
 		"talk": screen.news([{"kind": "say", "how": "radio", "name": "Aska", "who": "aska", "text": "South Depot. Roll at eighteen hundred. I call twice, then I go on."},

@@ -220,6 +220,14 @@ dead("lane_1", 34, 108, S, clothes="work_blue")
 dead("lane_2", 33.5, 134, N, players=2, clothes="coat_brown")
 dead("lane_3", 34.5, 76, S, players=3, clothes="coat_grey")
 dead("lane_4", 34, 162, N, players=4, clothes="soldier")
+# one lies in the road by the truck, with the back to whoever searches there. More people, more of them
+dead("truck_1", -0.4, 98.4, E, lying=True, clothes="work_blue")
+dead("truck_2", 1.6, 100.6, N, lying=True, players=3, clothes="coat_grey")
+# they stand in the back lane, out of sight, until a door bangs across the street
+for i, (x, z, n) in enumerate(((33.4, 53.4, 1), (34.2, 55.2, 1), (33.0, 56.2, 1), (35.0, 54.2, 2), (35.2, 56.4, 3), (34.0, 51.4, 4))):
+    dead("alley_%d" % (i + 1), x, z, N, players=n, clothes=["coat_brown", "work_yellow", "coat_white", "soldier", "coat_grey", "work_blue"][i])
+# the chemist never left
+dead("chemist_1", -11.2, 121.0, W, clothes="coat_white")
 spot("car_1", "search", 5.0, 62.4, "Boot of the car", 4, [("bottle", 1), ("tin", 1)], loud=5)
 spot("car_2", "search", -5.2, 78.6, "Glove box", 3, [("dressing", 1)])
 spot("truck", "search", 3.0, 96.6, "Truck", 4, [("pistol_rounds", 8), ("bottle", 1)], loud=6)
@@ -256,10 +264,15 @@ line(9, 200, 9, 213, "yard", 2.4)
 line(-9, 213, 9, 213, "yard", 2.4)
 prop("post_van", 0, 206, 2.0, 4.4, 2.2, turn=1.571, blocks="both", id="post_van", state="whole")
 
-STREET = {"goal": "street", "at": [0, 186]}
+# at night: a few of the street's lamps still burn, the others are broken. One window, and the two stoves
+lights = [{"id": f"street_{z}", "kind": "lamp", "at": [x + 1.25, z], "high": 5.35, "reach": 15} for x, z in ((-7.2, 21), (-7.2, 60), (7.2, 80), (7.2, 126), (-7.2, 160))]
+lights += [{"id": "window_4_light", "kind": "window", "at": [7.3, 45], "high": 4.7, "reach": 9},
+    {"id": "stove_1_light", "kind": "fire", "at": [17.0, 106], "high": 0.9, "reach": 8}, {"id": "stove_2_light", "kind": "fire", "at": [-7.0, 198.6], "high": 0.9, "reach": 8}]
+
+STREET = {"goal": "street", "at": [0, 188]}
 inside = lambda id: {"enters": ["any", id]}
 scene = {
-    "id": "cooper_street", "name": "Bondarnaya Street", "size": [-46, -22, 46, 216], "light": {"hour": 17.5, "dark": 0.45},
+    "id": "cooper_street", "name": "Bondarnaya Street", "size": [-46, -22, 46, 216], "light": {"hour": 17.5, "dark": 0.45, "night": True}, "lights": lights,
     "start": [[0, -13, S], [-1.6, -13.2, S], [1.6, -13.2, S], [3.2, -13, S]],
     "ground": ground, "walls": walls, "windows": windows, "buildings": buildings, "doors": doors, "props": props, "spots": spots,
     "infected": infected, "people": [], "cars": [],
@@ -269,6 +282,8 @@ scene = {
         "crossroads": {"rect": [-30, 143, 67, 14], "name": "Crossroads"},
         "back_lane": {"rect": [31.5, 30, 5.5, 156], "name": "Back lane"},
         "garden_7": {"rect": [-30, 68, 6, 24], "name": "Garden behind No. 7"},
+        "sees_alley": {"rect": [-8, 21, 16, 20]},
+        "before_chemist": {"rect": [-8, 109, 12, 8]},
         "lane_south": {"rect": [31.5, 118, 5.5, 30]},
         "under_window": {"rect": [-8, 38, 16, 14]},
         "sees_queue": {"rect": [-8, 124, 16, 19]},
@@ -278,7 +293,7 @@ scene = {
         "workshop": {"rect": [8, 104, 16, 16], "name": "Workshop"},
         "chemist": {"rect": [-22, 114, 14, 12], "name": "Chemist"},
         "post_office": {"rect": [-9, 184.4, 18, 15.6], "name": "Post office"}},
-    "tide": {"budget": 0},
+    "tide": {"budget": 0}, "next": "the_van", "crew": {},
     "course": [
         {"id": "begin", "when": {"start": True}, "do": [{"talk": "wake"}, {"goal": "get_up", "spot": "spade_wall", "spot_after": "spade_told"}]},
         {"id": "armed", "when": {"armed": True}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, STREET]},
@@ -292,6 +307,17 @@ scene = {
         {"id": "ilka", "when": inside("under_window"), "do": [{"talk": "ilka", "at": [8, 45], "hear": 18}]},
         {"id": "ilka_heard", "when": {"talk_over": "ilka"}, "do": [{"flag": "ilka_heard"}, {"goal": "ilka", "at": [0, 198.8]}, {"talk": "ilka_offer", "at": [8, 45], "hear": 18},
             {"offer": "jar", "label": "Ask Lidia to drop a jar", "do": [{"noise": ["glass", -6, 62]}]}]},
+        # Three moments that turn one round. Each is heard first, and there is time to go another way.
+        # A door bangs in the west, and those from the back lane come through between No. 4 and No. 6 and go to it
+        {"id": "alley", "when": inside("sees_alley"), "do": [{"sound": ["door", -19, 53.5], "loud": 90}, {"talk": "alley", "at": [8, 54.5], "hear": 45},
+            {"walk_to": ["alley_%d" % n for n in range(1, 7)], "to": [-13, 53.6], "heard": 75}]},
+        # who searches the truck has somebody behind them
+        {"id": "truck", "when": {"done": "truck"}, "do": [{"flag": "at_truck"}]},
+        {"id": "truck_tools", "when": {"done": "truck_tools"}, "do": [{"flag": "at_truck"}]},
+        {"id": "truck_rises", "when": {"flag": "at_truck"}, "do": [{"rise": "truck_1"}, {"rise": "truck_2"}, {"talk": "truck", "at": [2, 97], "hear": 12}]},
+        # the chemist hears steps and throws himself against his own door
+        {"id": "chemist_door", "when": inside("before_chemist"), "do": [{"walk_to": ["chemist_1"], "door": "chemist_door", "seconds": 9}]},
+        {"id": "chemist_told", "when": {"after": 4.5, "from": "chemist_door"}, "do": [{"talk": "chemist_door", "at": [-8, 117], "hear": 14}]},
         # Karpovich is out here, too, and nobody meets him
         {"id": "cart_lane", "when": inside("lane_south"), "do": [{"sound": ["cart", 27, 180], "loud": 75}]},
         {"id": "cart_street", "when": inside("sees_queue"), "do": [{"sound": ["cart", -26, 150], "loud": 60}]},

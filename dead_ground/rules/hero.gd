@@ -170,6 +170,9 @@ static func _place(what: Dictionary):
 
 
 static func _drop_all(w, h: Dictionary) -> void:
+	# long work that a click breaks off says so, or nobody knows why the gate still stands open
+	if float(h.doing.get("seconds", 0.0)) >= 5.0 and float(h.doing.get("done", 0.0)) > 0.6 and h.state == "up":
+		w.tell(h.id, {"kind": "no", "text": "Broken off: %s" % str(h.doing.get("label", "that")).to_lower()})
 	h.want = {}
 	h.doing = {}
 	h.scope = false

@@ -1,14 +1,17 @@
 extends RefCounted
 ## What is heard over the radio, what somebody says over a wire, and what the story tells. At the top in the middle,
 ## with whoever speaks. What people nearby say hangs above their heads, in the picture of the ground, not here.
-## Below the window's upper edge at the right: what there is to do. It fades, and a key brings it back.
+## Above that: the one thing to do now. A key or a click on it shows all goals at the right.
 
 const MOST := 2             # lines at a time
-const STAYS := 14.0         # seconds until the goals fade
+const STAYS := 14.0         # seconds until all goals fade
+const SHINES := 2.0         # seconds: the edge of a new goal
 
 var s
 var p                       # talk
-var g                       # goals
+var g                       # all goals
+var what                    # what to do now, one line
+var below := 0.0            # what else stands there at the top, such as the lines of the first minute, ends here
 var t                       # short notes above the card: found, no
 var o                       # offers, above the orders
 var said := []              # [{"id", "how", "name", "text", "until"}]
@@ -17,6 +20,11 @@ var goals_kept := false
 var _goals_until := 0.0
 var _last_talk := []
 var _last_goals := []
+var _last_what := []
+var _what := ""
+var _raw := ""
+var _tamed := ""
+var _shines := 0.0
 var _last_notes := []
 var _last_offers := []
 var _n := 0
@@ -27,6 +35,11 @@ func setup(screen) -> void:
 	s = screen
 	p = s.new_sheet()
 	g = s.new_sheet()
+	what = s.new_sheet()
+	what.pressed.connect(func(_id: String, button: int) -> void:
+		if button == MOUSE_BUTTON_LEFT:
+			show_goals()
+			s.refresh())
 	t = s.new_sheet()
 	o = s.new_sheet()
 	for q in [p, g, t]:
@@ -66,19 +79,57 @@ func note(text: String, c: Color) -> void:
 
 func show_goals() -> void:
 	goals_kept = not goals_kept
-	_goals_until = 0.0 if not goals_kept else INF
+	_goals_until = 0.0 if goals_kept else s.real
 
 
 func show(fresh: bool) -> void:
+	_now(fresh)
 	_talk(fresh)
 	_goals(fresh)
 	_offers(fresh)
 	_notes(fresh)
 
 
+## The newest open goal, in the middle at the top. Its edge shines for a moment when it is new, nothing blinks.
+func _now(fresh: bool) -> void:
+	var look = s.look
+	var raw: String = look.text(s.goal(), "text")
+	if raw != _raw or fresh or raw.contains("{"):     # taming costs more than all the rest here
+		_raw = raw
+		_tamed = look.tame(look.fill(raw, s.names()), 140)
+	var text := _tamed
+	if text != _what:
+		_shines = s.real + SHINES if text != "" and _what != "" else 0.0
+		_what = text
+	var now := [text, s.real < _shines, what.hovered]
+	if not fresh and now == _last_what:
+		return
+	_last_what = now
+	if text == "":
+		what.close()
+		return
+	var m: Dictionary = look.m
+	var d: int = m.sign + 8
+	var most: int = m.w - 2 * roundi(m.frw * 1.2 + m.gap)
+	var w: int = mini(ceili((m.pad + d + 10 + look.wide(text, m.name) + m.pad + 4) / 2.0) * 2, most)
+	var x := roundi((m.w - w) / 2.0)
+	what.begin(Rect2(x, m.gap, w, m.goal))
+	what.plate(x, m.gap, w, m.goal, look.CARD, look.GOAL if now[1] else look.CAN if what.hovered != "" else look.CARD_EDGE, {"line": 2 if now[1] else 1, "which": "bl br"})
+	what.icon("goal-mark", x + m.pad, m.gap + roundi((m.goal - d) / 2.0), d, Color.WHITE, 32.0)
+	what.text("goal.line", x + m.pad + d + 10, m.gap, w - 2 * m.pad - d - 14, m.goal, text, m.name)
+	what.spot("goal", x, m.gap, w, m.goal)
+	what.done()
+
+
+## Where the middle of the top is free again.
+func under_goal() -> float:
+	return s.look.m.gap + (s.look.m.goal + 8 if what.visible else 0)
+
+
 func _talk(fresh: bool) -> void:
 	said = said.filter(func(l: Dictionary) -> bool: return l.until > s.now)
-	var now := said.map(func(l: Dictionary) -> int: return l.id)
+	var y := roundi(maxf(maxf(under_goal(), below), s.look.m.fy))
+	var now: Array = said.map(func(l: Dictionary) -> int: return l.id) + [y]
 	if not fresh and now == _last_talk:
 		return
 	_last_talk = now
@@ -89,7 +140,6 @@ func _talk(fresh: bool) -> void:
 	var m: Dictionary = look.m
 	# between the friends on the left and the goals on the right
 	var most: int = mini(m.w - 2 * roundi(m.frw * 1.5 + 24), m.name * 42)
-	var y: int = m.fy
 	p.begin(Rect2((m.w - most) / 2, y, most, m.H * 0.4))
 	for i in said.size():
 		var l: Dictionary = said[i]
@@ -130,8 +180,6 @@ func _goals(fresh: bool) -> void:
 		g.close()
 		return
 	var other := now != _last_goals
-	if other:
-		_goals_until = maxf(_goals_until, s.real + STAYS)
 	var open: bool = goals_kept or s.real < _goals_until
 	if open and (fresh or other or not g.visible):
 		_last_goals = now.duplicate(true)
@@ -155,7 +203,7 @@ func _draw_goals(goals: Array, place: String) -> void:
 	var rows := []
 	var open := goals.filter(func(q) -> bool: return q is Dictionary and not (q.get("done") is bool and q.done))
 	var over := goals.filter(func(q) -> bool: return q is Dictionary and q.get("done") is bool and q.done)
-	for q in open.slice(-4):
+	for q in open.slice(0, 1) + open.slice(1).slice(-4):		# the way on is always there
 		rows.append([look.tame(look.fill(str(q.get("text", "")), s.names()), 140), false])
 	for q in over.slice(-2):
 		rows.append([look.tame(look.fill(str(q.get("text", "")), s.names()), 140), true])
@@ -194,7 +242,11 @@ func _offers(fresh: bool) -> void:
 	var look = s.look
 	var rows: Array = s.offers()
 	var hidden: bool = s.tip.p.visible and not s.tip.above_card
-	var now := [rows, hidden]
+	# they stand over the hints, and over whatever stands there
+	var under: int = s.top if s.is_folded or s.who_shows() == "" else s.orders.top()
+	if s.fresh_thing.up > 0:
+		under = mini(under, s.fresh_thing.up)
+	var now := [rows, hidden, under]
 	if not fresh and now == _last_offers:
 		return
 	_last_offers = now.duplicate(true)
@@ -210,7 +262,7 @@ func _offers(fresh: bool) -> void:
 	for r in rows:
 		highs.append(maxi(look.lh(m.key), mini(look.high(r.label, m.body, tw), look.high("a\na", m.body, tw))) + m.pad)
 		h += highs[-1] + 4
-	var y: int = s.top - 6 - h
+	var y: int = under - 6 - h
 	o.begin(Rect2(s.ox, y, w, h))
 	for i in rows.size():
 		o.plate(s.ox, y, w, highs[i], look.CAN_FILL if i == 0 else look.CELL, look.CAN if i == 0 else look.CELL_EDGE, {"line": 1, "cut": roundi(m.cut / 2.0), "which": "tl"})
@@ -228,7 +280,7 @@ func _notes(fresh: bool) -> void:
 	if s.tip.p.visible and s.tip.above_card:
 		up = mini(up, int(s.tip.p.position.y) - 6)
 	if s.window.kind == "":
-		up = mini(up, s.top - s.look.m.up - 4)
+		up = mini(up, mini(s.roof, s.fy) - 4)
 	var now := [notes.map(func(n: Array) -> String: return n[0]), up]
 	if not fresh and now == _last_notes:
 		return

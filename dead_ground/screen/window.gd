@@ -13,6 +13,7 @@ var kind := ""              # what it shows now
 var beside := Vector2.INF   # set by whoever draws the ground: where `hand` and `doing` stand in the world. INF: above the card
 var boxes := 0              # how many answers there are
 var _last := []
+var _plain_since := -1.0
 
 
 func setup(screen) -> void:
@@ -57,21 +58,19 @@ func show(fresh: bool) -> void:
 		want = "held"
 	elif not doing.is_empty():
 		want = "doing"
-	elif not hand.is_empty() and state == "up":
+	elif not hand.is_empty() and state == "up" and not me.has("counter") and not _is_in_the_way(hand, me):
 		want = "hand"
 	if want != kind:
 		pick = 0
 	var now := [want, pick, choice if want in ["choice", "others"] else null, hand if want == "hand" else null,
-		[doing.get("what"), doing.get("label"), snappedf(look.num(doing, "share"), 0.01)] if want == "doing" else null, s.ways() if want == "ways" else null, p.hovered if want == "hand" else "", snappedf(look.num(me, "free"), 0.02) if want == "held" else 0.0]
+		[doing.get("what"), doing.get("label"), snappedf(look.num(doing, "share"), 0.01)] if want == "doing" else null, s.ways() if want == "ways" else null, p.hovered if want == "hand" else "", s.roof, snappedf(look.num(me, "free"), 0.02) if want == "held" else 0.0]
 	if not fresh and now == _last:
 		return
 	_last = now.duplicate(true)
 	kind = want
 	boxes = 0
 	typing.visible = kind == "chat"
-	top = s.top - 10
-	if s.x1 > 0 and kind == "":
-		top = s.top - 10
+	top = s.roof - 10
 	match kind:
 		"": p.close()
 		"chat": _chat()
@@ -83,13 +82,27 @@ func show(fresh: bool) -> void:
 		"hand": _hand(hand)
 
 
+## At the wheel of a car that drives, the window would lie over the road. And that one can give a job up or put something down
+## needs no window for longer than a moment. The keys go on working.
+func _is_in_the_way(hand: Dictionary, me: Dictionary) -> bool:
+	if s.look.num(s.look.dict(me, "car"), "speed") > 0.8:
+		return true
+	var verbs: Array = s.look.list(hand, "verbs")
+	if verbs.is_empty() or not verbs.all(func(v): return v.get("how", "").get_slice(" ", 0) in ["leave", "put_down"] or v.get("how", "") == "post lower" or v.get("how", "") == "post raise"):
+		_plain_since = -1.0
+		return false
+	if _plain_since < 0.0:
+		_plain_since = s.real
+	return s.real - _plain_since > 4.0
+
+
 func _open(w: int, h: int) -> Vector2:
 	var x: int = s.x1 - 8
-	top = s.top - h - 10
+	top = s.roof - h - 10
 	var at := Vector2(x, top)
 	if beside != Vector2.INF and kind in IN_WORLD:
 		at = beside
-		top = s.top - 10
+		top = s.roof - 10
 	p.begin(Rect2(at, Vector2(w, h)))
 	p.plate(at.x, at.y, w, h, s.look.CARD, s.look.LAM_EDGE, {"line": 1, "tile": "metal"})
 	return at
@@ -149,12 +162,15 @@ func keys_for(verbs: Array) -> Array:
 	var got := []
 	var free := ["use", "+use"]
 	for v in verbs:
+		if v is Dictionary and v.get("only_click") is bool and v.only_click:
+			got.append("")
+			continue
 		var how: String = s.look.text(v, "how")
 		var want := ""
 		if how in ["take", "search"]:       # the order Pick up is for whatever ends in a pocket
 			want = "take"
-		elif how in ["help", "ride", "drive"]:
-			want = how
+		elif how in ["help", "ride", "drive", "in"]:
+			want = "ride" if how == "in" else how
 		elif how in s.ABILITY_VERBS:
 			want = "ability"
 		if want == "" or want in got:
@@ -181,7 +197,9 @@ func _hand(hand: Dictionary) -> void:
 		if word == "":
 			word = look.say("orders.%s.name" % look.text(v, "how", "use"))
 		var more := ""
-		if can:
+		if can and not (v is Dictionary and (look.num(v, "seconds") > 0.05 or look.num(v, "loud") >= 1.0)) and look.text(hand, "target") == "crew":
+			pass							# words, not work
+		elif can:
 			var seconds: float = look.num(v, "seconds")
 			var loud: float = look.num(v, "loud")
 			more = (look.say("hand.seconds", {"n": String.num(seconds, 1).trim_suffix(".0")}) if seconds > 0.05 else look.say("hand.at_once")) + ", " \

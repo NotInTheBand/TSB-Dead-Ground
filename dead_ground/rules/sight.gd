@@ -153,7 +153,10 @@ static func view(w, h: Dictionary) -> Dictionary:
 	var out := {"time": snappedf(w.time, 0.01), "scene": w.scene.id, "level": w.level, "place": _place(w, h.at), "over": w.over, "me": _me(w, h)}
 	for g in w.guests:
 		if g.has_method("me"):
-			out.me.merge(g.me(w, h))
+			var more: Dictionary = g.me(w, h)
+			if out.me.doing == null and more.has("doing"):
+				out.me.doing = more.doing
+			out.me.merge(more)
 	var friends := []
 	for o in w.s.heroes.values():
 		if o.id == h.id:
@@ -179,6 +182,10 @@ static func view(w, h: Dictionary) -> Dictionary:
 			var o: Dictionary = w.s.heroes[id]
 			seen[id] = {"kind": "hero", "look": {"role": o.role, "weapon": o.weapon.get("id", "hands"), "torch": o.torch}, "at": w.plain(o.at), "facing": snappedf(o.facing, 0.01),
 				"act": w.acting(id), "since": snappedf(h.seen[id], 0.01), "state": o.state}
+			for g in w.guests:
+				if g.has_method("carried") and g.carried(id) != "":
+					seen[id].look.holds = g.carried(id)
+					seen[id].look.weapon = "hands"
 		else:
 			for g in w.guests:
 				if g.has_method("shown"):
@@ -212,7 +219,7 @@ static func view(w, h: Dictionary) -> Dictionary:
 	out.orders = _orders(w, h, out.at_hand)
 	out.goals = w.course.goals(w, h)
 	out.offers = []
-	for o in w.s.offers:
+	for o in w.s.offers.filter(func(x): return w.course.is_asked(w, h, x)):
 		out.offers.append({"id": o.id, "label": o.label})
 	out.choice = null
 	if not h.choice.is_empty():
@@ -231,7 +238,7 @@ static func _me(w, h: Dictionary) -> Dictionary:
 		conditions.append("wounded")
 	if h.bandaged:
 		conditions.append("bandaged")
-	if h.tired or h.breath < w.numbers.walk.tired:
+	if h.tired and h.breath < 0.95 or h.breath < w.numbers.walk.tired:
 		conditions.append("tired")
 	if h.overshoes:
 		conditions.append("overshoes")

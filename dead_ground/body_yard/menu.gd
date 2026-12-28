@@ -3,6 +3,7 @@ extends Control
 ## apart from the name: that one is only remembered while the program runs.
 
 signal started
+signal onward			# into the scene that follows, with everything one has
 signal changed			# a switch that counts at once: text size, whole screen
 signal left
 signal level_wanted(to: String)	# another level in the middle of a match
@@ -202,7 +203,7 @@ func settings_page(back: Callable) -> void:
 	_say("Yes: a ring around your person shows from where a noise came that you can't see, and how far your own noises went. Later you hear from there, too. No: neither.", 13, SOFT)
 	_row("Your person looks", [["pointer", "to the pointer"], ["walk", "where they walk (hold Ctrl: to the pointer)"]], set.steer, _switch.bind("steer"))
 	_row("Camera", [[false, "stands still"], [true, "leans to where you look"]], set.leans, _switch.bind("leans"))
-	_row("Orders beside the card", [[false, "what you need now"], [true, "all twelve"]], set.orders, _switch.bind("orders"))
+	_row("Orders (K)", [[false, "what you need now"], [true, "all twelve"]], set.orders, _switch.bind("orders"))
 	_row("Edge of the window", [[false, "does nothing"], [true, "moves the camera"]], set.edge, _switch.bind("edge"))
 	_row("Shakes when hit", [[true, "yes"], [false, "no"]], set.shake, _switch.bind("shake"))
 	_row("Text", [[100, "100 %"], [150, "150 %"]], set.text, _switch.bind("text"))
@@ -231,6 +232,8 @@ const KEYS := [
 	["Z", "quiet, and back: slow, and hardly anybody hears you"],
 	["L", "your torch, if you have one"],
 	["N", "what only your person can do"],
+	["K", "all twelve orders, and away with them"],
+	["V, for hired men only", "they may shoot, or not"],
 	["1 to 6", "use what is in that pocket"],
 	["M, H, R", "move, stay, look: M and R wait for a click on the place. R: goes on looking there"],
 	["J, Enter", "call out, say something"],
@@ -261,7 +264,7 @@ func keys_page(back: Callable) -> void:
 		l.size_flags_horizontal = Control.SIZE_FILL
 		l.custom_minimum_size.x = 150 * _t()
 		_say(k[1], 15, INK, grid)
-	_say("\"All orders\" beside the card shows more of them. You can click them there, too.", 13, SOFT)
+	_say("What you can do right now stands beside your pockets, with its key. You can click it there, too.", 13, SOFT)
 	_back_button(back)
 
 var _back := Callable()
@@ -300,8 +303,8 @@ func pause_page(go_on: Callable) -> void:
 
 ## `over`: as the rules say it at the end.
 ## `again`: what the first button says. "" for whoever has to wait for the host.
-func end_page(over: Dictionary, me: String, again := "Again") -> void:
-	_again = end_page.bind(over, me, again)
+func end_page(over: Dictionary, me: String, again := "Again", next := "") -> void:
+	_again = end_page.bind(over, me, again, next)
 	_back = Callable()
 	_begin(560)
 	var c: Dictionary = over.get("count", {})
@@ -312,8 +315,9 @@ func end_page(over: Dictionary, me: String, again := "Again") -> void:
 		if str(t) != "":
 			_say(str(t).replace("{me}", set.name if set.name != "" else "You"), 17, INK)
 	var s: int = int(c.get("seconds", 0))
-	_say("This is as far as the Yard goes." if through else "It is over here.", 14, SOFT)
-	var lines := [["Time", "%d min %02d s" % [s / 60, s % 60]], ["You woke", _num(c, "woken")], ["Shots", _num(c, "shots")], ["Put to rest", _num(c, "killed")], ["Things found", _num(c, "found")]]
+	if next == "":
+		_say("That's all there is for now." if through else "It is over here.", 14, SOFT)
+	var lines := [["Time", "%d min %02d s" % [s / 60, s % 60]], ["Shots", _num(c, "shots")], ["Put to rest", _num(c, "ours")], ["Things found", _num(c, "found")], ["Rubles earned", _num(c, "earned")], ["Men hired", _num(c, "hired")]].filter(func(l): return l[1] != "0")
 	var down = c.get("down", {})
 	if down is Dictionary and int(down.get(me, 0)) > 0:
 		lines.append(["Went down", str(int(down[me]))])
@@ -328,8 +332,12 @@ func end_page(over: Dictionary, me: String, again := "Again") -> void:
 		_say(l[0], 17, SOFT, row)
 		var v := _say(l[1], 17, INK, row)
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_say("Did you look over your shoulder? Did you once decide not to shoot? Did you want to open the next door?", 15, Color("#c9d6a0"))
-	if again != "":
+	if int(c.get("shots", 0)) + int(c.get("ours", 0)) > 0:
+		_say("What would you do differently next time?", 15, Color("#c9d6a0"))
+	if next != "":
+		_button("Go on: " + next, true, func(): onward.emit(), _in).grab_focus.call_deferred()
+		_button(again, false, func(): started.emit(), _in)
+	elif again != "":
 		_button(again, true, func(): started.emit(), _in).grab_focus.call_deferred()
 	else:
 		_say("The host decides whether it begins again.", 15, SOFT)

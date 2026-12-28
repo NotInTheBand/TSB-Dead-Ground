@@ -68,7 +68,7 @@ func _report(what: String) -> void:
 
 func _try_round_everything() -> void:
 	_start()
-	var way := [Vector2(-60, 60), Vector2(-82, 210), Vector2(-82, 385), Vector2(-60, 508), Vector2(-60, 574), Vector2(0, 620)]
+	var way := [Vector2(-60, 60), Vector2(-82, 210), Vector2(-82, 385), Vector2(-60, 508), Vector2(-60, 574), Vector2(0, 606)]
 	var fine := true
 	for i in way.size():
 		fine = fine and _go(way[i], 2.0, i in [1, 2])

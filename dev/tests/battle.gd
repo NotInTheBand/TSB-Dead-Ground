@@ -14,6 +14,68 @@ func ok(what: String, yes: bool) -> void:
 		print("NOT OK  ", what)
 
 
+# What sight.gd, ghosts.gd and view.gd ask of a body, on open ground with one wall.
+class Body:
+	var WALLS := 1
+	var EYES := 1.55
+	var game: Node3D
+	var offset := Vector2(40, -300)
+	var doors := {}
+	var houses := [["h", Rect2(10, 10, 6, 6)]]
+	var men := {}
+	func ground(p: Vector2, above := 0.0) -> Vector3: return Vector3(p.x + offset.x, above, p.y + offset.y)
+	func flat(p: Vector3) -> Vector2: return Vector2(p.x, p.z) - offset
+	func everybody() -> Array: return []
+
+
+class Names:
+	func can(_part: String) -> bool: return false
+
+
+## The picture of what was seen, as far as it can be tried without a window: the paints are whole outside of the project,
+## and `has` says where the eyes are.
+func _seen_and_remembered(lib) -> void:
+	for file in ["shade", "copy"]:
+		var code: String = lib.of("body_defilade/sight").shader(lib, "body_defilade/%s.gdshader" % file).code
+		ok("the paint %s stands alone" % file, code.length() > 1000 and not "#include" in code and not "global uniform" in code and not "res://" in code)
+	var body := Body.new()
+	var host := Node3D.new()
+	get_root().add_child(host)
+	body.game = host
+	var sight = lib.of("body_defilade/sight").new()
+	sight.setup(host, lib, Names.new(), body, [-40, -40, 40, 40])
+	sight._all[0].fresh = false             # as after a first round of rays
+	var eyes := [{"at": Vector2.ZERO, "facing": 0.0, "wide": PI / 2, "far": 20.0, "near": 2.0}]
+	for i in 60:
+		sight._all[0].rays.fill(1.0 / 48.0)      # kept as one over the distance
+		sight.frame(0.05, eyes)
+	ok("in front is in sight", sight.has(Vector2(15, 0)) and sight.has(Vector2(0, 1.5)))
+	ok("behind, beside and far away isn't", not sight.has(Vector2(-15, 0)) and not sight.has(Vector2(0, 15)) and not sight.has(Vector2(30, 0)))
+	sight.let_go()
+	host.free()
+
+
+## The same rules of the hand as in the Yard, and the level as the scenario says it.
+func _hand(lib) -> void:
+	var h = lib.of("screen/hand").new()
+	h.begin("p1")
+	h.freed()
+	ok("an order never takes the free camera back", h.order({"do": "go", "at": [1, 1]}).get("do") == "go" and h.follows == "")
+	h.click("")
+	ok("nobody chosen: no order", h.order({"do": "go", "at": [1, 1]}).is_empty())
+	h.double("p1")
+	ok("a double click follows", h.follows == "p1" and h.chosen == ["p1"])
+	var shapes = lib.of("body_yard/pointer")
+	shapes.drawings = lib.json("art/pointer")
+	for one in ["walk", "hit", "no", "sign_take_seen", "sign_open_remembered"]:
+		ok("the drawing %s is there" % one, not shapes._drawing(one).is_empty())
+	var link = lib.of("together/box_link")
+	ok("the level of a scenario", link.level_of({"level": "normal"}) == "normal" and link.level_of({"level": "x"}) == "easy" and link.level_of({}) == "easy")
+	var made = lib.of("body_defilade/match").new()
+	made.close()
+	made.close()
+
+
 func _init() -> void:
 	var inside = load("res://dead_ground/lib.gd").new()
 	var far = load("res://dead_ground/lib.gd").new(ProjectSettings.globalize_path("res://dead_ground"))
@@ -22,6 +84,9 @@ func _init() -> void:
 		ok(part + " reads from the mods folder", s != null and s.can_instantiate())
 	for f in ["mod.json", "../dead_ground_missions/mod.json", "../dead_ground_missions/pack.json", "../dead_ground_missions/scenarios/try_yard.json"]:
 		ok(f + " can be read", JSON.parse_string(FileAccess.get_file_as_string("res://dead_ground".path_join(f).simplify_path())) is Dictionary)
+
+	# DefiladeSE puts a mod into the tree before it hands over its api, so nothing may begin in _ready
+	ok("the mod begins with its api", not far.of("main").get_script_method_list().any(func(m): return m.name == "_ready"))
 
 	var names = far.of("body_defilade/names").new()
 	names.get_game = func(): return null
@@ -47,5 +112,7 @@ func _init() -> void:
 			ground.tick(0.05)
 			w.tick(0.05)
 	ok("the far end ends it", w.over.get("how", "") == "through")
+	_seen_and_remembered(far)
+	_hand(far)
 	print("all %d ok" % good if bad == 0 else "%d wrong" % bad)
 	quit(mini(bad, 1))

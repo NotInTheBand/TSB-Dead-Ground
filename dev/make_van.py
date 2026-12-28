@@ -62,7 +62,7 @@ prop("lamp_on_battery", -13.4, 157.7, 0.6, 0.4, 0.8, id="cellar_lamp", light=Tru
 infected.append({"id": "tied", "kind": "tied", "at": [-13.4, 159.4], "facing": N, "lying": False, "players": 1, "look": {"clothes": "soldier"}})
 spot("cellar_beds", "read", -13.5, 173.6, "The beds", 1, reads="cellar_beds")
 spot("tied_look", "read", -14.6, 160.6, "The last bed", 1, reads="tied")
-spot("battery", "search", -12.4, 157.9, "The battery under the lamp", 3, [("battery", 1)])
+spot("battery", "search", -12.4, 157.9, "The battery under the lamp", 3, [("battery", 1)], verb="Take")
 line(-31, 157, -24, 157, "yard", 2.2)
 line(-31, 157, -31, 187, "fence", 1.5, gaps=[(168, 175)], hides=False, stops=False)
 line(-31, 187, -24, 187, "yard", 2.2)
@@ -138,8 +138,12 @@ for i, (x, z, f) in enumerate(((-24, 224.6, 0.4), (-33.2, 216, 1.9), (-35, 210, 
 infected.append({"id": "liar_1", "kind": "liar", "at": [-34.2, 199], "facing": 1.3, "lying": True, "players": 1, "look": {"clothes": "soldier"}})
 infected.append({"id": "liar_2", "kind": "liar", "at": [10.5, 220.5], "facing": -2.0, "lying": True, "players": 3, "look": {"clothes": "soldier"}})
 
+# the way to the battery, corner by corner: the mark on the map goes from one to the next
+BY = [[0, 216], [-32, 220], [-26, 172], [-21.5, 173], [-20, 178], [-16.5, 178]]
 scene = {
-    "id": "the_van", "name": "The van", "size": [-62, 143, 62, SOUTH], "light": {"hour": 18.6, "dark": 0.55},
+    "id": "the_van", "name": "The van", "size": [-62, 143, 62, SOUTH], "light": {"hour": 18.6, "dark": 0.55, "night": True},
+    "lights": [{"id": "post_fire", "kind": "fire", "at": [-7.8, 198.6], "high": 0.8, "reach": 6}, {"id": "cellar_light", "kind": "lantern", "at": [-13.4, 157.7], "high": 1.0, "reach": 6, "from": "battery"},
+               {"id": "garage_fire", "kind": "fire", "at": [12.2, 241.8], "high": 0.8, "reach": 6}],
     "start": [[4.5, 202.5, S], [5.8, 203.5, S], [3.2, 202, S], [6.4, 202, S]], "kit": ["spade", "pistol", "torch"],
     "ground": ground, "walls": walls, "windows": windows, "buildings": buildings, "doors": doors, "props": props, "spots": spots, "infected": infected, "people": [],
     "cars": [{"id": "post_van", "kind": "post_van", "at": [0, 206.5], "facing": S, "players": True, "needs": "battery", "cold": 20, "alarm": False}],
@@ -159,14 +163,15 @@ scene = {
         "south_road": {"rect": [-9, 226, 18, 330], "name": "South road"},
         "past": {"rect": [-20, 562, 40, 38], "name": "South of the barrier"}},
     # nobody comes by themselves: the calls out of the cellar bring them, and then the van's engine
+    "next": "front", "crew": {},
     "tide": {"budget": 0, "awake_most": 22, "to": [-28, 172], "group": [1, 3], "pause": [5, 10], "wave": 60, "rest": 8,
              "from": [[-34, 146], [-58, 222], [58, 222], [2, 300]]},
     "course": [
-        {"id": "begin", "when": {"start": True}, "do": [{"goal": "battery", "at": [-12.4, 157.9]}]},
-        {"id": "dark", "when": {"done": "battery"}, "do": [{"lamp_out": True}, {"talk": "lamp_out", "at": [-13.4, 159.4], "hear": 40}, {"goal_done": "battery"}, {"goal": "start", "at": [0, 204]}]},
+        {"id": "begin", "when": {"start": True}, "do": [{"goal": "battery", "at": [-12.4, 157.9], "by": BY}]},
+        {"id": "dark", "when": {"done": "battery"}, "do": [{"lamp_out": True}, {"lights_out": "battery"}, {"talk": "lamp_out", "at": [-13.4, 159.4], "hear": 40}, {"goal_done": "battery"}, {"goal": "start", "at": [0, 204], "by": BY[::-1]}]},
         {"id": "torch", "when": {"tied": "torch"}, "do": [{"talk": "torch_left", "at": [-13.4, 159.4], "hear": 8}]},
         {"id": "fitted", "when": {"fitted": "post_van"}, "do": [{"goal_done": "battery"}, {"goal": "start", "at": [0, 204]}, {"talk": "double", "at": [0, 206.5], "hear": 14}]},
-        {"id": "runs", "when": {"runs": "post_van"}, "do": [{"goal_done": "start"}, {"goal": "out", "at": [0, 570]}, {"tide": 4}]},
+        {"id": "runs", "when": {"runs": "post_van"}, "do": [{"goal_done": "start"}, {"goal": "out", "at": [0, 570], "by": [[0, 222], [0, 300], [0, 400], [0, 490]]}, {"tide": 4}]},
         {"id": "past", "when": {"enters": ["all_up", "past"]}, "do": [{"goal_done": "out"}, {"end": "through"}]}]}
 write(scene)
 
@@ -174,7 +179,7 @@ words = {
     "title": "The van",
     "names": {"voice_1": "A voice", "aska": "Aska", "tied": ""},
     "goals": {"battery": "Find a battery", "start": "Get the van running", "out": "Drive south"},
-    "looked_at": {"van": "No battery.", "cellar_beds": "Eleven beds. Ten are empty.", "tied": "He isn't looking at you. He is looking at the lamp.", "battery": "The lamp hangs on it."},
+    "looked_at": {"van": "No battery.", "cellar_beds": "Beds with straps on them. All empty but one.", "tied": "He isn't looking at you. He is looking at the lamp.", "battery": "The lamp hangs on it."},
     "talks": {
         "lamp_out": [["tied", "shout", "Light. Light. Light."]],
         "torch_left": [["text", "", "He has turned his face to the torch."]],

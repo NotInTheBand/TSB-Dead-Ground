@@ -65,6 +65,7 @@ class Car:
 	var crashed := 0.0
 	var stop_until := 0.0
 	var brakes := false                # a player wants to stop
+	var then := Vector2.INF            # where a player wanted to go before the car had to back out
 	var born := 0.0
 
 const EVERY := 3                       # each car thinks in every third tick
@@ -498,11 +499,32 @@ func _roll_back(c: Car, dt: float) -> void:
 			if p.state == "up" and r.length_squared() < 40.0 and absf(c.nose.cross(r)) < c.wide + 0.3 and r.dot(c.nose) < 0.0 and -r.dot(c.nose) < c.half + 1.0:
 				stop = true
 	if stop:
+		var then := c.then if not c.brakes else Vector2.INF
+		c.then = Vector2.INF
 		_body.stop(c.id)
 		c.brakes = false
 		c.speed = 0.0
 		c.mode = "ready"
 		c.path = PackedVector2Array()
+		if then != Vector2.INF and not _nose_stuck(c):
+			drive_to(c.driver, then)
+
+
+## Whether another car stands right before the nose, so that no curve leads away.
+func _nose_stuck(c: Car) -> bool:
+	return all.any(func(o): return o != c and o.at.distance_to(c.at) < c.half + o.half + 3.0 and _deep(c.at + c.nose * 1.4, c, o) > maxf(0.0, _deep(c.at, c, o)))
+
+
+## Straight back, as far as there is room and no further than `most` metres.
+func _straight_back(c: Car, most: float) -> PackedVector2Array:
+	var line := PackedVector2Array([c.at])
+	for i in range(1, int(most) + 1):
+		var p := c.at - c.nose * float(i)
+		var tail := p - c.nose * c.half
+		if _solid.any(func(r): return r.grow(c.wide).has_point(tail)) or all.any(func(o): return o != c and _deep(p, c, o) > maxf(0.0, _deep(c.at, c, o))):
+			break
+		line.append(p)
+	return line
 
 
 ## Boxes never go into each other, whatever the drivers think. False if this car was stopped for it.
@@ -851,6 +873,9 @@ func _ahead(c: Car, look: float, mood: int) -> Dictionary:
 				continue
 			if gap < best:
 				best = gap
+				# somebody at the wheel who meets another one has only his share of the room between them
+				if c.hero and o.speed > 1.0 and o.nose.dot(c.nose) < -0.3:
+					gap *= maxf(c.speed, 1.0) / (maxf(c.speed, 1.0) + o.speed)
 				out = {"kind": "car", "id": o.id, "gap": maxf(gap, 0.0), "speed": maxf(0.0, o.speed * o.nose.dot(c.nose))}
 	if brakes and _people:
 		for p in _people.all:
@@ -1436,7 +1461,7 @@ func seen(id: String) -> Dictionary:
 		return {}
 	return {"kind": "car", "look": c.look, "at": c.at, "facing": c.facing, "speed": c.speed, "state": c.state, "engine": c.engine,
 			"doors": c.doors, "alarm": _time < c.alarm_until, "horn": _time < c.horn, "sits": _sits(c),
-			"players": c.players, "brakes": c.mode == "drive" and c.allowed < c.speed - 0.3}
+			"name": _d.kinds[c.kind].label, "players": c.players, "lacks": c.needs != "", "brakes": c.mode == "drive" and c.allowed < c.speed - 0.3}
 
 
 func _sits(c: Car) -> Array:
@@ -1494,6 +1519,18 @@ func board(who: String, car: String, how: String, hero := true) -> String:
 		return "It is full."
 	c.riders.append(who)
 	return ""
+
+
+## From another seat to the wheel, if nobody sits there. "" or why not.
+func take_wheel(who: String) -> String:
+	var c: Car = cars.get(sits_in(who))
+	if c == null or c.driver != "" or not c.riders.has(who):
+		return "You aren't at the wheel."
+	c.riders.erase(who)
+	var no := board(who, c.id, "drive")
+	if no != "":
+		c.riders.append(who)
+	return no
 
 
 ## Turns the key. It takes a while and everybody hears it.
@@ -1597,8 +1634,16 @@ func drive_to(who: String, at: Vector2) -> String:
 	if line.is_empty() and c.at.distance_to(at) < 16.0:
 		line = _steer(c, c.at, c.facing + PI, at)
 		back = not line.is_empty()
-	var by_road := line.is_empty()
-	if by_road:
+	c.then = Vector2.INF
+	if not back and _nose_stuck(c):		# out of there first, as anybody would
+		var out := _straight_back(c, 7.0)
+		if out.size() > 2:
+			line = out
+			back = true
+			c.then = at
+		else:
+			return "Stuck. Get out, another car stands behind you."
+	if line.is_empty():
 		line = _by_road(c, at)
 	if line.size() < 2:
 		return "No way for a car."

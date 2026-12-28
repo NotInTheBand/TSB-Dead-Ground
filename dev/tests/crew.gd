@@ -30,6 +30,11 @@ func _go(player: String, to: Vector2, near := 1.0) -> bool:
 	return kit.until(w, 90.0, func(): return w.s.heroes[player].at.distance_to(to) < near) < INF
 
 
+func _leaves(player: String) -> bool:
+	var asked := func(): return w.view(player).offers.any(func(o): return o.id == "leave")
+	return kit.until(w, 60.0, asked) < INF and w.wish(player, {"do": "choose", "id": "leave"}) == ""
+
+
 func _verbs(player: String) -> Array:
 	var hand = w.view(player).at_hand
 	return hand.verbs.map(func(v): return v.how) if hand != null else []
@@ -66,7 +71,7 @@ func _try_soup_and_hiring() -> void:
 	kit.run(w, 0.3)
 	kit.ok("paid", w.view("p1").me.get("rubles", 0) == 100 and w.view("p1").goals.any(func(g): return g.id == "job_soup" and g.done))
 	crew.jobs.found(500)
-	kit.ok("to the counter", _go("p1", crew.world.place("counter")) and _do("p1", "counter"))
+	kit.ok("to the counter", _go("p1", crew.world.place("counter")) and kit.until(w, 3.0, func(): return w.view("p1").me.has("counter")) < INF)
 	kit.ok("sees who is there", w.view("p1").me.counter.men.size() == 4)
 	kit.ok("chooses", w.wish("p1", {"do": "counter", "how": "pick", "target": "timur"}) == "" and w.view("p1").me.counter.draft == {"timur": "p1"})
 	kit.ok("pays", w.wish("p1", {"do": "counter", "how": "buy"}) == "")
@@ -75,6 +80,7 @@ func _try_soup_and_hiring() -> void:
 	kit.run(w, 6.0)
 	kit.ok("he came along (%.1f m)" % crew.world.at("timur").distance_to(w.s.heroes.p1.at), crew.world.at("timur").distance_to(w.s.heroes.p1.at) < 8.0)
 	w.wish("p1", {"do": "go", "at": Vector2(37, 12)})
+	kit.ok("asked at the gate, says yes", _leaves("p1"))
 	kit.ok("and it goes on", kit.until(w, 20.0, func(): return not w.over.is_empty()) < INF)
 
 
@@ -83,6 +89,7 @@ func _try_skip_it_all() -> void:
 	_start(2)
 	for p in ["p1", "p2"]:
 		w.wish(p, {"do": "go", "at": Vector2(36, 12)})
+	kit.ok("one of them says yes at the gate", _leaves("p2"))
 	kit.ok("straight through (%d s)" % w.time, kit.until(w, 60.0, func(): return not w.over.is_empty()) < INF)
 
 
@@ -101,6 +108,7 @@ func _try_orders_and_fight() -> void:
 	kit.ok("and watches", absf(angle_difference(crew.world.look("timur"), PI)) < 0.2)
 	w.wish("p2", {"do": "follow", "who": "timur"})
 	kit.ok("nobody else orders him", crew.hired.m.timur.order == "hold")
+	w.light.switch(w, "echo", true)		# he is to shoot, not to look for them in the dark
 	for i in 3:
 		w.infected.add(w, {"id": "x%d" % i, "kind": "stander", "at": [-26, 4 + 2 * i], "facing": 0.0})
 		w.infected.wake(w, w.s.infected["x%d" % i])
@@ -130,6 +138,15 @@ func _try_orders_for_several() -> void:
 	kit.ok("they look where Look sends them", w.wish("p1", {"do": "look", "at": to + Vector2(30, -7), "who": "timur"}) == "")
 	kit.run(w, 2.0)
 	kit.ok("so he does, and oneself doesn't", absf(crew.world.look("timur")) < 0.3 and w.s.heroes.p1.look == null)
+	var hand = w.lib.of("screen/hand").new()		# as the window sends it, not as a test would write it
+	hand.begin("p1")
+	hand.own(["p1", "timur"])
+	hand.click("timur")
+	var was: Vector2 = w.s.heroes.p1.at
+	kit.ok("an order through the hand", w.wish("p1", hand.order({"do": "go", "at": [to.x, to.y - 4.0], "run": false})) == "" and crew.hired.m.timur.at.distance_to(to + Vector2(0, -4)) < 1.5)
+	kit.wait(w, 1.0) if kit.has_method("wait") else null
+	kit.ok("and only the man who was chosen goes", w.s.heroes.p1.at.distance_to(was) < 0.1)
+	w.wish("p1", {"do": "hold", "who": "timur"})
 	kit.ok("no shooting", w.wish("p1", {"do": "hold_fire", "who": "timur,kostya"}) == "" and not crew.hired.m.timur.fire)
 	kit.ok("back to me", w.wish("p1", {"do": "follow", "who": "timur,kostya"}) == "" and crew.hired.m.kostya.order == "come")
 	kit.ok("nobody else's", w.wish("p1", {"do": "follow", "who": "zakhar,somebody,"}) != "")
@@ -189,6 +206,16 @@ func _try_held() -> void:
 	t = kit.until(w, 40.0, func(): return w.s.infected.x.state == "dead")
 	kit.ok("and the others help (%.1f s)" % t, t < INF)
 	kit.ok("so nobody died", crew.world.men.values().all(func(x): return x.up))
+
+
+func _try_pay_is_kept() -> void:
+	_start()
+	crew.jobs.found(300)
+	kit.run(w, 2.0)
+	crew.jobs.found(200)
+	w.safe.back(w)
+	kit.run(w, 0.1)
+	kit.ok("what was earned while all was calm is kept, not only at a stove", crew.jobs.m.rubles == 300)
 
 
 func _try_stove_puts_it_back() -> void:

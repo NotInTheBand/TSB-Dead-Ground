@@ -6,7 +6,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 TOOLS = {"small_world", "newcomer_player", "saving", "plays", "bot", "holder", "driver", "kit", "other_body", "try_out", "duels", "line", "group"}   # lie among the tests, but are none
 # Long ones, in parts of their own that run side by side.
-PARTS = {"waves": ["play", "medic"], "van": ["play", "parts"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "the_van", "front", "forgetful"], "together": ["_scenes", "rest"], "damaged": ["_harm_street", "_harm_town"]}
+PARTS = {"onward": ["quick", "play"], "curious": ["hires", "all"], "waves": ["play", "medic"], "van": ["play", "parts"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "the_van", "front", "forgetful"], "together": ["_scenes", "rest"], "damaged": ["_harm_street", "_harm_town"]}
 PARTS["whole"] += [n + "_damaged" for n in PARTS["whole"][:6]]
 SLOW = {"bots", "newcomer", "together_bots", "programs", "leak", "speed"}
 
@@ -46,6 +46,6 @@ for name, bad, seconds, out in results:
     print(f"{'FAILED' if bad else 'ok':7}{name:12}{seconds:5.0f} s  {'' if bad else last[0][:90]}")
     if bad:
         failed.append(name)
-        lines = [l for l in out.splitlines() if re.search(r"wrong|FAIL|not ok|NOT|ERROR|Error|no:", l)][:12] or out.splitlines()[-12:]
+        lines = [l for l in out.splitlines() if re.search(r"wrong|WRONG|FAIL|not ok|NOT|ERROR|Error|no:", l)][:12] or out.splitlines()[-12:]
         print("\n".join("        " + l[:200] for l in lines))
 sys.exit(1 if failed else 0)

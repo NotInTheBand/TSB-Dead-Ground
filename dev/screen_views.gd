@@ -1,7 +1,7 @@
 extends RefCounted
 ## Made-up views for trying the screen: the art team's six states and what else can happen.
 
-const ALL := ["normal", "friend_down", "down", "car", "upgrade", "pocket", "order", "traits", "tag", "hand", "doing", "held", "choice", "talk", "asking", "chat", "dead", "alone", "hostile"]
+const ALL := ["normal", "friend_down", "down", "car", "upgrade", "pocket", "order", "traits", "names", "weapon", "five", "man", "nobody", "nobody_five", "open", "down_men", "far", "new", "lamp", "hand", "doing", "held", "choice", "talk", "asking", "chat", "dead", "alone", "hostile"]
 const NASTY := ["[color=red][url=http://x]Click me[/url][/color]", "\u202eevil\u202c Zoë\nsecond line", "Ḩ̷̢̛̥͕͈̝̞̟͖͇͑̓̿̏̋̽ḛ̶̈́̎͒̅l̵̝̿p̷̙̈́ Владимир Александрович Преображенский 指挥官 قائد"]
 
 
@@ -28,11 +28,25 @@ static func scene() -> Dictionary:
 		"buildings": houses, "walls": walls, "props": props, "windows": [], "doors": [{"id": "d1", "from": [34, 12], "to": [34, 14], "open": true}]}
 
 
+static func _man(id: String, called: String, health: int, at: Array) -> Dictionary:
+	return {"id": id, "name": called, "does": "come", "fire": true, "health": health, "is": "up", "left": 0.0, "rounds": 50, "most": 60, "at": at}
+
+
+## Who is chosen in it, and whom the camera follows.
+static func chosen(state: String) -> Array:
+	match state:
+		"five": return [["p1", "zakhar", "timur"], "p1"]
+		"man": return [["zakhar"], "p1"]
+		"nobody", "nobody_five": return [[], ""]
+		"open": return [["p1"], ""]
+	return [["p1"], "p1"]
+
+
 static func of(state: String) -> Dictionary:
 	var v := {"time": 100.0, "scene": "try", "place": "Bondarnaya Street", "over": {},
 		"me": {"id": "p1", "name": "Your name", "role": "driver", "at": [25, 84], "facing": 1.25, "state": "up", "left": 0.0, "health": 72, "most": 100, "wounds": 1, "breath": 0.22, "stance": "creep",
 			"traits": {"eyes": 2, "hands": 4, "legs": 3, "nerve": 2}, "conditions": ["wounded", "tired"], "weapon": {"id": "pistol", "rounds": 9, "spare": 27, "ways": ["pistol_quiet", "pistol_long"], "missing": "parts"},
-			"other": {"id": "spade"}, "bag": [{"thing": "dressing", "count": 2}, {"thing": "stim", "count": 1}, {"thing": "tin", "count": 1}, {"thing": "bottle", "count": 3}, {"thing": "pistol_rounds", "count": 27}, null],
+			"other": {"id": "spade"}, "bag": [{"thing": "dressing", "count": 2}, {"thing": "stim", "count": 1}, {"thing": "tin", "count": 1}, {"thing": "bottle", "count": 3}, {"thing": "pistol_rounds", "count": 27}, {"thing": "torch", "count": 1}],
 			"tag": true, "doing": null, "sight": {"wide": 1.75, "far": 32.0, "near": 3.0}},
 		"friends": [{"id": "p2", "name": "Friend one", "role": "signaller", "health": 88, "state": "up", "seen": false, "heard": {"at": [25, 50], "off": 6.0, "age": 3.0}},
 			{"id": "p3", "name": "Friend two", "role": "scout", "health": 46, "state": "up", "seen": false, "heard": {"at": [8, 84], "off": 7.0, "age": 9.0}},
@@ -43,7 +57,7 @@ static func of(state: String) -> Dictionary:
 	var on := ["quiet"]
 	var must := []
 	match state:
-		"tag":
+		"names":
 			v.me.name = "Maximiliana v. Hohenberg"
 			v.me.weapon = {"id": "pistol_quiet", "rounds": 9, "spare": 27, "ways": []}
 			for i in 3:
@@ -82,6 +96,16 @@ static func of(state: String) -> Dictionary:
 			v.me.breath = 0.18
 			v.me.conditions = ["torch", "overshoes"]
 			v.me.bag = [{"thing": "battery", "count": 1}, {"thing": "chemist_key", "count": 1}, {"thing": "overshoes", "count": 1}, {"thing": "spade", "count": 1}, {"thing": "parts", "count": 2}, {"thing": "something_new", "count": 1}]
+	if state in ["five", "man", "nobody_five", "down_men", "far"]:
+		v.me.men = [_man("zakhar", "Захар", 90, [27, 80]), _man("timur", "Тимур", 100, [23, 80]), _man("lyosha", "Лёша", 38, [28, 86]), _man("kostya", "Костя", 0, [45, 60])]
+		v.me.men[0].merge({"rounds": 5, "most": 20}, true)
+		v.me.men[3].merge({"is": "down", "left": 41.0}, true)
+	if state == "man":
+		v.me.men[3].merge({"is": "grabbed", "health": 64}, true)
+	if state == "down_men":
+		v.me.merge({"state": "down", "left": 47.0, "health": 0, "wounds": 1}, true)
+	if state in ["lamp", "five", "open", "down_men"]:
+		v.me.conditions.append("torch")
 	if state in ["talk", "hostile"]:
 		v.offers = [{"id": "jar", "label": "Say when, and she drops a jar"}]
 	if state == "hostile":

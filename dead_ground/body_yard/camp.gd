@@ -15,7 +15,7 @@ func make(k, p: Dictionary, dice: RandomNumberGenerator) -> void:
 	var h: float = p.height
 	match p.kind:
 		"tent":
-			_tent(k, w, d, h)
+			_tent(k, w, d, h, absi(hash(p.get("id", ""))))
 		"wire":
 			wire(k, w, h, dice)
 		"wire_rolls":
@@ -79,10 +79,39 @@ func _ring(k, middle: Vector3, along: Vector3, r: float, c: Color, times: int) -
 			k.pole(K.PLAIN, middle + off + (side * cos(a) + Vector3.UP * sin(a)) * r, middle + off + (side * cos(b) + Vector3.UP * sin(b)) * r, 0.012, 0.012, c, 3)
 
 
-func _tent(k, w: float, d: float, h: float) -> void:
+func _tent(k, w: float, d: float, h: float, number: int) -> void:
+	var dice := RandomNumberGenerator.new()		# its own, so that nothing else in the scene comes out differently
+	dice.seed = number
 	var low := h * 0.55
 	k.box(K.CLOTH, Vector3(0, low * 0.5, 0), Vector3(w, low, d), CANVAS)
-	k.gable(K.CLOTH, Rect2(-w * 0.5, -d * 0.5, w, d), low, h - low, 0.25, CANVAS.lightened(0.05), K.CLOTH, CANVAS.darkened(0.1))
+	var long := maxf(w, d) * 0.5
+	var half := minf(w, d) * 0.5
+	var u := Vector3(1, 0, 0) if w >= d else Vector3(0, 0, 1)
+	var v := Vector3(0, 0, 1) if w >= d else Vector3(-1, 0, 0)
+	var up := h - low - 0.1
+	var own := dice.randf() * 400.0
+	for s in [-1.0, 1.0]:
+		# canvas sheds snow in broad strips, between the poles
+		var slid := []
+		for i in 2:
+			slid.append([dice.randf_range(-0.85, 0.85) * long, dice.randf_range(0.35, 0.9), dice.randf_range(0.45, 0.95)])
+		k.sheet(K.SNOWY_CLOTH, v * s * (half + 0.2) + Vector3(0, low - 0.05, 0), u * s, -v * s, half + 0.2, up + 0.05, long + 0.12, CANVAS.lightened(0.08), {"slid": slid, "bare": 0.3, "thick": 0.14, "seed": own})
+		var end := [u * long * s - v * half + Vector3(0, low, 0), u * long * s + v * half + Vector3(0, low, 0), u * long * s + Vector3(0, low + up, 0)]
+		if s > 0:
+			end.reverse()
+		k.face(K.CLOTH, end, CANVAS.darkened(0.1))
+		for q in [[v * half * s - u * long, v * half * s + u * long, v * s], [u * long * s - v * half, u * long * s + v * half, u * s]]:
+			var from := Vector2(q[0].x, q[0].z)
+			var to := Vector2(q[1].x, q[1].z)
+			if absf(q[2].dot(u)) > 0.5 and s > 0:		# the way in stays free
+				k.bank(from, from.lerp(to, 0.3), Vector2(q[2].x, q[2].z), 0.5, 0.28)
+				k.bank(from.lerp(to, 0.7), to, Vector2(q[2].x, q[2].z), 0.5, 0.28)
+			else:
+				k.bank(from, to, Vector2(q[2].x, q[2].z), 0.55, 0.34)
+	# the pipe of its stove
+	var pipe := u * long * 0.55 * (1.0 if own > 200.0 else -1.0) + v * half * 0.4
+	k.pole(K.PLAIN, pipe + Vector3(0, low, 0), pipe + Vector3(0, h + 0.35, 0), 0.08, 0.08, Color("#2f2f2e"), 6)
+	k.pole(K.PLAIN, pipe + Vector3(0, h + 0.4, 0), pipe + Vector3(0, h + 0.5, 0), 0.17, 0.03, Color("#3b3b39"), 6)
 	# the flap, on the side of its narrow end
 	var end := Vector3(w * 0.5 + 0.01, low * 0.5, 0) if w >= d else Vector3(0, low * 0.5, d * 0.5 + 0.01)
 	k.box(K.CLOTH, end, Vector3(0.03, low * 0.95, 1.3) if w >= d else Vector3(1.3, low * 0.95, 0.03), Color("#2f332b"))

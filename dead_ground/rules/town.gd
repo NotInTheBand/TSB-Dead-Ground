@@ -297,24 +297,23 @@ func wish(w, h: Dictionary, what: Dictionary):
 		if do != "use" or not traffic.cars.has(str(what.get("target", ""))) or h.state != "up":
 			return null
 		var c = traffic.cars[what.target]
-		var how: String = "drive" if what.get("how", "") == "drive" else "in"
 		if not h.seen.has(c.id):
 			return "You don't see that"
-		if what.get("how", "") == "fit":
-			var hand = at_hand(w, h)
-			if hand == null or hand.target != c.id or c.needs == "":
+		# a click that says no more than "this car": put in what it lacks, or else take the wheel if it is free
+		var how := str(what.get("how", ""))
+		if not how in ["drive", "in", "fit"]:
+			how = "fit" if c.needs != "" else ("drive" if c.driver == "" else "in")
+		if how == "fit":
+			if c.needs == "":
 				return "Not here"
 			if w.things.has(h, c.needs) == 0:
 				return traffic.lacks(h.id, c.id)
-			_coming.erase(h.id)
-			h.want = {}
-			w.body.stop(h.id)
-			w.things._do(w, h, "fit", hand.verbs[0].label, hand.verbs[0].seconds, c.id, h.at)
-			return ""
 		_coming[h.id] = {"car": c.id, "how": how}
 		h.doing = {}
 		h.want = {"kind": "go", "at": traffic.door(c.id), "run": bool(what.get("run", false))}
 		return ""
+	if do == "go" and traffic.cars[inside].driver == "" and str(traffic.take_wheel(h.id)) == "":
+		w.act(h.id, "sit")		# whoever sits in there alone and points somewhere wants to go there
 	var drives: bool = traffic.cars[inside].driver == h.id
 	match do:
 		"go":
@@ -377,10 +376,14 @@ func _ride() -> void:
 			_coming.erase(id)
 			continue
 		if h.at.distance_to(traffic.door(c.id)) < 1.5 or h.at.distance_to(c.at) < c.wide + 1.3:
-			var no: String = traffic.board(id, c.id, _coming[id].how)
+			var how: String = _coming[id].how
 			_coming.erase(id)
 			h.want = {}
 			_w.body.stop(id)
+			if how == "fit":
+				_fit(h, c)
+				continue
+			var no: String = traffic.board(id, c.id, how)
 			if no != "":
 				_w.tell(id, {"kind": "no", "text": no})
 				continue
@@ -424,11 +427,22 @@ func at_hand(_w2, h: Dictionary):
 	var full: bool = best.riders.size() >= best.seats - 1
 	if best.needs != "":
 		return {"target": best.id, "label": traffic._d.kinds[best.kind].label, "verbs": [
-			_verb("fit", "Put the %s in" % str(_w.things_data.get(best.needs, {}).get("name", best.needs)).to_lower(), 4.0, 6.0, _w.things.has(h, best.needs) > 0, traffic.lacks(h.id, best.id)),
+			_fit_verb(h, best),
 			_verb("in", "Get in", 0.5, 4.0, not full, "It is full")]}
 	return {"target": best.id, "label": traffic._d.kinds[best.kind].label, "verbs": [
 		_verb("drive", "Drive", traffic.start_seconds(best.id), 0.0 if best.engine else traffic._d.loud.start, best.driver == "", "Somebody sits at the wheel"),
 		_verb("in", "Get in", 0.5, 4.0, not full, "It is full")]}
+
+
+func _fit(h: Dictionary, c) -> void:
+	if c.needs == "" or _w.things.has(h, c.needs) == 0:
+		return
+	var v: Dictionary = _fit_verb(h, c)
+	_w.things._do(_w, h, "fit", v.label, v.seconds, c.id, h.at)
+
+
+func _fit_verb(h: Dictionary, c) -> Dictionary:
+	return _verb("fit", "Put the %s in" % str(_w.things_data.get(c.needs, {}).get("name", c.needs)).to_lower(), 4.0, 6.0, _w.things.has(h, c.needs) > 0, traffic.lacks(h.id, c.id))
 
 
 ## Somebody has put into a car what it lacked.
@@ -463,8 +477,12 @@ func me(_w2, h: Dictionary) -> Dictionary:
 	var seats: Array = [c.driver] + c.riders
 	while seats.size() < mini(4, c.seats):
 		seats.append("")		# free
-	return {"car": {"id": c.id, "kind": c.kind, "loud": c.engine, "name": traffic._d.kinds[c.kind].label, "drives": c.driver == h.id, "speed": snappedf(absf(c.speed), 0.1), "health": roundi(c.health),
-		"state": c.state, "engine": c.engine, "starting": c.mode == "starting", "fuel": c.fuel, "seats": seats, "sits": traffic._sits(c)}}
+	var out := {}
+	if c.mode == "starting" and c.driver == h.id:
+		out.doing = {"what": "start", "label": "Starting the engine", "share": snappedf(clampf(1.0 - (c.ready_at - traffic._time) / maxf(traffic.start_seconds(c.id), 0.1), 0.0, 1.0), 0.01), "target": c.id}
+	out.car = {"id": c.id, "kind": c.kind, "loud": c.engine, "name": traffic._d.kinds[c.kind].label, "drives": c.driver == h.id, "speed": snappedf(absf(c.speed), 0.1), "health": roundi(c.health),
+		"state": c.state, "engine": c.engine, "starting": c.mode == "starting", "fuel": c.fuel, "seats": seats, "sits": traffic._sits(c)}
+	return out
 
 
 # ---------------------------------------------------------------- the scene's course

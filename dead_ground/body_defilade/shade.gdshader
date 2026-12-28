@@ -1,51 +1,104 @@
-// Shades everything outside of the person's sight, over the finished picture of the world. `rays` has 1 / distance to
-// the first thing in the way, all around.
 shader_type spatial;
-render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// The remembered picture, laid over the finished one of the world: what is looked at stays as it is, what was seen before
+// goes over to the cool tone, and what nobody has seen yet is dark. How sight ends and which tones these are is written
+// once, for the Yard and for this: body_yard/shaders/sight.gdshaderinc. `sight.gd` puts it in place of the line below.
+
+#define EYES_ROWS 10		// for each pair of eyes the newest round of rays and, five further down, the one before
+#include "sight.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
-uniform sampler2D depth : hint_depth_texture, filter_nearest, repeat_disable;
-uniform sampler2D rays : filter_linear, repeat_enable;
-uniform vec4 me;		// place x and z, facing, how wide
-uniform vec4 how;		// far, near, height of the ground there
+uniform sampler2D deep : hint_depth_texture, filter_nearest, repeat_disable;
+uniform sampler2D roofs : filter_nearest, repeat_disable, hint_default_black;	// red: houses that were seen, so their roofs are known. Green: all houses
+uniform vec2 shift;			// where the scene's 0, 0 is on the map
+uniform float low = 0.0;	// height of the ground at the person
 
-const float ROUND = 6.28318530718;
-const float SLACK = 0.55;		// so far behind the first hit is still shown, or one would see no wall
+uniform float strong = 1.0;
+
+const float MEAN = 0.3;		// how light the Yard's things are on average. The tones are made for that
+
+vec3 place(vec2 uv, mat4 back, mat4 to_world) {
+	float z = textureLod(deep, uv, 0.0).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(uv, z) * 2.0 - 1.0;
+#else
+	vec3 ndc = vec3(uv * 2.0 - 1.0, z);
+#endif
+	vec4 at = back * vec4(ndc, 1.0);
+	return (to_world * vec4(at.xyz / at.w, 1.0)).xyz;
+}
+
+// the Yard's own light is a little blue, which its tones count on
+const vec3 COOL = vec3(1.1, 1.27, 1.42);
+
+vec3 shorter(vec3 a, vec3 b) {
+	return dot(a, a) < dot(b, b) ? a : b;
+}
+
+float live_at(vec2 p, float reach, vec2 side) {
+	float dark = 1.0;
+	for (int n = 0; n < int(sight_how.z + 0.5); n++) {
+		float d;
+		vec2 v;
+		float one = sight_one(n, p, reach, d, v);
+		float share = texelFetch(sight_eyes, ivec2(n, 1), 0).w;
+		if (share < 0.995) {
+			float d2;
+			vec2 v2;
+			one = mix(sight_one(n + 5, p, reach, d2, v2), one, share);
+		}
+		if (dot(side, side) > 0.01) {
+			one *= smoothstep(-0.02, 0.08, dot(-v / d, side));		// a wall is only seen from where it faces
+		}
+		dark *= 1.0 - one;
+	}
+	return 1.0 - dark;
+}
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
-float open_to(float a, float d) {
-	float open = 0.0;
-	for (int i = -1; i <= 1; i++) {
-		float far = 1.0 / max(texture(rays, vec2((a + float(i) * 0.008) / ROUND, 0.5)).r, 0.001) + SLACK;
-		open += 1.0 - smoothstep(far, far + 0.3 + d * 0.012, d);
-	}
-	return open / 3.0;
-}
-
 void fragment() {
-	float deep = texture(depth, SCREEN_UV).r;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	vec3 ndc = vec3(SCREEN_UV, deep) * 2.0 - 1.0;
-#else
-	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, deep);
-#endif
-	vec4 at = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-	vec3 p = (INV_VIEW_MATRIX * vec4(at.xyz / at.w, 1.0)).xyz;
-	vec2 v = p.xz - me.xy;
-	float d = max(length(v), 0.01);
-	float a = atan(v.y, v.x);
-	float off = abs(mod(a - me.z + ROUND * 3.5, ROUND) - ROUND * 0.5);
-	float cone = 1.0 - smoothstep(me.w * 0.5 - 0.07, me.w * 0.5 + 0.05, off);
-	cone *= 1.0 - smoothstep(how.x * 0.85, how.x, d);
-	float live = max(cone, 1.0 - smoothstep(how.y * 0.72, how.y, d));
-	live *= open_to(a, d);
-	vec3 sharp = textureLod(screen, SCREEN_UV, 0.0).rgb;
-	vec3 soft = textureLod(screen, SCREEN_UV, 1.2).rgb;
-	vec3 grey = vec3(dot(soft, vec3(0.3, 0.59, 0.11)));
-	vec3 dark = mix(grey, soft, 0.25) * vec3(0.27, 0.32, 0.38);
-	ALBEDO = mix(dark, sharp, live);
-	ALPHA = 1.0;
+	vec2 px = 1.0 / VIEWPORT_SIZE;
+	vec3 p = place(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	// which way the surface faces, from the nearer neighbour on each side, so that edges stay clean
+	vec3 x = shorter(place(SCREEN_UV + vec2(px.x, 0.0), INV_PROJECTION_MATRIX, INV_VIEW_MATRIX) - p, p - place(SCREEN_UV - vec2(px.x, 0.0), INV_PROJECTION_MATRIX, INV_VIEW_MATRIX));
+	vec3 y = shorter(place(SCREEN_UV + vec2(0.0, px.y), INV_PROJECTION_MATRIX, INV_VIEW_MATRIX) - p, p - place(SCREEN_UV - vec2(0.0, px.y), INV_PROJECTION_MATRIX, INV_VIEW_MATRIX));
+	vec3 n = normalize(cross(x, y) + vec3(0.0, 1e-9, 0.0));
+	vec3 to_camera = PROJECTION_MATRIX[3][3] > 0.5 ? INV_VIEW_MATRIX[2].xyz : INV_VIEW_MATRIX[3].xyz - p;
+	if (dot(n, to_camera) < 0.0) {
+		n = -n;
+	}
+	vec2 at = p.xz - shift;
+	float up = p.y - low;
+	bool lies = abs(n.y) > 0.6;
+	bool wall = abs(n.y) < 0.3;
+	vec2 house = texture(roofs, (at - sight_area.xy) / sight_area.zw).rg;
+	// what stands as high as a car outside of houses is seen as a whole, or one would only see its front lit
+	float whole = smoothstep(0.55, 0.8, up) * (1.0 - smoothstep(2.0, 2.3, up)) * (1.0 - house.g);
+	float reach = lies ? mix(mix(0.12, 0.6, smoothstep(0.5, 1.2, up)), 2.4, whole) : 0.35;
+	float live = live_at(at, reach, wall ? n.xz : vec2(0.0));
+	if (up > 2.2 && n.y > 0.3) {
+		live *= 1.0 - house.g;		// nobody looks at a roof from the street
+	}
+	if (live > 0.996) {
+		discard;		// what is looked at is the game's own picture, untouched
+	}
+	float known = max(sight_seen_before(at), wall ? sight_seen_before(at + n.xz * 0.45) : 0.0);
+	if (up > 2.2) {
+		known = max(known, house.r);
+	}
+	// The Yard has its things without light. Here they are lit already, so the light is taken out again as far as one
+	// can: measured by the whole picture, and less difference between sun and shadow.
+	vec3 all = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		all += 0.25 * from_given(textureLod(screen, vec2(0.25 + 0.5 * float(i % 2), 0.25 + 0.5 * float(i / 2)), 7.0).rgb);
+	}
+	float much = clamp(dot(all, vec3(0.3, 0.59, 0.11)), 0.02, 2.0) / MEAN;
+	vec3 c = from_given(textureLod(screen, SCREEN_UV, 1.0).rgb) / much;
+	float grey = max(dot(c, vec3(0.3, 0.59, 0.11)), 0.001);
+	c *= pow(grey / MEAN, 0.72) * MEAN / grey;
+	ALBEDO = to_give(sight_shade(c, c, 0.0, known) * clamp(much, 0.4, 1.3) * strong * COOL);
+	ALPHA = 1.0 - live;
 }
