@@ -271,9 +271,10 @@ func _guard() -> void:
 		next[id] = _w.time + GUARDS.every * (0.8 + 0.4 * world.roll())
 		var best := ""
 		var least: float = GUARDS.reach
+		var at_: Vector2 = world.at(id)
 		for foe in world.foes_near(world.at(id), GUARDS.reach):
 			var far: float = world.at(foe).distance_to(world.at(id))
-			if far < least and world.is_after(foe) and not world.wall_between(world.at(id), world.at(foe)):
+			if far < least and world.is_after(foe) and world.is_light_enough(at_, foe) and not world.wall_between(world.at(id), world.at(foe)):
 				best = foe
 				least = far
 		if best == "" or may_fire.is_valid() and not may_fire.call(id, best):

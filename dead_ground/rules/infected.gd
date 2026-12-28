@@ -246,6 +246,7 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 	var least := INF
 	var idle: bool = i.state == "idle"
 	var half := deg_to_rad(kind.see_wide) / 2.0
+	var night: bool = w.light.is_night(w)
 	for h in w.s.heroes.values():
 		if h.state != "up" and h.state != "grabbed" or h.get("car", "") != "" or w.away.has(h.id):
 			continue        # in a car: the car itself is what they go for
@@ -256,7 +257,9 @@ static func _find(w, i: Dictionary, kind: Dictionary, dt: float) -> void:
 			most *= 0.65
 		elif h.mode == "run":
 			most *= 1.35
-		if h.torch:
+		if night:
+			most *= w.light.shows(w, h, i.at)
+		elif h.torch:
 			most *= 1.4
 		if far > most or far >= least:
 			continue

@@ -8,6 +8,7 @@ extends RefCounted
 ##               "boxes": {"at": [x, z], "many": 4, "for_players": 48}, "rounds": 14, "box_rounds": 60,
 ##               "horn": {"by": infected id, "at": [x, z], "loud": 60, "every": 2.5, "label": "The bus"},
 ##               "medic": {"who": id, "sits": [x, z], "turns": [x, z], "tells": id of whom one tells, "stands": [x, z], "gate": door}}
+##               "crank": {"at": [x, z], "from": what the lamps hang on, "seconds": 10, "gives": 30}: light for a while, once they are out
 ## Soldiers, refugees and cars belong to the crew, refugees.gd and the town. All of ours lies in w.s.defence, as plain data.
 
 const KIND := "defence"
@@ -36,7 +37,7 @@ func setup(w, town_, crew_) -> void:
 		for id in d.sides[name].get("men", []):
 			rounds[id] = int(int(d.get("rounds", 14)) * _level("rounds"))
 	w.s.defence = {"sides": sides, "boxes": int(d.get("boxes", {}).get("many", 0)), "carries": {}, "doing": {}, "rounds": rounds, "hold": false, "shots": 0, "horn": false, "beep": 0.0,
-		"medic": {"is": "", "to": "", "told": false, "saw": {}, "gap": 0}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}}
+		"medic": {"is": "", "to": "", "told": false, "saw": {}, "gap": 0}, "press": false, "rode": {}, "ram": {}, "runs": {}, "took": {}, "cranked": 0.0}
 	w.saved.defence = w.s.defence.duplicate(true)      # the world made its first copy before we were there
 	crew.may_fire = _may_fire
 	w.guests.append(self)
@@ -88,6 +89,10 @@ func _level(what: String) -> float:
 
 ## What somebody with a box does, and what comes of the work once it is done.
 func _hands(m: Dictionary) -> void:
+	if m.cranked > 0.0:
+		m.cranked -= 0.05
+		if m.cranked <= 0.0:
+			_w.light.switch(_w, d.crank["from"], false)
 	for id in _w.s.heroes:
 		var h: Dictionary = _w.s.heroes[id]
 		if m.carries.has(id):
@@ -127,6 +132,9 @@ func _done(m: Dictionary, h: Dictionary, how: String) -> void:
 				side.left -= n
 				_w.things.give(_w, h, "pistol_rounds", n)
 				_w.tell(h.id, {"kind": "found", "thing": "pistol_rounds", "count": n})
+		"crank":
+			_w.light.switch(_w, d.crank["from"], true)
+			m.cranked = float(d.crank.gives)
 		"horn":
 			_w.infected.rise(_w, d.horn.by)
 		"tell":
@@ -147,6 +155,8 @@ func _offers(h: Dictionary) -> Array:
 				out.append(_verb("leave " + name, 1.0))
 			elif m.sides[name].left > 0:
 				out.append(_verb("rounds " + name, 1.5))
+	if d.has("crank") and _w.s.dark.has(d.crank["from"]) and _near(h, d.crank.at):
+		out.append(_verb("crank", float(d.crank.seconds)))
 	if m.horn and _near(h, d.horn.at):
 		out.append(_verb("horn", 4.0))
 	if d.has("medic") and m.medic.saw.has(h.id) and not m.medic.told and m.medic.is == "back" and crew.world.is_up(d.medic.tells) and h.at.distance_to(crew.world.at(d.medic.tells)) < REACH + 0.6:

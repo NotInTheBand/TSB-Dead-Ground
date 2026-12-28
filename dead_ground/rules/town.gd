@@ -447,6 +447,15 @@ func _verb(how: String, label: String, seconds: float, loud: float, can: bool, w
 
 
 ## For `me.car` in the view. {} on foot.
+## Headlights of whoever drives or stands with a running engine.
+func lights(n: Dictionary) -> Array:
+	var out := []
+	for c in traffic.all:
+		if c.engine and c.state != "burnt":
+			out.append({"id": c.id, "kind": "headlights", "at": c.at + c.nose * c.half, "reach": float(n.headlights), "look": c.nose.angle(), "wide": deg_to_rad(n.headlights_wide)})
+	return out
+
+
 func me(_w2, h: Dictionary) -> Dictionary:
 	var c = traffic.cars.get(h.get("car", ""))
 	if c == null:

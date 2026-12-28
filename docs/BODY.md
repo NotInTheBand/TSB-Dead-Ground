@@ -284,6 +284,20 @@ Further for `town`: `"zones": [{"name", "at", "reach", "floor", "words"}]`, part
 
 A town, crew or refugees that aren't needed any more: `close()`, the last one first. They and the world hold on to each other.
 
+## Night: `rules/light.gd`
+
+Only scenes with `"light": {"night": true}`; everywhere else nothing of this changes anything. Picture and rules read the same list.
+
+- **Scene, `lights`:** `[{"id", "kind": "lamp|window|lantern|fire|candle|flood", "at": [x, z], "high": m, "reach": m, "from": "echo"}]`. `from` is what the light hangs on (a generator, the town's current); all with the same one go out and on together. Without `from` it always burns.
+- **What burns now:** `w.light.all(w)` gives the scene's lights, the torches (`look`, `wide` in radians) and the headlights of cars that are driven. `is_lit(w, at)` asks for one place, with walls in the way.
+- **State:** `w.s.dark` has the sources that are off, so a save keeps them. In a view it is `dark: ["town"]`, and the news is `{"kind": "lights", "from", "on"}`. A player who comes later reads `dark`.
+- **Course:** `do` `{"lights_out": from}`, `{"lights_on": from}`; `when` `{"dark": from}`.
+- **What a player sees:** `numbers.json`, `night.far` metres without light, `night.lit` where light falls, `night.torch` in the torch's beam, `torch_wide` degrees wide. Hired men see `night.men` without light.
+- **How the infected notice somebody,** times the usual distance: `shows_beam` when a torch shines at them, `shows_torch` seen from the side, `shows_lit` in the light of a lamp, `shows_dark` in the dark.
+- **A crank** (`defence.crank`: `at`, `from`, `seconds`, `gives`): gives the light back for `gives` seconds, once it is out. Nobody has to.
+
+Echo's evening: the town goes dark as the third wave begins, Echo's own lamps when the car hits the generator. In `echo_home` they are out until the job `generator` is done.
+
 ## The crew: safehouse, hired men, posts
 `rules/crew.gd` joins jobs, rubles, hiring, orders, triage, soldiers who stand around, posts with stances and thin ice, for a scene with a part `crew`:
 ```
@@ -308,7 +322,7 @@ crew.setup(w, kept = {})                       # after w.setup. kept: what crew.
 | `hold` | Stops where he is. |
 | `look` `at` | Looks there from where he stands, until he gets another order. This is the order Look, sent once. What the pointer sends all the time goes without `who`, only while one's own person is chosen; when they are chosen no more, send `{"do": "look"}` once without `at`, and they look where they go. |
 | `help` `target` | The nearest one gets a player up. For a hired man who is down it takes one's own person and a triage kit. |
-| `use` `target` (a car), `how: "ride"` | Gets in with his player. |
+| `use` `target` (a car), `how: "ride"` | Not built yet: hired men stay beside the road. |
 | `fire`, `hold_fire` (only with `who`) | May shoot, or not. |
 
   The answer is "" if anybody can do it. Whoever is more than 40 m away doesn't hear it: news `not_heard`. Choosing, the box and the camera belong to the window, the rules know nothing of them.

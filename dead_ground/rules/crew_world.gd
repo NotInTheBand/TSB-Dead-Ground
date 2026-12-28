@@ -240,9 +240,14 @@ func sees(id: String, look_: float, other: String, reach: float, wide: float) ->
 		return false
 	var from := at(id)
 	var d := at(other) - from
-	if d.length() > reach or (d.length() > 2.0 and absf(angle_difference(look_, d.angle())) > deg_to_rad(wide / 2.0)):
+	if d.length() > reach or not is_light_enough(from, other) or (d.length() > 2.0 and absf(angle_difference(look_, d.angle())) > deg_to_rad(wide / 2.0)):
 		return false
 	return w.body.sees(from, from + d)
+
+
+## Without light nobody shoots at what is far off.
+func is_light_enough(from: Vector2, other: String) -> bool:
+	return not w.light.is_night(w) or from.distance_to(at(other)) < w.numbers.night.men or w.light.is_lit(w, at(other))
 
 
 ## Somebody infected who is on their feet. Whoever lies there or only gets up isn't one yet.

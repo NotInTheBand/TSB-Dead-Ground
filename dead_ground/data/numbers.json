@@ -1,6 +1,7 @@
 {
 "note": "Every number that decides how it plays. Metres, seconds, health points. Loudness is the distance at which it is just heard in the open.",
 "sight": {"wide": 100, "wide_each_eyes": 6, "far": 32, "far_dark": 9, "far_torch": 16, "far_lit": 14, "eyes_most": 5, "near": 3, "down_far": 5, "turn": 240, "every": 0.1, "scope_far": 2.0, "scope_wide": 0.34},
+"night": {"far": 22, "lit": 40, "men": 16, "torch": 40, "torch_wide": 100, "headlights": 30, "headlights_wide": 70, "shows_beam": 2.0, "shows_torch": 1.4, "shows_lit": 1.0, "shows_dark": 0.7},
 "walk": {"walk": 1.8, "run": 4.5, "creep": 0.9, "crawl": 0.35, "sideways": 0.85, "backwards": 0.65, "wound_slows": 0.06, "heavy": 0.75, "breath": 8.0, "breath_each_legs": 1.5, "breath_back_standing": 11.0, "breath_back_walking": 20.0, "breath_to_run_again": 0.25, "tired": 0.3, "reach": 1.5},
 "loud": {"walk": 6, "run": 14, "creep": 1, "crawl": 1, "overshoes": 0.5, "step_every": 0.5, "call": 25, "say": 10, "set": 26, "set_every": 1.5, "blow": 5, "glass": 25, "radio": 26, "door": 4, "gate": 7, "crowbar": 25, "beat": 18, "break": 30, "groan": 11, "groan_every": 3.5, "grabbed": 12, "fall": 5, "shuffle": 13},
 "hearing": {"behind_wall": 1.45, "other_house": 4.0, "off_share": 0.14, "player_off_min": 3.0, "player_off_max": 8.0, "player_ears": 1.0, "forget_friend": 12.0},

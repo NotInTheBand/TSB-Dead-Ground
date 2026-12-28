@@ -8,6 +8,7 @@ static func setup(w) -> void:
 	w.s.things = {}
 	w.s.flying = []
 	w.s.lit = {}
+	w.s.dark = {}
 	w.s.question = {}
 	var n: int = w.players.size()
 	for e in w.scene.get("spots", []):

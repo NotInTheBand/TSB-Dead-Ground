@@ -7,7 +7,7 @@ var P := Vector2.ZERO
 
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
-	for t in [_walking, _breath, _sight, _hearing, _seen_by_them, _grab, _friend_frees, _helmet, _chase, _quiet_end, _pistol, _down, _back_at_stove, _everybody_down,
+	for t in [_walking, _breath, _sight, _night, _hearing, _seen_by_them, _grab, _friend_frees, _helmet, _chase, _quiet_end, _pistol, _down, _back_at_stove, _everybody_down,
 			_stim, _search, _table, _doors, _bar_and_beating, _bench, _roles, _throw, _talks, _handset, _tide, _memory, _eyes, _snow, _tracks, _limping, _same_again]:
 		t.call()
 	kit.done(self)
@@ -46,6 +46,38 @@ func _breath() -> void:
 	kit.ok("breath runs out (%.1f s)" % t, t > 6.0 and t < 10.0)
 	kit.run(w, 0.5)
 	kit.ok("then they walk", w.s.heroes.p1.moved < 2.0)
+
+
+## At night: how far one sees without light, with a torch, and into the light of a lamp that hangs on something.
+func _night() -> void:
+	var f: Dictionary = kit.field({"size": [-60, -30, 60, 30], "light": {"night": true}, "lights": [{"id": "lamp", "kind": "lamp", "at": [33, 0], "reach": 5, "from": "engine"}]})
+	f.infected = [_dead("near", 18, 0, 0), _dead("off", 27, 0, 0), _dead("under_it", 33, 0, 0)]
+	var w = kit.world(f)
+	w.s.heroes.p1.at = Vector2.ZERO
+	var sees := func() -> Array:
+		w.wish("p1", {"do": "look", "at": [50, 0]})
+		kit.run(w, 0.6)
+		var ids: Array = w.view("p1").seen.keys()
+		ids.sort()
+		return ids
+	var got: Array = sees.call()
+	kit.ok("near ones, and whoever stands under the lamp %s" % [got], got == ["near", "under_it"])
+	w.s.heroes.p1.torch = true
+	got = sees.call()
+	kit.ok("with the torch all of them %s" % [got], got == ["near", "off", "under_it"])
+	w.s.heroes.p1.torch = false
+	w.course.do(w, [{"lights_out": "engine"}], "")
+	got = sees.call()
+	kit.ok("the lamp is out %s" % [got], got == ["near"] and w.view("p1").dark == ["engine"] and w.course._all(w, {"dark": "engine"}, {}))
+	var keeping = kit.lib.of("rules/keeping")
+	var other = kit.world(f)
+	kit.ok("that is kept", keeping.load_state(other, keeping.from_text(keeping.to_text(keeping.save(w)))) == "" and other.s.dark == {"engine": true})
+	var light = w.light
+	var h: Dictionary = w.s.heroes.p1
+	var dark: float = light.shows(w, h, Vector2(10, 0))
+	h.torch = true
+	h.facing = 0.0
+	kit.ok("a torch in the face shows twice as far", light.shows(w, h, Vector2(10, 0)) == 2.0 and light.shows(w, h, Vector2(-10, 0)) < 2.0 and dark < 1.0)
 
 
 func _sight() -> void:

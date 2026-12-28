@@ -7,13 +7,23 @@ extends RefCounted
 static func cone(w, h: Dictionary) -> Dictionary:
 	var n: Dictionary = w.numbers.sight
 	var wide := deg_to_rad(n.wide + n.wide_each_eyes * (h.traits.eyes - 2))
-	var far: float = minf(float(w.scene.get("light", {}).get("far", n.far)), _far_in(w, h, h.at))
+	var far: float = minf(float(w.scene.get("light", {}).get("far", n.far)) if not w.light.is_night(w) else float(w.numbers.night.lit if h.torch else w.numbers.night.far), _far_in(w, h, h.at))
 	if h.state == "down":
 		far = minf(far, n.down_far)
 	elif h.scope:
 		wide *= n.scope_wide
 		far *= n.scope_far
 	return {"wide": wide, "far": far, "near": n.near}
+
+
+## At night one sees without light only so far, but whatever lies in light from much farther away.
+static func _night(w, e: Dictionary) -> Dictionary:
+	if w.light.is_night(w) and e.far >= w.numbers.night.far:
+		e.most = maxf(e.far, w.numbers.night.lit)
+		if not e.torch:
+			e.far = minf(e.far, w.numbers.night.far)
+		e.night = true
+	return e
 
 
 ## How far a pair of eyes sees into the house at this place: some are lit, and a torch helps. INF outside.
@@ -28,13 +38,14 @@ static func _far_in(w, e: Dictionary, at: Vector2) -> float:
 ## How far this pair of eyes gets towards that place: the one line to change for places that are lit from afar. `most` in
 ## an eye is the furthest that it could ever be, so that whoever is beyond costs nothing.
 static func _reach(w, e: Dictionary, at: Vector2) -> float:
-	return minf(e.far, _far_in(w, e, at))
+	var far := minf(e.far, _far_in(w, e, at))
+	return w.light.far(w, at, far, e.most) if e.has("night") and w.body.is_inside(at) == "" else far
 
 
 ## A player's own person as a pair of eyes.
 static func own_eye(w, h: Dictionary) -> Dictionary:
 	var c := cone(w, h)
-	return {"who": h.id, "x": h.at.x, "z": h.at.y, "look": h.facing, "width": c.wide, "far": c.far, "ear": c.near, "at": h.at, "torch": h.torch, "most": c.far}
+	return _night(w, {"who": h.id, "x": h.at.x, "z": h.at.y, "look": h.facing, "width": c.wide, "far": c.far, "ear": c.near, "at": h.at, "torch": h.torch, "most": c.far})
 
 
 ## All eyes that serve this player: their own person first, then whoever a guest lends them, such as hired men. Players'
@@ -50,7 +61,7 @@ static func eyes_of(w, h: Dictionary) -> Array:
 					one.torch = e.get("torch", false)
 					one.far = minf(e.far, _far_in(w, one, one.at))
 					one.most = one.far
-					out.append(one)
+					out.append(_night(w, one))
 	return out
 
 
@@ -154,6 +165,8 @@ static func view(w, h: Dictionary) -> Dictionary:
 			e.heard = {"at": w.plain(heard.at), "off": snappedf(heard.off, 0.1), "age": snappedf(w.time - heard.time, 0.1)}
 		friends.append(e)
 	out.friends = friends
+	if not w.s.dark.is_empty():
+		out.dark = w.s.dark.keys()
 	var seen := {}
 	for id in h.seen:
 		if w.s.infected.has(id):

@@ -202,13 +202,18 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 	for n in MOST_EACH:
 		if (from.get(n) is Dictionary or from.get(n) is Array) and from[n].size() > MOST_EACH[n]:
 			return null
-	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit", "snow", "tracks"])
+	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit", "dark", "snow", "tracks"])
 	if s == null or not s.get("course") is Dictionary or not s.course.keys().all(func(id): return id is String):
 		return null
 	if not s.goals.all(func(g): return g is Dictionary and g.get("id") is String and g.get("text") is String and g.get("done") is bool):
 		return null
 	if not s.get("lit") is Dictionary or not s.lit.keys().all(func(id): return id is String and s.lit[id] is bool) or s.lit.size() > w.scene.get("buildings", []).size():
 		return null
+	s.dark = {}
+	if from.get("dark") is Dictionary:
+		for id in from.dark:
+			if w.scene.get("lights", []).any(func(l): return l.get("from", "") is String and l.get("from", "") == str(id)):
+				s.dark[str(id)] = true
 	# snow and tracks: a save from before there were any begins with those of the scene
 	for n in ["snow", "tracks"]:
 		s[n] = pattern[n].duplicate(true) if not from.has(n) else from[n].duplicate(true) if _is_snow(n, from[n], w) else null
