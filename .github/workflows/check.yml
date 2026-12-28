@@ -1,4 +1,4 @@
-# Looks for what may not be in a public repository, for every pull request and for main. It publishes nothing.
+# Runs the tests and looks for what may not be in a public repository, for every pull request and for main. It publishes nothing.
 name: Check
 
 on:
@@ -22,3 +22,22 @@ jobs:
           # The branch itself, not GitHub's own trial merge
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: python3 dev/clean.py --history
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Godot
+        env:
+          FROM: https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_linux.x86_64.zip
+          SUM: 4ccdab7a48eeccbe8819a2fc1f6262f8d72065d98601bcb3743fcbd7ebd39f373758a788ee3293a05ec5b2c48538266c437404312e372225cd2df273945a2de9
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" "$FROM"
+          echo "$SUM  $RUNNER_TEMP/godot.zip" | sha512sum -c
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          echo "GODOT=$RUNNER_TEMP/godot/Godot_v4.7.1-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - run: python3 dev/check.py

@@ -1,0 +1,155 @@
+extends RefCounted
+## Stoves are safe places. Reaching one brings the dead back, and the first time it keeps a copy of everything. When nobody is left, that copy
+## is put back.
+
+
+static func tick(w) -> void:
+	if w.turn % 10 == 0:
+		var waits := false
+		for h in w.s.heroes.values():
+			h.dead_for = h.get("dead_for", 0.0) + 0.5 if h.state == "dead" else 0.0
+			waits = waits or h.dead_for >= w.numbers.down.dead_least
+		for x in w.s.spots.values():
+			if x.kind == "stove" and w.s.stoves.has(x.id):
+				# an old stove brings somebody back, too, or a friend would sit there until the next one
+				if waits and _reached(w, x):
+					_bring_back(w, x)
+			elif x.kind == "stove" and _reached(w, x):
+				w.s.stoves[x.id] = true
+				w.s.stove = x.id
+				_bring_back(w, x)
+				_bring_along(w, x)
+				w.tell_all({"kind": "safe", "what": x.id, "at": w.plain(x.at)})
+				keep(w, x.id)
+	var lost := true
+	for h in w.s.heroes.values():
+		if (h.state == "up" or h.state == "grabbed") and (not w.away.has(h.id) or w.away.size() == w.players.size()):
+			lost = false
+		elif h.state == "down" and w.things.has(h, "stim") > 0:
+			lost = false
+	if lost:
+		w.s.lost = w.s.get("lost", 0.0) + 0.05
+		if w.s.lost > 4.0:
+			back(w)
+	else:
+		w.s.lost = 0.0
+
+
+static func _reached(w, x: Dictionary) -> bool:
+	var house: String = w.body.is_inside(x.at)
+	var there := false
+	for h in w.s.heroes.values():
+		if h.state == "up" and h.at.distance_to(x.at) < 9.0 and w.body.is_inside(h.at) == house:
+			there = true
+	if not there:
+		return false
+	# not while somebody is after you in here
+	for i in w.s.infected.values():
+		if w.infected.is_awake(i) and i.at.distance_to(x.at) < w.numbers.care.stove_quiet:
+			return false
+	return true
+
+
+static func _bring_back(w, x: Dictionary) -> void:
+	var n := 0
+	for h in w.s.heroes.values():
+		if h.state != "dead":
+			continue
+		n += 1
+		var at: Vector2 = w.body.nearest(w.on_their_feet()[0].at, x.at + Vector2.from_angle(n * 1.6) * 1.6)
+		# every second thing stays where they fell
+		var odd := false
+		for k in h.bag.size():
+			if not h.bag[k].is_empty():
+				odd = not odd
+				if odd:
+					h.bag[k] = {}
+		h.overshoes = h.overshoes and w.things.has(h, "overshoes") > 0
+		h.torch = h.torch and w.things.has(h, "torch") > 0
+		h.at = at
+		h.from = at
+		h.state = "up"
+		h.health = 100.0 * w.numbers.down.dead_health
+		h.wounds = 0
+		h.dead_for = 0.0
+		h.want = {}
+		h.doing = {}
+		h.mode = "walk"
+		w.body.take(h.id)
+		w.body.put(h.id, "hero", at, h.facing, {"role": h.role})
+		w.act(h.id, "stand")
+		w.tell_all({"kind": "up", "who": h.id})
+		w.course.do(w, [{"talk": "krohn"}], h.id)
+
+
+## Whoever's line is gone would stay behind for good otherwise.
+static func _bring_along(w, x: Dictionary) -> void:
+	var n := 0
+	for id in w.away:
+		var h: Dictionary = w.s.heroes[id]
+		n += 1
+		if h.state != "up" or h.get("car", "") != "" or h.at.distance_to(x.at) < 12.0:
+			continue
+		var there: Array = w.on_their_feet().filter(func(o): return not w.away.has(o.id))
+		if there.is_empty():
+			return
+		h.at = w.body.nearest(there[0].at, x.at + Vector2.from_angle(n * 1.6 + 0.8) * 1.6)
+		h.from = h.at
+		h.want = {}
+		h.doing = {}
+		h.drags = ""
+		w.body.take(id)
+		w.body.put(id, "hero", h.at, h.facing, {"role": h.role})
+		w.act(id, "stand")
+
+
+static func keep(w, id: String) -> void:
+	if not w.s.has("stoves"):
+		w.s.stoves = {}
+		w.s.stove = ""
+	w.s.lost = 0.0
+	w.saved = w.s.duplicate(true)
+
+
+## Everybody fell. All is as it was at the last stove, but whoever was up and after them stands where they were.
+static func back(w) -> void:
+	w.count.back += 1
+	var keep_next: int = w.s.next
+	for id in w.s.heroes.keys() + w.s.infected.keys():
+		w.body.take(id)
+	w.s = w.saved.duplicate(true)
+	w.s.next = keep_next
+	w.forget_acts()
+	for id in w.s.doors:
+		w.body.door(id, w.s.doors[id].open)
+	for h in w.s.heroes.values():
+		h.state = "up"
+		h.health = maxf(h.health, 60.0)
+		h.held = []
+		h.want = {}
+		h.doing = {}
+		h.choice = {}
+		h.drags = ""
+		h.look = null
+		h.seen = {}
+		h.by = {}
+		w._all_tracks[h.id] = true
+		h.heard = {}
+		h.look_round = -1.0
+		h.rest = 2.0
+		h.breath = 1.0
+		w.body.put(h.id, "hero", h.at, h.facing, {"role": h.role})
+		w.act(h.id, "rise", 1.5)
+	for i in w.s.infected.values():
+		if w.infected.is_awake(i):
+			i.state = "idle"
+			i.at = i.home
+			i.facing = i.home_facing
+			i.sits = i.look.get("sits", false)
+			i.sure = 0.0
+			i.reel = 0.0
+			i.strong = 0.0
+			i.target = ""
+		w.body.put(i.id, "infected", i.at, i.facing, i.look)
+		w.act(i.id, {"dead": "lie", "lying": "lie", "rising": "rise"}.get(i.state, "sit" if i.sits else "stand"), i.left if i.state == "rising" else 0.0)
+	w.tell_all({"kind": "back", "what": w.s.stove, "text": w.words.get("back", {}).get("all", "")})

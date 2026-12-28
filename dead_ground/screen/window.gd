@@ -1,0 +1,377 @@
+extends RefCounted
+## The one window above the card. What needs an answer comes first: typing, a weapon's ways, a choice from the story.
+## After that what the person is doing, and what can be done with whatever is at hand.
+
+const IN_WORLD := ["hand", "doing", "held"]
+
+var s
+var p
+var typing: LineEdit
+var pick := 0
+var top := 0                # upper edge of the window, for whatever stands above it
+var kind := ""              # what it shows now
+var beside := Vector2.INF   # set by whoever draws the ground: where `hand` and `doing` stand in the world. INF: above the card
+var boxes := 0              # how many answers there are
+var _last := []
+
+
+func setup(screen) -> void:
+	s = screen
+	p = s.new_sheet()
+	p.pressed.connect(_pressed)
+	p.over.connect(func(id: String) -> void:
+		if id.begins_with("answer."):
+			pick = int(id.get_slice(".", 1)))
+	typing = LineEdit.new()
+	typing.max_length = 120
+	typing.visible = false
+	typing.context_menu_enabled = false
+	typing.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	typing.text_submitted.connect(func(_t: String) -> void: send())
+	typing.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+			typing.accept_event()
+			s.end_chat())
+	p.add_child(typing)
+
+
+func show(fresh: bool) -> void:
+	var look = s.look
+	var me: Dictionary = s.me
+	var state: String = look.text(me, "state", "up")
+	var choice: Dictionary = look.dict(s.view, "choice")
+	var hand: Dictionary = look.dict(s.view, "at_hand")
+	var doing: Dictionary = look.dict(me, "doing")
+	var want := ""
+	if s.chatting:
+		want = "chat"
+	elif s.ways_open and state == "up":
+		want = "ways"
+	elif not choice.is_empty() and s.is_mine(choice) and not s.is_put_off(choice):
+		want = "choice"
+	elif not choice.is_empty() and not s.is_mine(choice) and hand.is_empty() and doing.is_empty() and state == "up":
+		want = "others"
+	elif s.tip.p.visible and s.tip.above_card:
+		want = ""                       # its place is taken by the window of a pocket or the photo
+	elif state == "grabbed":
+		want = "held"
+	elif not doing.is_empty():
+		want = "doing"
+	elif not hand.is_empty() and state == "up":
+		want = "hand"
+	if want != kind:
+		pick = 0
+	var now := [want, pick, choice if want in ["choice", "others"] else null, hand if want == "hand" else null,
+		[doing.get("what"), doing.get("label"), snappedf(look.num(doing, "share"), 0.01)] if want == "doing" else null, s.ways() if want == "ways" else null, p.hovered if want == "hand" else "", snappedf(look.num(me, "free"), 0.02) if want == "held" else 0.0]
+	if not fresh and now == _last:
+		return
+	_last = now.duplicate(true)
+	kind = want
+	boxes = 0
+	typing.visible = kind == "chat"
+	top = s.top - 10
+	if s.x1 > 0 and kind == "":
+		top = s.top - 10
+	match kind:
+		"": p.close()
+		"chat": _chat()
+		"ways": _ways(s.ways())
+		"choice": _choice(choice)
+		"others": _others_choice(choice)
+		"held": _held()
+		"doing": _doing(doing)
+		"hand": _hand(hand)
+
+
+func _open(w: int, h: int) -> Vector2:
+	var x: int = s.x1 - 8
+	top = s.top - h - 10
+	var at := Vector2(x, top)
+	if beside != Vector2.INF and kind in IN_WORLD:
+		at = beside
+		top = s.top - 10
+	p.begin(Rect2(at, Vector2(w, h)))
+	p.plate(at.x, at.y, w, h, s.look.CARD, s.look.LAM_EDGE, {"line": 1, "tile": "metal"})
+	return at
+
+
+## Moves that window along with the thing it belongs to.
+func stand_beside(at: Vector2) -> void:
+	if (beside == Vector2.INF) != (at == Vector2.INF):
+		_last = []
+	beside = at
+	if at != Vector2.INF and p.visible and kind in IN_WORLD:
+		p.move_to(at)
+
+
+## Width of the card's right part and the pockets, as in the art team's window for the weapons.
+func _full() -> int:
+	return s.px + s.pw - (s.x1 - 8)
+
+
+func _held() -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var words: String = look.say("hand.held")
+	var more: String = look.say("hand.free")
+	var k: int = p.key("", 0, 0, s.key_name("attack"), {"measure": true})
+	var w: int = mini(_full(), maxi(look.wide(words, m.name, true), look.wide(more, m.small)) + k + 2 * m.pad + 14)
+	var at := _open(w, m.pad * 2 + look.lh(m.name) + m.LS + (6 + m.bar if s.me.has("free") else 0))
+	if s.me.has("free"):                    # how far they have fought themselves free
+		p.bar(at.x + m.pad, at.y + m.pad + look.lh(m.name) + m.LS + 6, w - 2 * m.pad, m.bar, look.num(s.me, "free"), look.DOWN, false)
+	p.key("held.key", at.x + m.pad, at.y + m.pad + 2, s.key_name("attack"), {"edge": look.CAN, "c": look.CAN})
+	p.text("held", at.x + m.pad + k + 10, at.y + m.pad, w - k - 10 - 2 * m.pad, look.lh(m.name), words, m.name, {"bold": true, "c": look.DOWN})
+	p.text("held.more", at.x + m.pad + k + 10, at.y + m.pad + look.lh(m.name), w - k - 10 - 2 * m.pad, m.LS, more, m.small, {"c": look.SOFT})
+	p.done()
+
+
+func _doing(doing: Dictionary) -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var label: String = look.tame(doing.get("label"), 80)
+	if label == "":
+		label = look.say("doing." + look.text(doing, "what", "work"))
+	var stops: String = look.say("hand.stops")
+	var k: int = p.key("", 0, 0, s.key_name("hold"), {"measure": true})
+	var sw: int = look.wide(stops, m.small)
+	var w := clampi(look.wide(label, m.body, true) + k + 8 + sw + 24 + 2 * m.pad, roundi(m.c1 * 1.4), _full())
+	var at := _open(w, m.pad * 2 + m.L + 6 + m.bar)
+	p.text("doing", at.x + m.pad, at.y + m.pad, w - 2 * m.pad - k - sw - 24, m.L, label, m.body, {"bold": true})
+	p.key("doing.key", at.x + w - m.pad - sw - 8 - k, at.y + m.pad + roundi((m.L - look.lh(m.key)) / 2.0), s.key_name("hold"))
+	p.text("doing.stops", at.x + w - m.pad - sw, at.y + m.pad, sw, m.L, stops, m.small, {"c": look.SOFT})
+	p.bar(at.x + m.pad, at.y + m.pad + m.L + 6, w - 2 * m.pad, m.bar, look.num(doing, "share"), look.CAN, false)
+	p.done()
+
+
+## Which key does which verb: E takes and searches, H helps, N is for what only this role can, V and B are for cars, T is for the first of the others, with Shift for
+## the second. Whatever is left can be clicked.
+func keys_for(verbs: Array) -> Array:
+	var got := []
+	var free := ["use", "+use"]
+	for v in verbs:
+		var how: String = s.look.text(v, "how")
+		var want := ""
+		if how in ["take", "search"]:       # the order Pick up is for whatever ends in a pocket
+			want = "take"
+		elif how in ["help", "ride", "drive"]:
+			want = how
+		elif how in s.ABILITY_VERBS:
+			want = "ability"
+		if want == "" or want in got:
+			want = free.pop_front() if not free.is_empty() else ""
+		got.append(want)
+	return got
+
+
+func _hand(hand: Dictionary) -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var verbs: Array = look.list(hand, "verbs").slice(0, 5)
+	var keys := keys_for(verbs)
+	var label: String = look.tame(hand.get("label"), 60)
+	var kw := 0
+	for k in keys:
+		kw = maxi(kw, p.key("", 0, 0, s.key_name(k), {"measure": true}) if k != "" else 0)
+	var rows := []
+	var wide_word: int = 0
+	var wide_more: int = 0
+	for v in verbs:
+		var can: bool = not (v is Dictionary and v.get("can") is bool and not v.can)
+		var word: String = look.tame(v.get("label") if v is Dictionary else "", 60)
+		if word == "":
+			word = look.say("orders.%s.name" % look.text(v, "how", "use"))
+		var more := ""
+		if can:
+			var seconds: float = look.num(v, "seconds")
+			var loud: float = look.num(v, "loud")
+			more = (look.say("hand.seconds", {"n": String.num(seconds, 1).trim_suffix(".0")}) if seconds > 0.05 else look.say("hand.at_once")) + ", " \
+				+ (look.say("hand.loud", {"n": roundi(loud)}) if loud >= 1.0 else look.say("hand.silent"))
+		else:
+			more = look.tame(v.get("why"), 90)
+		rows.append([word, more, can])
+		wide_word = maxi(wide_word, look.wide(word, m.body, true))
+		wide_more = maxi(wide_more, look.wide(more, m.small))
+	var inner: int = kw + 10 + wide_word + 20 + wide_more
+	var w := clampi(maxi(inner, look.wide(label, m.body)) + 2 * m.pad, roundi(m.c1 * 0.9), _full())
+	if inner + 2 * m.pad > w:
+		wide_word = mini(wide_word, roundi((w - 2 * m.pad - kw - 30) * 0.55))
+	var row: int = maxi(m.L, look.lh(m.key)) + 6
+	var at := _open(w, m.pad * 2 + m.L + 4 + rows.size() * row)
+	var x: float = at.x + m.pad
+	var y: float = at.y + m.pad
+	p.text("hand", x, y, w - 2 * m.pad, m.L, label, m.body, {"c": look.SOFT})
+	y += m.L + 4
+	for i in rows.size():
+		var can: bool = rows[i][2]
+		if p.hovered == "verb.%d" % i and can:
+			p.block(at.x + 2, y, w - 4, row, look.CAN_FILL)
+		if keys[i] != "":
+			p.key("verb.%d.key" % i, x, y + roundi((row - look.lh(m.key)) / 2.0), s.key_name(keys[i]), {"edge": look.CAN if can else look.CELL_EDGE, "c": look.CAN if can else look.OFF})
+		p.text("verb.%d" % i, x + kw + 10, y, wide_word, row, rows[i][0], m.body, {"bold": true, "c": look.TEXT if can else look.OFF})
+		p.text("verb.%d.more" % i, x + kw + 10 + wide_word + 20, y, at.x + w - m.pad - (x + kw + 10 + wide_word + 20), row, rows[i][1], m.small, {"c": look.SOFT if can else look.WARN})
+		p.spot("verb.%d" % i, at.x, y, w, row)
+		y += row
+	p.done()
+
+
+func _foot(at: Vector2, w: int, h: int, take: String, later: String, may := true) -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var y: int = at.y + h - m.pad - m.L - 4
+	var dy := roundi((m.L - look.lh(m.key)) / 2.0)
+	var enter: String = look.say("keys.enter")
+	var esc: String = look.say("keys.esc")
+	var w2: int = look.wide(later, m.body)
+	var k2: int = p.key("", 0, 0, esc, {"measure": true})
+	if may:
+		var k: int = p.key("take.key", at.x + 16, y + dy, enter, {"edge": look.CAN, "c": look.CAN})
+		p.text("take", at.x + 16 + k + 8, y, w - 32 - k - 8 - w2 - k2 - 24, m.L, take, m.body)
+		p.spot("take", at.x + 16, y, look.wide(take, m.body) + k + 8, m.L)
+	else:
+		p.text("take", at.x + 16, y, w - 32 - w2 - k2 - 24, m.L, take, m.small, {"c": look.WARN})
+	p.key("later.key", at.x + w - 16 - w2 - 8 - k2, y + dy, esc)
+	p.text("later", at.x + w - 16 - w2, y, w2, m.L, later, m.body)
+	p.spot("later", at.x + w - 16 - w2 - 8 - k2, y, w2 + 8 + k2, m.L)
+
+
+func _ways(weapon: Dictionary) -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var ways: Array = weapon.ways.slice(0, 2)
+	boxes = ways.size()
+	var missing: String = weapon.missing
+	var w := _full()
+	var ih := roundi(m.name * 1.5)
+	var ww := roundi(m.c2 * (0.44 if m.H < 1000 else 0.5) / 4.0) * 4
+	var wh := roundi(ww * 46.0 / 104.0)
+	var bh: int = m.pad + wh + 8 + look.lh(m.name) + 2 * (m.L + 1) + m.pad
+	var h: int = m.pad + ih + 8 + bh + 10 + m.L + 10 + m.pad - 2
+	var at := _open(w, h)
+	p.text("ways.title", at.x + 16, at.y + m.pad - 2, w - 32, ih, look.say("ways.title"), m.name, {"bold": true})
+	var bw := floori((w - 32 - 12 * (boxes - 1)) / float(maxi(1, boxes)))
+	if boxes == 1:
+		bw = floori((w - 44) / 2.0)
+	var had: String = weapon.id
+	for i in boxes:
+		var to := str(ways[i])
+		var bx := at.x + 16 + i * (bw + 12)
+		var y: float = at.y + m.pad + ih + 6
+		var on := pick == i
+		p.plate(bx, y, bw, bh, look.CAN_FILL if on else look.CELL, look.CAN if on else look.CELL_EDGE, {"line": 2 if on else 1, "cut": m.cut - 2, "open": true})
+		p.spot("answer.%d" % i, bx, y, bw, bh)
+		var x := bx + 14
+		if look.weapon_art(had) != "" and look.weapon_art(to) != "":
+			var before: Rect2 = look.WEAPON_PART[had]
+			var w0 := roundi(wh * minf(before.size.x / before.size.y, 1.75))
+			w0 = mini(w0, bw - 28 - ww - m.sign - 20)
+			w0 = roundi(p.picture(look.weapon_art(had), before, x, y + m.pad, w0, wh, {"alpha": 0.62, "middle": true}))
+			p.icon("sign-arrow", x + w0 + 10, y + m.pad + roundi((wh - m.sign) / 2.0), m.sign, look.CAN if on else look.SOFT)
+			p.picture(look.weapon_art(to), look.WEAPON_PART[to], x + w0 + 20 + m.sign, y + m.pad, ww, wh, {"middle": true})
+		var yy: float = y + m.pad + wh + 8
+		p.text("way.%d" % i, x, yy, bw - 28, look.lh(m.name), look.say("weapons.%s.name" % to), m.name, {"bold": true})
+		yy += look.lh(m.name)
+		p.text("way.%d.gain" % i, x, yy, bw - 28, m.L + 1, look.say("weapons.%s.gain" % to) if look.has("weapons.%s.gain" % to) else "", m.body)
+		p.text("way.%d.same" % i, x, yy + m.L + 1, bw - 28, m.L + 1, look.say("weapons.%s.same" % to) if look.has("weapons.%s.same" % to) else "", m.body, {"c": look.SOFT})
+	var what: String = look.thing_name(missing).to_lower() if missing != "" else ""
+	_foot(at, w, h, look.say("ways.missing", {"what": what}) if missing != "" else look.say("ways.take") if weapon.target != "" else look.say("ways.bench"), look.say("ways.later"), missing == "" and weapon.target != "")
+	p.done()
+
+
+static func answer_text(look, a) -> String:
+	if a is Dictionary:
+		return look.tame(a.get("label", a.get("text", "")), 160)
+	return look.say("weapons.%s.name" % a) if a is String and look.WEAPONS.has(a) else look.tame(a, 160)
+
+
+func _choice(choice: Dictionary) -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var answers: Array = look.list(choice, "answers").slice(0, 6)
+	boxes = answers.size()
+	pick = clampi(pick, 0, maxi(0, boxes - 1))
+	var w := _full()
+	var left := ""
+	if look.num(choice, "left") > 0.0:
+		left = look.say("choice.left", {"n": ceili(choice.left)})
+	var lw: int = look.wide(left, m.body) if left != "" else 0
+	var ask: String = look.tame(choice.get("text"), 240)
+	var ah: int = mini(look.high(ask, m.name, w - 32 - lw - 12), look.lh(m.name) * 3)
+	var row: int = m.L + 14
+	var h: int = m.pad + ah + 8 + boxes * (row + 4) + 10 + m.L + m.pad
+	var at := _open(w, h)
+	p.lines("choice.title", at.x + 16, at.y + m.pad - 2, w - 32 - lw - 12, ask, m.name, {"bold": true, "most": 3})
+	if left != "":
+		p.text("choice.left", at.x + w - 16 - lw, at.y + m.pad - 2, lw, look.lh(m.name), left, m.body, {"a": "right", "c": look.WARN if choice.left < 10 else look.SOFT})
+	var y: float = at.y + m.pad + ah + 6
+	for i in boxes:
+		var on := pick == i
+		p.plate(at.x + 16, y, w - 32, row, look.CAN_FILL if on else look.CELL, look.CAN if on else look.CELL_EDGE, {"line": 2 if on else 1, "cut": roundi(m.cut / 2.0), "open": true})
+		p.text("answer.%d" % i, at.x + 30, y, w - 60, row, answer_text(look, answers[i]), m.body, {"bold": on})
+		p.spot("answer.%d" % i, at.x + 16, y, w - 32, row)
+		y += row + 4
+	_foot(at, w, h, look.say("choice.take"), look.say("choice.later"))
+	p.done()
+
+
+## Somebody else is being asked: one can read it, and wait.
+func _others_choice(choice: Dictionary) -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var ask: String = look.tame(choice.get("text"), 160)
+	var who: String = look.say("choice.other")
+	if look.num(choice, "left") > 0.0:
+		who += "  " + look.say("choice.left", {"n": ceili(choice.left)})
+	var w: int = mini(_full(), maxi(look.wide(ask, m.body, true), look.wide(who, m.small)) + 2 * m.pad)
+	var at := _open(w, m.pad * 2 + m.L + m.LS)
+	p.text("choice.title", at.x + m.pad, at.y + m.pad, w - 2 * m.pad, m.L, ask, m.body, {"bold": true})
+	p.text("choice.other", at.x + m.pad, at.y + m.pad + m.L, w - 2 * m.pad, m.LS, who, m.small, {"c": look.SOFT})
+	p.done()
+
+
+func _chat() -> void:
+	var look = s.look
+	var m: Dictionary = look.m
+	var w := _full()
+	var fh: int = look.lh(m.body) + 14
+	var h: int = m.pad * 2 + fh + 8 + m.L + 4
+	var at := _open(w, h)
+	typing.position = Vector2(m.pad, m.pad)
+	typing.size = Vector2(w - 2 * m.pad, fh)
+	typing.placeholder_text = look.say("chat.empty")
+	typing.add_theme_font_override("font", look.normal)
+	typing.add_theme_font_size_override("font_size", m.body)
+	typing.add_theme_color_override("font_color", look.TEXT)
+	typing.add_theme_color_override("font_placeholder_color", look.SOFT)
+	typing.add_theme_color_override("caret_color", look.CAN)
+	for k in ["normal", "focus"]:
+		var b: StyleBoxFlat = look.box(look.INK, look.CAN if k == "focus" else look.CELL_EDGE, 1, 4, "tr").duplicate()
+		b.content_margin_left = 8
+		b.content_margin_right = 8
+		typing.add_theme_stylebox_override(k, b)
+	_foot(at, w, h, look.say("chat.send"), look.say("ways.later"))
+	p.done()
+
+
+func send() -> void:
+	var said: String = s.look.tame(typing.text, 120)
+	s.end_chat()
+	if said != "":
+		s.wish({"do": "say", "text": said})
+
+
+func _pressed(id: String, button: int) -> void:
+	if button != MOUSE_BUTTON_LEFT:
+		return
+	if id.begins_with("verb."):
+		s.do_verb(int(id.get_slice(".", 1)))
+	elif id.begins_with("answer."):
+		var n := int(id.get_slice(".", 1))
+		pick = n
+		if kind == "choice":
+			s.confirm()                  # a click on an answer is the answer; a weapon is for good, so there Enter or a second click
+		else:
+			s.refresh()
+	elif id == "take":
+		s.confirm()
+	elif id == "later":
+		s.cancel()

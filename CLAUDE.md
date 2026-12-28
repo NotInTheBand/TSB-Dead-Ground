@@ -2,7 +2,9 @@
 
 A zombie survival mod for the Steam game Defilade, made with The Scenario Box. The user named it and asked for this repository on 28 December 2026.
 
-**State (28 December 2026): being built, not published. Nothing of it has run in the real game.** The team builds it elsewhere and brings it here in rounds. Until then there are only the rules and the check.
+**State (28 December 2026): being built, not published. Nothing of it has run in the real game.** The team builds it elsewhere and brings it here in rounds. Round 1 is here: the rules, one scene, and the Yard, a town of our own in plain Godot to try them in. Nothing runs inside Defilade yet.
+
+`README.md` says what is where, `docs/BODY.md` how the parts talk to each other.
 
 GitHub (`NotInTheBand/TSB-Dead-Ground`, branch `main`) is what the public sees. Work on a branch and open a pull request.
 
@@ -25,6 +27,8 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 
 ## Before every push
 
+`python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT` (about 2 minutes on 4 cores). And:
+
 ```
 python3 dev/clean.py --history --words <file> --game <folder with the game's scripts>
 ```
@@ -38,7 +42,7 @@ python3 dev/clean.py --history --words <file> --game <folder with the game's scr
 - A player's Steam display name is only shown during play. It is never stored and never sent anywhere else.
 - What a person can't see doesn't reach that player's computer, or limited sight could be read out of the network.
 - No children among the infected. Invented towns, no real units or brands.
-- Whatever we didn't make ourselves is named in `README.md`, with its source and licence, in the pull request that brings it.
+- Whatever we didn't make ourselves is named in `CREDITS.md`, with its source and licence, in the pull request that brings it.
 - Texts say only what was tried, and where. A made-up town or a made-up game isn't the real game.
 
 ## Licence

@@ -1,0 +1,8 @@
+{
+"hands": {"name": "Bare hands", "kind": "blow", "harm": 9, "reach": 1.2, "every": 0.8, "stagger": 0.35, "push": 0.5},
+"spade": {"name": "Trench spade", "kind": "blow", "harm": 40, "reach": 1.75, "every": 1.05, "stagger": 0.55, "push": 0.45},
+"crowbar": {"name": "Crowbar", "kind": "blow", "harm": 34, "reach": 1.45, "every": 0.85, "stagger": 0.5, "push": 0.35},
+"pistol": {"name": "Service pistol", "kind": "shot", "harm": 56, "every": 0.55, "clip": 8, "starts": 8, "reload": 2.2, "loud": 80, "sure": 9, "far": 28, "ways": ["pistol_quiet", "pistol_long"], "needs": "parts"},
+"pistol_quiet": {"name": "Muffled pistol", "kind": "shot", "harm": 46, "every": 0.65, "clip": 8, "reload": 2.2, "loud": 27, "sure": 8, "far": 24, "ways": []},
+"pistol_long": {"name": "Long pistol", "kind": "shot", "harm": 76, "every": 0.7, "clip": 8, "reload": 2.4, "loud": 95, "sure": 15, "far": 45, "ways": []}
+}

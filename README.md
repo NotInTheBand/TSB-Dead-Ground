@@ -1,22 +1,28 @@
 # TSB - Dead Ground
 
-A zombie survival mod for the Steam game Defilade, made with [The Scenario Box](https://github.com/NotInTheBand/The-Scenario-Box).
+A cooperative survival scenario for one to four players, for the Steam game Defilade, made with [The Scenario Box](https://github.com/NotInTheBand/The-Scenario-Box). A patrol has to get through a town in which the dead get up again.
 
-**State (December 2026): being built. There is nothing to download yet, and nothing of it has been tried in the real game.**
+**State (December 2026): being built. Nothing of it has been tried in the real game, and there is no download yet.** What can be tried is the Yard, a test bench of our own in simple shapes, without Defilade.
 
-## What it's meant to become
+You lead one person, seen from above. You see only what this person looks at. Everything else stays as you last saw it, in shade, your friends included. Everything useful costs you sight or silence.
 
-These are goals, not features that work today.
+## What is here
+- `dead_ground/rules/`: what is true in the scenario. Knows no window, no game and no network.
+- `dead_ground/data/`: every number, name and scene, as `.json`.
+- `dead_ground/screen/`: the card, map, commands and voices.
+- `dead_ground/together/`: one to four players. The host runs the rules, the others get only what their own person knows.
+- `dead_ground/body_yard/`: the Yard, a small town of our own in plain Godot, to try the rules without Defilade.
+- `docs/BODY.md`: how these parts talk to each other.
 
-- One to four players lead one person each through a town full of the infected, and have to get out of it together.
-- You see only what your person looks at. The rest stays as you last saw it.
-- You search houses, carry what you can, and find better weapons and cars.
-- When somebody goes down, friends can get them up again.
+## Try the Yard
+With Godot 4.7.1: `godot --path .`. F1 shows the keys, F3 the pictures a second. `python3 dev/pack.py` makes the program for Windows in `build/`.
 
-## Made by others
+- `python3 dev/two.py` starts two windows side by side, already in one match. On two computers: "Play together" on the first page, by address. Over the internet the host's router has to send the port (UDP) on. Nothing is encrypted.
+- `dev/shots.gd` takes pictures of set moments in a made-up world, `dev/play.gd` plays the start with the real rules.
+- `dev/through.gd` lets a test player go through the whole scene in the real program and takes pictures on the way: `godot --path . --script dev/through.gd -- <folder> seed=1 habit=loud role=medic`.
+- `dev/press.gd` tries mouse and keyboard, `dev/time.gd` measures how long the processor needs.
 
-Nothing so far. Whatever we didn't make ourselves will be named here, with where it comes from and its licence.
+`python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT`.
 
 ## Licence
-
-[GPL 3.0 only](LICENSE). This is a fan project and isn't made by Defilade's developer.
+[GPL 3.0 only](LICENSE). This is a fan project and isn't made by Defilade's developer. Not made by us: see [CREDITS.md](CREDITS.md).

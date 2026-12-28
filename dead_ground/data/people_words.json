@@ -1,0 +1,118 @@
+{
+ "note": "[Russian, English]. By mood, then by place (any, queue, stop, bench, square), or by moment. Shown above a head, the English small beneath.",
+ "calm": {
+  "any": [
+   ["Опять нет связи.", "No signal again."],
+   ["Телефон молчит с утра.", "Phone's been dead since morning."],
+   ["По радио одни помехи.", "Nothing but noise on the radio."],
+   ["Свет ночью мигал?", "Did your lights flicker last night?"],
+   ["Надо воды набрать.", "We should fill the bath. Just in case."],
+   ["Брат обещал позвонить.", "My brother said he'd ring."],
+   ["Солдаты опять ездят.", "Soldiers driving about again."],
+   ["Собаки всю ночь лаяли.", "The dogs barked all night."],
+   ["У сына школу закрыли.", "They've shut my son's school."]
+  ],
+  "queue": [
+   ["Кто последний?", "Who's last?"],
+   ["Я за вами.", "I'm after you."],
+   ["По буханке в руки.", "One loaf each, she says."],
+   ["Вчера в десять уже не было.", "Yesterday it was gone by ten."],
+   ["Чёрный ещё есть?", "Any black bread left?"]
+  ],
+  "stop": [
+   ["Четвёртый был уже?", "Has the number four been?"],
+   ["Полчаса стою.", "Half an hour I've been standing here."],
+   ["Мне только до больницы.", "I only need to get to the hospital."]
+  ],
+  "bench": [
+   ["Колено к дождю ноет.", "My knee says rain."],
+   ["Посижу минуту.", "I'll just sit a minute."],
+   ["Тихо сегодня.", "Quiet today."]
+  ]
+ },
+ "uneasy": {
+  "any": [
+   ["Что там случилось?", "What's happened over there?"],
+   ["Слышали? Сирена.", "Hear that? A siren."],
+   ["В больницу не пускают.", "They aren't letting anybody into the hospital."],
+   ["Пойдём домой.", "Let's go home."],
+   ["Не нравится мне это.", "I don't like this."],
+   ["Почему никто ничего не говорит?", "Why won't anybody tell us anything?"],
+   ["Сестра не отвечает.", "My sister isn't answering."],
+   ["Он пьяный, что ли?", "Is he drunk, or what?"],
+   ["Мост перекрыли.", "They've closed the bridge."]
+  ],
+  "queue": [
+   ["Пропустите, у меня мать одна.", "Let me through, my mother's alone."],
+   ["Дайте две. Пожалуйста.", "Give me two. Please."],
+   ["Закрываются? Как закрываются?", "Closing? What do you mean, closing?"]
+  ],
+  "stop": [
+   ["Он вообще придёт?", "Is it coming at all?"],
+   ["Водитель проехал мимо.", "The last one drove straight past."]
+  ],
+  "bench": [["Вставай. Идём.", "Get up. We're going."]]
+ },
+ "afraid": [
+  ["Не смотри туда. Иди.", "Don't look there. Walk."],
+  ["Он её укусил.", "He bit her."],
+  ["Где мои ключи?", "Where are my keys?"],
+  ["Быстрее. Быстрее.", "Faster. Faster."],
+  ["Туда нельзя!", "Not that way!"],
+  ["Господи.", "Oh God."]
+ ],
+ "panic": [
+  ["Помогите!", "Help!"],
+  ["Бегите!", "Run!"],
+  ["Он встал! Он встал!", "He got up! He got up!"],
+  ["Пустите!", "Let me through!"],
+  ["Сзади!", "Behind you!"],
+  ["Мама!", "Mama!"],
+  ["Не трогай меня!", "Don't touch me!"]
+ ],
+ "check": [
+  ["Вам плохо?", "Are you all right?"],
+  ["Мужчина, вы меня слышите?", "Can you hear me?"],
+  ["У вас кровь.", "You're bleeding."],
+  ["Сядьте. Сядьте, я позову кого-нибудь.", "Sit down. I'll fetch somebody."]
+ ],
+ "bitten": [
+  ["Уберите его!", "Get him off me!"],
+  ["Рука! Рука!", "My arm! My arm!"],
+  ["Нет, нет, нет...", "No, no, no..."]
+ ],
+ "family": [
+  ["Где она? Она была тут.", "Where is she? She was right here."],
+  ["Стой там! Я иду!", "Stay there! I'm coming!"],
+  ["Оля! Оля!", "Olya! Olya!"]
+ ],
+ "together": [
+  ["Держись за меня.", "Hold on to me."],
+  ["Не отпускай руку.", "Don't let go of my hand."]
+ ],
+ "over_the_fallen": [
+  ["Вставай. Вставай, ну.", "Get up. Come on, get up."],
+  ["Посмотри на меня.", "Look at me."],
+  ["Он ещё дышит!", "He's still breathing!"]
+ ],
+ "knock": [
+  ["Откройте! Меня не кусали!", "Open up! Nobody bit me!"],
+  ["Я вас вижу в окне!", "I can see you at the window!"],
+  ["Пустите. Пожалуйста. Пустите.", "Let me in. Please. Let me in."]
+ ],
+ "shut": [
+  ["Уходите.", "Go away."],
+  ["Места нет.", "There's no room."],
+  ["Простите.", "I'm sorry."]
+ ],
+ "cower": [
+  ["Тихо. Тихо.", "Quiet. Quiet."],
+  ["Не здесь. Не здесь.", "Not here. Not here."]
+ ],
+ "driver": [
+  ["Да езжай ты!", "Go on, move!"],
+  ["Убери машину!", "Shift that car!"],
+  ["Что там стоят?", "What are they stopped for?"],
+  ["С дороги!", "Off the road!"]
+ ]
+}
