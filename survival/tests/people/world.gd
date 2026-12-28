@@ -1,0 +1,280 @@
+extends RefCounted
+## A small made-up world for the tests of people, jobs and hired men: boxes that nobody sees or walks through, somebody at each
+## place, a grid to find the way on. It is also the list of what those rules ask of the real one.
+
+const CELL := 0.5
+
+var time := 0.0
+var dice := RandomNumberGenerator.new()
+var places := {}
+var boxes: Array[Rect2] = []
+var fences := []  ## lines that stop feet, not eyes
+var who := {}  ## id -> {at, look, side: "hero" | "west" | "ru" | "town" | "foe", up, speed, to, way, health, after}
+var the_host := ""
+var words := []  ## everything said: {t, who, words, small, how}
+var news := []  ## everything told: {t, what, ...}
+var noises := []
+var trails := {}
+var grid := AStarGrid2D.new()
+
+
+func _init(seed_ := 1) -> void:
+	dice.seed = seed_
+
+
+func build(scene: Dictionary, area := Rect2(-80, -45, 170, 90)) -> void:
+	for name in scene.places:
+		places[name] = Vector2(scene.places[name][0], scene.places[name][1])
+	for b in scene.get("boxes", []):
+		boxes.append(Rect2(b[0], b[1], b[2], b[3]))
+	for line in scene.get("fence", []):
+		for i in line.size() - 1:
+			fences.append([Vector2(line[i][0], line[i][1]), Vector2(line[i + 1][0], line[i + 1][1])])
+	grid.region = Rect2i(Vector2i(area.position / CELL), Vector2i(area.size / CELL))
+	grid.cell_size = Vector2(CELL, CELL)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for box in boxes:
+		grid.fill_solid_region(Rect2i(Vector2i((box.position / CELL).floor()), Vector2i((box.size / CELL).ceil()) + Vector2i.ONE))
+	for f in fences:
+		var steps := int(f[0].distance_to(f[1]) / 0.2) + 1
+		for i in steps + 1:
+			grid.set_point_solid(_cell(f[0].lerp(f[1], float(i) / steps)))
+	for id in scene.get("folk", {}):
+		put(id, Vector2(scene.folk[id].at[0], scene.folk[id].at[1]), scene.folk[id].side)
+
+
+func _cell(p: Vector2) -> Vector2i:
+	var c := Vector2i((p / CELL).round())
+	return c.clamp(grid.region.position, grid.region.end - Vector2i.ONE)
+
+
+func put(id: String, at_: Vector2, side: String) -> void:
+	who[id] = {"at": at_, "look": 0.0, "side": side, "up": true, "speed": 0.0, "way": [], "to": at_, "health": 100.0, "after": ""}
+
+
+## ---- What the rules ask
+
+func roll() -> float:
+	return dice.randf()
+
+
+func has_place(name: String) -> bool:
+	return places.has(name)
+
+
+func place(name: String) -> Vector2:
+	return places[name]
+
+
+func heroes() -> Array:
+	return who.keys().filter(func(id): return who[id].side == "hero")
+
+
+func host() -> String:
+	return the_host
+
+
+func is_there(id: String) -> bool:
+	return who.has(id)
+
+
+func is_up(id: String) -> bool:
+	return who.has(id) and who[id].up
+
+
+func at(id: String) -> Vector2:
+	return who[id].at
+
+
+func look(id: String) -> float:
+	return who[id].look
+
+
+## Where somebody is walking to, or looking if they stand.
+func heading(id: String) -> float:
+	return who[id].get("heading", who[id].look)
+
+
+func pace(id: String) -> float:
+	return who[id].speed
+
+
+func turn(id: String, to: float, dt: float) -> void:
+	who[id].look = rotate_toward(who[id].look, to, deg_to_rad(240.0) * dt)
+
+
+func walk(id: String, to: Vector2, speed: float) -> void:
+	var p: Dictionary = who[id]
+	if p.to.distance_to(to) > 0.7 or p.way.is_empty():
+		p.to = to
+		p.way = _way(p.at, to)
+	p.speed = speed
+
+
+func stop(id: String) -> void:
+	who[id].speed = 0.0
+	who[id].way = []
+
+
+func can_reach(id: String, to: Vector2) -> bool:
+	return who[id].at.distance_to(to) < 1.0 or not _way(who[id].at, to).is_empty()
+
+
+func way_free(from: Vector2, to: Vector2) -> bool:
+	var steps := int(from.distance_to(to) / 0.4) + 1
+	for i in range(1, steps + 1):
+		if grid.is_point_solid(_cell(from.lerp(to, float(i) / steps))):
+			return false
+	return true
+
+
+func nearest_free(p: Vector2) -> Vector2:
+	for ring in 8:
+		for i in 8:
+			var q := p + Vector2.from_angle(i * TAU / 8.0) * ring * 0.6
+			if not grid.is_point_solid(_cell(q)):
+				return q
+	return p
+
+
+## A point where this one walked, so many metres back.
+func trail(id: String, back: float) -> Vector2:
+	var points: Array = trails.get(id, [])
+	var left := back
+	var last: Vector2 = who[id].at
+	for i in range(points.size() - 1, -1, -1):
+		left -= last.distance_to(points[i])
+		last = points[i]
+		if left <= 0.0:
+			break
+	return last
+
+
+func wall_between(a: Vector2, b: Vector2) -> bool:
+	for box in boxes:
+		var c := [box.position, box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y)]
+		for i in 4:
+			if Geometry2D.segment_intersects_segment(a, b, c[i], c[(i + 1) % 4]) != null:
+				return true
+	return false
+
+
+func sees(id: String, look_: float, other: String, reach: float, wide: float) -> bool:
+	if not who.has(other):
+		return false
+	var d: Vector2 = who[other].at - who[id].at
+	if d.length() > reach or (d.length() > 2.0 and absf(angle_difference(look_, d.angle())) > deg_to_rad(wide / 2.0)):
+		return false
+	return not wall_between(who[id].at, who[other].at)
+
+
+func is_foe(id: String) -> bool:
+	return who.has(id) and who[id].side == "foe" and who[id].up
+
+
+## Whether it is coming for somebody.
+func is_after(id: String) -> bool:
+	return who[id].after != ""
+
+
+func foes_near(p: Vector2, reach: float) -> Array:
+	return who.keys().filter(func(id): return is_foe(id) and who[id].at.distance_to(p) <= reach)
+
+
+func friends_near(p: Vector2, reach: float) -> Array:
+	return who.keys().filter(func(id): return who[id].side != "foe" and who[id].at.distance_to(p) <= reach)
+
+
+func danger(p: Vector2, reach: float) -> bool:
+	return not foes_near(p, reach).is_empty()
+
+
+## Whether there is anything going on that ends small talk.
+func alarmed() -> bool:
+	return who.values().any(func(p): return p.side == "foe" and p.up and p.after != "")
+
+
+func noise(p: Vector2, reach: float, kind: String, by: String) -> void:
+	noises.append({"t": time, "at": p, "reach": reach, "kind": kind, "by": by})
+	for id in who:
+		if is_foe(id) and who[id].at.distance_to(p) <= reach and who[id].after == "":
+			who[id].goes_to = p
+
+
+func hit(id: String, damage: float, _by: String) -> void:
+	who[id].health -= damage
+	if who[id].health <= 0.0:
+		who[id].up = false
+		stop(id)
+
+
+func board(_id: String, _hero: String) -> void:
+	pass
+
+
+func say(id: String, text: String, small: String, how: String, pause := 0.9) -> void:
+	words.append({"t": time, "who": id, "words": text, "small": small, "how": how, "pause": pause})
+
+
+func tell(what: String, more: Dictionary) -> void:
+	news.append({"t": time, "what": what}.merged(more))
+
+
+## ---- The world itself
+
+func _way(from: Vector2, to: Vector2) -> Array:
+	var way := Array(grid.get_point_path(_cell(from), _cell(to), true))
+	if not way.is_empty():
+		way.pop_front()
+		if way_free(way.back() if not way.is_empty() else from, to):
+			way.append(to)
+	return way
+
+
+func tick(dt: float, bites: Callable = Callable()) -> void:
+	time += dt
+	for id in who:
+		var p: Dictionary = who[id]
+		if p.side == "foe" and p.up:
+			_foe(id, p, dt, bites)
+		if p.up and p.speed > 0.0 and not p.way.is_empty():
+			var left: float = p.speed * dt
+			while left > 0.0 and not p.way.is_empty():
+				var d: Vector2 = p.way[0] - p.at
+				if d.length() > 0.01:
+					p.heading = d.angle()
+					if p.side != "hero":
+						p.look = rotate_toward(p.look, d.angle(), 5.0 * dt)
+				if d.length() <= left:
+					p.at = p.way.pop_front()
+					left -= d.length()
+				else:
+					p.at += d.normalized() * left
+					left = 0.0
+			if p.way.is_empty() and p.side == "hero":
+				p.speed = 0.0
+		if p.side == "hero":
+			var t: Array = trails.get_or_add(id, [p.at])
+			if t.back().distance_to(p.at) > 0.5:
+				t.append(p.at)
+				if t.size() > 60:
+					t.pop_front()
+
+
+## Slow, deaf to nothing: goes to noises, comes for whom it sees, bites when it is there.
+func _foe(id: String, p: Dictionary, dt: float, bites: Callable) -> void:
+	var near := ""
+	for other in friends_near(p.at, 22.0):
+		if is_up(other) and not wall_between(p.at, who[other].at) and (near == "" or p.at.distance_to(who[other].at) < p.at.distance_to(who[near].at)):
+			near = other
+	p.after = near
+	if near != "":
+		if p.at.distance_to(who[near].at) < 1.1:
+			stop(id)
+			if bites.is_valid():
+				bites.call(near, 12.0 * dt)
+		else:
+			walk(id, who[near].at, 2.0)
+	elif p.has("goes_to"):
+		walk(id, p.goes_to, 1.1)

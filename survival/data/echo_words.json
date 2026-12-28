@@ -1,0 +1,696 @@
+{
+ "names": {
+  "zakhar": [
+   "Захар",
+   "Zakhar"
+  ],
+  "timur": [
+   "Тимур",
+   "Timur"
+  ],
+  "lyosha": [
+   "Лёша",
+   "Lyosha"
+  ],
+  "kostya": [
+   "Костя",
+   "Kostya"
+  ]
+ },
+ "barks": {
+  "zakhar": {
+   "hired": [
+    [
+     "Ну, пойдём.",
+     "I go with you."
+    ]
+   ],
+   "come": [
+    [
+     "Иду.",
+     "Yes."
+    ],
+    [
+     "Не шуми.",
+     "Quiet. I come."
+    ]
+   ],
+   "hold": [
+    [
+     "Тут хорошо.",
+     "Here is good."
+    ]
+   ],
+   "watch": [
+    [
+     "Вижу.",
+     "I see."
+    ]
+   ],
+   "fire": [
+    [
+     "Давно пора.",
+     "Okay."
+    ]
+   ],
+   "hold_fire": [
+    [
+     "Как скажешь.",
+     "No shoot."
+    ]
+   ],
+   "last_rounds": [
+    [
+     "Патронов мало.",
+     "Not many. Soon no more."
+    ]
+   ],
+   "hurt": [
+    [
+     "Царапина.",
+     "Is nothing."
+    ]
+   ],
+   "down": [
+    [
+     "Всё, лежу.",
+     "I am down."
+    ]
+   ],
+   "player_down": [
+    [
+     "Прикрою.",
+     "Go. I watch."
+    ]
+   ],
+   "no_understand": [
+    [
+     "А?",
+     "Say with hand."
+    ]
+   ],
+   "get_in": [
+    [
+     "Сзади сяду.",
+     "I sit back."
+    ]
+   ],
+   "idle": [
+    [
+     "Тихо как в лесу.",
+     "Like forest."
+    ]
+   ],
+   "left": [
+    [
+     "Слева.",
+     "Left."
+    ]
+   ],
+   "right": [
+    [
+     "Справа.",
+     "Right."
+    ]
+   ],
+   "ahead": [
+    [
+     "Прямо.",
+     "Front."
+    ]
+   ],
+   "behind": [
+    [
+     "Сзади.",
+     "Behind."
+    ]
+   ]
+  },
+  "timur": {
+   "hired": [
+    [
+     "Пятьсот? И всё?",
+     "Okay. I am yours."
+    ]
+   ],
+   "come": [
+    [
+     "Опять бегом...",
+     "Okay. I come."
+    ],
+    [
+     "А он тяжёлый, между прочим.",
+     "Is heavy! I come."
+    ]
+   ],
+   "hold": [
+    [
+     "Наконец-то.",
+     "I stay. Good."
+    ]
+   ],
+   "watch": [
+    [
+     "Смотрю, смотрю.",
+     "I look."
+    ]
+   ],
+   "fire": [
+    [
+     "Ну, держитесь!",
+     "Now loud!"
+    ]
+   ],
+   "hold_fire": [
+    [
+     "Зачем я его тогда тащил?",
+     "Okay. No shoot."
+    ]
+   ],
+   "last_rounds": [
+    [
+     "Пусто! Пусто!",
+     "No more!"
+    ]
+   ],
+   "hurt": [
+    [
+     "Да что ж такое!",
+     "I am okay! Go!"
+    ]
+   ],
+   "down": [
+    [
+     "Помогите!",
+     "Help! Here!"
+    ]
+   ],
+   "player_down": [
+    [
+     "Вставай, вставай!",
+     "Up! Up, friend!"
+    ]
+   ],
+   "no_understand": [
+    [
+     "Что он говорит?",
+     "What? Slow."
+    ]
+   ],
+   "get_in": [
+    [
+     "Наконец-то едем!",
+     "Car! Good!"
+    ]
+   ],
+   "idle": [
+    [
+     "Есть хочу.",
+     "You have eat?"
+    ]
+   ],
+   "left": [
+    [
+     "Слева! Слева!",
+     "Left! There!"
+    ]
+   ],
+   "right": [
+    [
+     "Справа! Справа!",
+     "Right! There!"
+    ]
+   ],
+   "ahead": [
+    [
+     "Прямо! Вон он!",
+     "Front! There!"
+    ]
+   ],
+   "behind": [
+    [
+     "Сзади! Сзади!",
+     "Behind you!"
+    ]
+   ]
+  },
+  "lyosha": {
+   "hired": [
+    [
+     "Меня? Правда?",
+     "Hello! I am Lyosha!"
+    ]
+   ],
+   "come": [
+    [
+     "Бегу, бегу!",
+     "Yes! I am run!"
+    ],
+    [
+     "Сейчас!",
+     "One moment, please!"
+    ]
+   ],
+   "hold": [
+    [
+     "Стою.",
+     "I am stand here."
+    ]
+   ],
+   "watch": [
+    [
+     "Туда смотреть?",
+     "There? I am looking."
+    ]
+   ],
+   "fire": [
+    [
+     "Есть!",
+     "I am shooting!"
+    ]
+   ],
+   "hold_fire": [
+    [
+     "Понял, понял.",
+     "No shooting. I understand."
+    ]
+   ],
+   "last_rounds": [
+    [
+     "У меня последний!",
+     "Is my last!"
+    ]
+   ],
+   "hurt": [
+    [
+     "Ай!",
+     "It is okay. It is okay."
+    ]
+   ],
+   "down": [
+    [
+     "Ребята...",
+     "Please. Please."
+    ]
+   ],
+   "player_down": [
+    [
+     "Командир!",
+     "I am coming! Wait!"
+    ]
+   ],
+   "no_understand": [
+    [
+     "Как это по-русски?",
+     "I know this word. No, I don't."
+    ]
+   ],
+   "get_in": [
+    [
+     "Можно вперёд?",
+     "I sit in front?"
+    ]
+   ],
+   "idle": [
+    [
+     "Как будет «дождь»?",
+     "How do you say... water from up?"
+    ]
+   ],
+   "left": [
+    [
+     "Слева!",
+     "Left! Left!"
+    ]
+   ],
+   "right": [
+    [
+     "Справа!",
+     "Right! Right!"
+    ]
+   ],
+   "ahead": [
+    [
+     "Впереди!",
+     "In front!"
+    ]
+   ],
+   "behind": [
+    [
+     "Сзади!",
+     "Behind! Behind us!"
+    ]
+   ]
+  },
+  "kostya": {
+   "hired": [
+    [
+     "Хорошо.",
+     "Good. I help."
+    ]
+   ],
+   "come": [
+    [
+     "Иду за вами.",
+     "I am behind you."
+    ],
+    [
+     "Я знаю эту улицу.",
+     "I know this street."
+    ]
+   ],
+   "hold": [
+    [
+     "Подожду.",
+     "I wait here."
+    ]
+   ],
+   "watch": [
+    [
+     "Смотрю туда.",
+     "I look there."
+    ]
+   ],
+   "fire": [
+    [
+     "Простите.",
+     "I shoot."
+    ]
+   ],
+   "hold_fire": [
+    [
+     "И слава богу.",
+     "Good. I don't shoot."
+    ]
+   ],
+   "last_rounds": [
+    [
+     "Почти пусто.",
+     "Small ammo. Small."
+    ]
+   ],
+   "hurt": [
+    [
+     "Очки целы.",
+     "Glasses okay."
+    ]
+   ],
+   "down": [
+    [
+     "Я тут. Я ещё тут.",
+     "I am here. Still here."
+    ]
+   ],
+   "player_down": [
+    [
+     "Держись!",
+     "Hold. I am here."
+    ]
+   ],
+   "no_understand": [
+    [
+     "Чего он хочет?",
+     "Again, please."
+    ]
+   ],
+   "get_in": [
+    [
+     "Осторожно, дверь.",
+     "Careful, the door."
+    ]
+   ],
+   "idle": [
+    [
+     "Здесь был мой класс.",
+     "My school. There."
+    ]
+   ],
+   "left": [
+    [
+     "Слева, осторожно.",
+     "Left. Careful."
+    ]
+   ],
+   "right": [
+    [
+     "Справа, осторожно.",
+     "Right. Careful."
+    ]
+   ],
+   "ahead": [
+    [
+     "Впереди кто-то есть.",
+     "Front. Somebody."
+    ]
+   ],
+   "behind": [
+    [
+     "За спиной!",
+     "Behind the back!"
+    ]
+   ]
+  }
+ },
+ "talks": {
+  "arrive": [
+   [
+    "marsh",
+    "They came to the wire with their hands up. What was I going to do?",
+    "",
+    "near"
+   ],
+   [
+    "belova",
+    "We were two hundred. Please don't ask me to count again.",
+    "",
+    "near"
+   ]
+  ],
+  "belova": [
+   [
+    "belova",
+    "My men will work. They won't beg. So you pay, and they can look at you.",
+    "",
+    "near"
+   ]
+  ],
+  "lapin": [
+   [
+    "lapin",
+    "You work, I pay. Rubles. No, is still money.",
+    "",
+    "near"
+   ]
+  ],
+  "leave": [
+   [
+    "marsh",
+    "Road's open. You don't owe anybody here.",
+    "",
+    "near"
+   ]
+  ],
+  "soup": [
+   [
+    "cook",
+    "It's getting cold. I'm not walking it over there.",
+    "",
+    "near"
+   ]
+  ],
+  "soup_done": [
+   [
+    "ru",
+    "Спасибо. Садись.",
+    "",
+    "near"
+   ]
+  ],
+  "wire": [
+   [
+    "kostya",
+    "Держи. Hold. Yes. Like this.",
+    "",
+    "near"
+   ]
+  ],
+  "generator": [
+   [
+    "marsh",
+    "It coughs and dies. The belt's gone. There's a bus out there with one just like it.",
+    "",
+    "near"
+   ]
+  ],
+  "medic": [
+   [
+    "mother",
+    "Not him. Anybody but him.",
+    "",
+    "near"
+   ],
+   [
+    "ru_medic",
+    "Только рука. Hand. See? Only hand.",
+    "",
+    "near"
+   ]
+  ],
+  "rucksack": [
+   [
+    "belova",
+    "We left a rucksack at our last position. Green, two straps. It isn't weapons.",
+    "",
+    "near"
+   ]
+  ],
+  "rucksack_done": [
+   [
+    "lapin",
+    "Forty-one, forty-two. All here. Money? Take, take.",
+    "",
+    "near"
+   ]
+  ],
+  "names": [
+   [
+    "belova",
+    "The post office radio reads names in the evening. If you pass there, write them down for us. All of them.",
+    "",
+    "near"
+   ]
+  ],
+  "names_done": [
+   [
+    "kostya",
+    "Again, please. Slowly. ...No. Thank you.",
+    "",
+    "near"
+   ]
+  ],
+  "watch": [
+   [
+    "ru",
+    "Хочешь? Half.",
+    "",
+    "near"
+   ]
+  ],
+  "one_missing": [
+   [
+    "ru",
+    "А где {man}?",
+    "",
+    "near"
+   ]
+  ],
+  "kostya_at_the_roll": [
+   [
+    "kostya",
+    "Тише. Please. Quiet.",
+    "",
+    "near"
+   ]
+  ]
+ },
+ "chatter": [
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "west",
+     "Those are our beds.",
+     ""
+    ],
+    [
+     "ru",
+     "Суп как вода.",
+     "The soup is like water."
+    ]
+   ]
+  },
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "west",
+     "Last week I'd have had to shoot him.",
+     ""
+    ],
+    [
+     "ru",
+     "На той неделе он бы в меня стрелял.",
+     "Last week he'd have been shooting at me."
+    ]
+   ]
+  },
+  {
+   "when": "stiff",
+   "lines": [
+    [
+     "west",
+     "What's he laughing at?",
+     ""
+    ],
+    [
+     "ru",
+     "Чего он так смотрит?",
+     "Why is he staring like that?"
+    ]
+   ]
+  },
+  {
+   "when": "eased",
+   "lines": [
+    [
+     "ru",
+     "Бери. Бери, говорю.",
+     "Take it. Go on, take it."
+    ],
+    [
+     "west",
+     "Uh. Thanks. Spasibo.",
+     ""
+    ]
+   ]
+  },
+  {
+   "when": "eased",
+   "lines": [
+    [
+     "west",
+     "Does anybody know if home's all right?",
+     ""
+    ],
+    [
+     "ru",
+     "Из дома кто-нибудь слышал?",
+     "Has anybody heard from home?"
+    ]
+   ]
+  }
+ ],
+ "counter": {
+  "offer": "{man}, {role}. 500 rubles.",
+  "goes_to": "Goes to {name}",
+  "hire": "Hire",
+  "change": "Change",
+  "short": "{n} rubles short",
+  "purse": "Shared purse: {n} rubles"
+ },
+ "roles": {
+  "zakhar": "sniper",
+  "timur": "machine gunner",
+  "lyosha": "rifleman",
+  "kostya": "rifleman"
+ },
+ "jobs": {
+  "soup": "Take the soup across",
+  "wire": "Close the wire with Kostya",
+  "generator": "Get the generator running",
+  "medic": "Walk her to the medic",
+  "rucksack": "Bring the rucksack back",
+  "names": "Bring back the names",
+  "watch": "Stand watch"
+ }
+}

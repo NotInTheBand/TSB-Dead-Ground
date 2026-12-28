@@ -1,0 +1,340 @@
+extends RefCounted
+## The men somebody has hired: they take orders, walk, watch, shoot, call out what they see, fall and get up again.
+## They never widen a player's sight. What they see they say, and it shows roughly where.
+## An order is spoken. Near by it is quiet, far away it has to be shouted, and too far off nobody hears it.
+
+const ORDERS := ["come", "hold", "watch", "fire", "hold_fire", "get_in", "get_out"]
+const SPOKEN := 12.0  ## m that an order carries without a shout
+const SHOUTED := 40.0
+
+
+var w
+var barks  ## barks.gd
+var hiring  ## hiring.gd
+var kinds := {}  ## data: sniper, gunner, rifleman
+var men := {}  ## data: id -> {kind, ...}
+## man -> {order, at, look, fire, health, is: "up" | "down" | "dead", left, rounds, next, seen, called, still, lost}
+var m := {}
+
+
+func setup(world, barks_, hiring_, kinds_: Dictionary, men_: Dictionary, saved := {}) -> void:
+	w = world
+	barks = barks_
+	hiring = hiring_
+	kinds = kinds_
+	men = men_
+	if not saved.is_empty():
+		m = saved
+
+
+func kind(man: String) -> Dictionary:
+	return kinds[men[man].kind]
+
+
+func leader(man: String) -> String:
+	return str(hiring.m.hired.get(man, ""))
+
+
+## He has been paid and goes with his player.
+func join(man: String) -> void:
+	m[man] = {"order": "come", "at": w.at(man), "look": 0.0, "fire": true, "health": 100.0, "is": "up", "left": 0.0,
+		"rounds": int(kind(man).rounds), "next": 0.0, "seen": {}, "called": {}, "still": 0.0, "lost": 0.0, "quiet": w.time, "react": 0.0}
+	barks.say(man, "hired")
+
+
+## A new leader. He stays with what he was told until he hears something else, except that he comes along.
+func handed(man: String) -> void:
+	if m.has(man) and m[man].order in ["come", "get_in"]:
+		m[man].at = w.at(man)
+		barks.answer(man, "come")
+
+
+## Gives an order to some of one's own men. Gives back who heard it.
+func order(hero: String, who: Array, what: String, to := Vector2.INF) -> Array:
+	if what not in ORDERS or not w.is_up(hero) or (what == "watch" and not to.is_finite()):
+		return []
+	var heard := []
+	var farthest := 0.0
+	for man in who:
+		if m.has(man) and leader(man) == hero and m[man].is == "up" and w.at(hero).distance_to(w.at(man)) <= SHOUTED:
+			heard.append(man)
+			farthest = maxf(farthest, w.at(hero).distance_to(w.at(man)))
+	if heard.is_empty():
+		w.tell("not_heard", {"by": hero})
+		return []
+	w.noise(w.at(hero), 4.0 if farthest <= SPOKEN else 24.0, "voice", hero)
+	heard.sort_custom(func(a, b): return w.at(hero).distance_squared_to(w.at(a)) < w.at(hero).distance_squared_to(w.at(b)))
+	var i := 0
+	for man in heard:
+		var now: Dictionary = m[man]
+		now.quiet = w.time
+		now.react = w.time + 0.3 + 0.4 * w.roll()
+		match what:
+			"fire", "hold_fire":
+				now.fire = what == "fire"
+			"hold":
+				now.order = "hold"
+				now.at = _beside(to, i) if to.is_finite() else w.at(man)
+			"watch":
+				if now.order != "hold":
+					now.at = w.at(man)
+				now.order = "hold"
+				now.look = (to - now.at).angle()
+				now.watch = true
+			_:
+				now.order = "come" if what == "get_out" else what
+				now.goes_until = w.time + 4.0
+		if what != "watch" and what not in ["fire", "hold_fire"]:
+			now.watch = false
+		# Only the nearest one answers for all. The others nod.
+		if i == 0:
+			barks.answer(man, "come" if what == "get_out" else what, "say" if now.fire else "whisper")
+		else:
+			w.tell("nod", {"who": man})
+		i += 1
+	return heard
+
+
+func hurt(man: String, damage: float) -> void:
+	if not m.has(man) or m[man].is != "up":
+		return
+	m[man].health -= damage
+	if m[man].health > 0.0:
+		if damage >= 8.0:
+			barks.say(man, "hurt", "say", {"rest": 15.0})
+		return
+	m[man].health = 0.0
+	m[man].is = "down"
+	m[man].left = float(kind(man).get("bleeds", 60.0))
+	w.stop(man)
+	w.tell("man_down", {"who": man})
+	barks.say(man, "down", "shout")
+
+
+## Somebody got him up again.
+func up(man: String) -> bool:
+	if not m.has(man) or m[man].is != "down":
+		return false
+	m[man].is = "up"
+	m[man].health = 30.0
+	m[man].order = "come"
+	w.tell("man_up", {"who": man})
+	return true
+
+
+func rounds(man: String, more: int) -> int:
+	if not m.has(man) or m[man].is == "dead":
+		return 0
+	var takes := mini(more, int(kind(man).rounds) - int(m[man].rounds))
+	m[man].rounds += takes
+	return takes
+
+
+func tick(dt: float) -> void:
+	for man in m:
+		var now: Dictionary = m[man]
+		if now.is == "dead":
+			continue
+		if now.is == "down":
+			now.left -= dt
+			if now.left <= 0.0:
+				now.is = "dead"
+				hiring.died(man)
+				w.tell("man_dead", {"who": man})
+			continue
+		_look_about(man, now)
+		if w.time >= float(now.react):
+			_walk(man, now, dt)
+		_fight(man, now, dt)
+		if now.fire and w.time - float(now.quiet) > 60.0 and not w.alarmed():
+			now.quiet = w.time + 40.0 * w.roll()
+			barks.say(man, "idle", "say", {"rest": 240.0})
+
+
+## One look around about four times a second, each man at a time of his own.
+func _look_about(man: String, now: Dictionary) -> void:
+	if w.time < float(now.get("looks_at", 0.0)):
+		return
+	now.looks_at = w.time + 0.2 + 0.1 * w.roll()
+	var at: Vector2 = w.at(man)
+	var hero := leader(man)
+	var look: float = w.look(man)
+	var seen := {}
+	for foe in w.foes_near(at, float(kind(man).sees)):
+		if w.sees(man, look, foe, float(kind(man).sees), float(kind(man).wide)) or w.sees(man, look, foe, 3.0, 360.0):
+			seen[foe] = now.seen.get(foe, w.time)
+	var new := seen.keys().filter(func(f): return not now.seen.has(f))
+	now.seen = seen
+	if new.is_empty() or hero == "" or not w.is_up(hero):
+		return
+	now.quiet = w.time
+	var from: Vector2 = w.at(hero)
+	if at.distance_to(from) > (SHOUTED if now.fire else SPOKEN):
+		return
+	new.sort_custom(func(a, b): return w.at(a).distance_squared_to(from) < w.at(b).distance_squared_to(from))
+	for foe in new:
+		# Each one is called once for a while, by one man, and only if the player doesn't see it anyway.
+		if w.sees(hero, w.look(hero), foe, 32.0, 100.0) or w.time < float(_called(hero).get(foe, 0.0)):
+			continue
+		_called(hero)[foe] = w.time + 25.0
+		var side := direction(from, w.look(hero), w.at(foe))
+		if barks.say(man, side, "say" if now.fire else "whisper", {"rest": 3.0}):
+			var far := from.distance_to(w.at(foe))
+			w.tell("called", {"who": man, "to": hero, "side": side, "near": w.at(foe) + Vector2.from_angle(w.roll() * TAU) * (2.0 + far * 0.12)})
+		break
+
+
+func _called(hero: String) -> Dictionary:
+	for man in m:
+		if leader(man) == hero:
+			return m[man].called
+	return {}
+
+
+## Where something lies for somebody who looks along `look`. The names are those of the lines.
+static func direction(from: Vector2, look: float, to: Vector2) -> String:
+	var off := rad_to_deg(angle_difference(look, (to - from).angle()))
+	if absf(off) <= 45.0:
+		return "ahead"
+	if absf(off) >= 135.0:
+		return "behind"
+	return "right" if off > 0.0 else "left"
+
+
+func _walk(man: String, now: Dictionary, dt: float) -> void:
+	var at: Vector2 = w.at(man)
+	var hero := leader(man)
+	if now.order == "hold":
+		if at.distance_to(now.at) > 1.0:
+			now.still = 0.0
+			w.walk(man, now.at, float(kind(man).runs) if at.distance_to(now.at) > 8.0 else float(kind(man).walks))
+		else:
+			w.stop(man)
+			now.still += dt
+		return
+	# Whoever has one of them at his throat doesn't turn his back, unless he was just called away.
+	if w.time > float(now.get("goes_until", 0.0)) and now.seen.keys().any(func(f): return w.is_foe(f) and w.at(f).distance_to(at) < 2.2):
+		w.stop(man)
+		return
+	if now.order == "get_in":
+		w.board(man, hero)
+		return
+	if hero == "" or not w.is_there(hero):
+		w.stop(man)
+		return
+	var to: Vector2 = w.at(hero)
+	var far := at.distance_to(to)
+	if not w.is_up(hero):
+		# His player is down: he stands over them and keeps the others off.
+		if far > 3.0:
+			w.walk(man, to, float(kind(man).runs))
+		else:
+			w.stop(man)
+			now.still += dt
+		barks.say(man, "player_down", "say", {"rest": 30.0})
+		return
+	var place := _place_behind(man, hero)
+	if far > 60.0 or not w.can_reach(man, place):
+		now.lost += dt
+		if now.lost > 6.0:
+			w.stop(man)
+			return
+	else:
+		now.lost = 0.0
+	# He keeps the pace of his player, so that whoever creeps isn't given away by the men behind them.
+	if at.distance_to(place) > (1.2 if now.get("goes", false) else 2.6):
+		now.goes = true
+		now.still = 0.0
+		var pace: float = clampf(w.pace(hero), 0.9, float(kind(man).runs))
+		if at.distance_to(place) > 9.0:
+			pace = float(kind(man).runs) if now.fire else maxf(pace, float(kind(man).walks))
+		elif at.distance_to(place) > 4.0:
+			pace = minf(pace * 1.25 + 0.2, float(kind(man).runs))
+		w.walk(man, place, pace)
+	else:
+		now.goes = false
+		w.stop(man)
+		now.still += dt
+
+
+## Men follow in a row of their own, not on the player's heels: two abreast in the open, one after the other where it is narrow.
+func _place_behind(man: String, hero: String) -> Vector2:
+	var mine: Array = hiring.men_of(hero).filter(func(id): return m.has(id) and m[id].is == "up" and m[id].order == "come")
+	var i := maxi(mine.find(man), 0)
+	var back: float = w.heading(hero)
+	var step := Vector2(-2.2 - 1.8 * (i / 2), (-1.3 if i % 2 == 0 else 1.3) if mine.size() > 1 else 0.0)
+	var place: Vector2 = w.at(hero) + step.rotated(back)
+	if not w.way_free(w.at(hero), place):
+		place = w.trail(hero, 2.2 + 1.6 * i)
+	return place
+
+
+func _beside(to: Vector2, i: int) -> Vector2:
+	return to if i == 0 else w.nearest_free(to + Vector2.from_angle(i * TAU / 3.0) * 1.6)
+
+
+func _fight(man: String, now: Dictionary, dt: float) -> void:
+	var at: Vector2 = w.at(man)
+	var own := kind(man)
+	var best := ""
+	var best_worth := -INF
+	for foe in now.seen:
+		if not w.is_foe(foe):
+			continue
+		var far := at.distance_to(w.at(foe))
+		# Whoever is close and coming counts most, then whoever is close to the player.
+		var worth := -far + (15.0 if w.is_after(foe) else 0.0)
+		if leader(man) != "" and w.at(foe).distance_to(w.at(leader(man))) < 6.0:
+			worth += 20.0
+		if worth > best_worth:
+			best = foe
+			best_worth = worth
+	if best == "":
+		if now.get("watch", false):
+			w.turn(man, now.look, dt)
+		elif now.order == "come" and float(now.still) > 1.0 and leader(man) != "":
+			w.turn(man, w.look(leader(man)) + PI, dt)  # looks where the player doesn't
+		return
+	var to: Vector2 = w.at(best)
+	var far := at.distance_to(to)
+	if far < 1.8:
+		# Too close for a shot. The butt is quiet and takes time, whatever he was told about shooting.
+		w.turn(man, (to - at).angle(), dt)
+		if w.time >= float(now.next):
+			now.next = w.time + 1.4
+			w.noise(at, 6.0, "blow", man)
+			w.hit(best, float(own.butt), man)
+		return
+	if not now.fire or far > float(own.reach):
+		if now.get("watch", false):
+			w.turn(man, now.look, dt)
+		return
+	w.turn(man, (to - at).angle(), dt)
+	if int(now.rounds) <= 0 or w.time < float(now.next) or float(now.still) < float(own.settles):
+		return
+	if absf(angle_difference(w.look(man), (to - at).angle())) > deg_to_rad(6.0) or not _clear_of_friends(man, at, to):
+		return
+	now.rounds -= int(own.burst)
+	now.next = w.time + float(own.every)
+	now.quiet = w.time
+	w.noise(at, float(own.loud), "shot", man)
+	for i in int(own.burst):
+		if w.roll() < clampf(1.0 - far / (float(own.reach) * 1.25), 0.15, 0.95) * float(own.aim):
+			w.hit(best, float(own.damage), man)
+	if now.rounds <= int(own.rounds) / 6 and not now.get("told_low", false):
+		now.told_low = true
+		barks.say(man, "last_rounds")
+	elif now.rounds > int(own.rounds) / 6:
+		now.told_low = false
+
+
+## Nobody shoots past a friend's ear.
+func _clear_of_friends(man: String, from: Vector2, to: Vector2) -> bool:
+	for other in w.friends_near(from, from.distance_to(to)):
+		if other == man:
+			continue
+		var at: Vector2 = w.at(other)
+		var on := Geometry2D.get_closest_point_to_segment(at, from, to)
+		if on.distance_to(at) < 0.8 and on.distance_to(from) > 0.3:
+			return false
+	return true

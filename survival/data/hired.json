@@ -1,0 +1,14 @@
+{
+  "note": "Every number is a guess to be changed. m, s, degrees. loud: how far a shot is heard. settles: s he has to stand still before he can shoot.",
+  "kinds": {
+    "rifleman": {"walks": 1.8, "runs": 4.2, "sees": 34, "wide": 110, "reach": 32, "rounds": 60, "burst": 1, "every": 1.1, "damage": 45, "aim": 0.85, "loud": 90, "settles": 0.4, "butt": 40, "bleeds": 60},
+    "gunner": {"walks": 1.6, "runs": 3.4, "sees": 32, "wide": 110, "reach": 38, "rounds": 200, "burst": 5, "every": 0.9, "damage": 34, "aim": 0.55, "loud": 160, "settles": 1.6, "butt": 40, "bleeds": 60},
+    "sniper": {"walks": 1.7, "runs": 3.8, "sees": 60, "wide": 60, "reach": 60, "rounds": 24, "burst": 1, "every": 3.2, "damage": 150, "aim": 1.0, "loud": 120, "settles": 1.2, "butt": 35, "bleeds": 60}
+  },
+  "men": {
+    "zakhar": {"kind": "sniper", "price": 500},
+    "timur": {"kind": "gunner", "price": 500},
+    "lyosha": {"kind": "rifleman", "price": 500},
+    "kostya": {"kind": "rifleman", "price": 500}
+  }
+}

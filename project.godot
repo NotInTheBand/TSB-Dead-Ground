@@ -1,0 +1,6 @@
+; Only here so that Godot can run the checks from this folder.
+config_version=5
+
+[application]
+config/name="Dead Ground"
+config/features=PackedStringArray("4.7")
