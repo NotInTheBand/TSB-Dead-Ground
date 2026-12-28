@@ -10,7 +10,7 @@ var text: String = keeping.to_text(d)                        # one line, 8,000 t
 Going on:
 
 1. `keeping.why_not(d, scene)`: "" or the reason why this save can't go on, before anything is built.
-2. Set the world up as for a new match, with the same scene, `keeping.seats(d)` as its players, and every guest (`rules/town.gd` and others).
+2. Set the world up as for a new match, with the same scene, `keeping.seats(d)` as its players, and every guest (`rules/town.gd` and others). Who plays now, and who is missing or new, comes after 3: [TOGETHER.md](TOGETHER.md).
 3. `keeping.load_state(w, d)`: "" or the reason. Everybody looks through their own part first, so a refused save changes nothing.
 4. `memory.load_state(keeping.shade(d, player))` for each screen: what that player has seen so far.
 

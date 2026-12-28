@@ -112,6 +112,17 @@ func close() -> void:
 		part.w = null
 
 
+## Somebody's player is gone (rules/coming.gd): what they carried for a job lies there, their men follow whoever is nearest.
+func left(w, h: Dictionary) -> void:
+	if not is_same(w.s, _state):
+		take_up()
+	jobs.gone(h.id)
+	hiring.left(h.id)
+	for list in [w.s.crew.treats, w.s.crew.trails, w.s.crew.ways]:
+		list.erase(h.id)
+	w.s.crew.at_counter.erase(h.id)
+
+
 ## The world was put back to the last stove, or loaded: the rules go on with what lies in it now, and everybody stands there again.
 func take_up() -> void:
 	_link()

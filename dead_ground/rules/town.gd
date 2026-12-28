@@ -355,6 +355,18 @@ func get_out(h: Dictionary) -> bool:
 	return true
 
 
+## Somebody's player is gone (rules/coming.gd). A car they drove stops.
+func left(w, h: Dictionary) -> void:
+	if not is_same(w.s, _state):
+		_state = w.s
+		_back()
+	_coming.erase(h.id)
+	if h.get("car", "") != "":
+		traffic.cars[h.car].speed = 0.0
+		get_out(h)
+	_look()
+
+
 ## Those on the way to a car get in once they are there. Those in one are where it is.
 func _ride() -> void:
 	for id in _coming.keys():
