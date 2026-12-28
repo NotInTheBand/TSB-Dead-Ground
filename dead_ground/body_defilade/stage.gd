@@ -81,6 +81,7 @@ func begin(lib_, box_, about: Dictionary) -> String:
 		var melee = names.script("ai/melee.gd")
 		_melee_was = melee.enabled
 		melee.enabled = false        # who grabs whom, our rules say
+	_guards_was = names.script("modes/sandbox_test.gd").on
 	world = lib.of("rules/world").new()
 	world.setup(lib, body, scene, players, int(data.get("seed", 1)))
 	if not body.short.is_empty():
@@ -113,6 +114,7 @@ func begin(lib_, box_, about: Dictionary) -> String:
 
 
 var _melee_was = null
+var _guards_was = null
 var _fog_was := []
 
 
@@ -140,7 +142,7 @@ func _living(men: Array) -> Array:
 
 ## The battle went on by so many seconds.
 func step(_time: float, passed: float) -> void:
-	if not running:
+	if not running or not is_instance_valid(body.game):
 		return
 	if not _shown:
 		_show(true)
@@ -198,7 +200,7 @@ func _with_names(list: Array) -> Array:
 
 
 func _physics_process(_dt: float) -> void:
-	if body == null or not running or get_tree().paused:
+	if body == null or not running or get_tree().paused or not is_instance_valid(body.game):
 		return
 	body.hold()
 	if _shown:
@@ -287,6 +289,9 @@ func let_go() -> void:
 	if _melee_was != null:
 		names.script("ai/melee.gd").enabled = _melee_was
 		_melee_was = null
+	if _guards_was != null:
+		names.script("modes/sandbox_test.gd").on = _guards_was
+		_guards_was = null
 	_rest_fog(false)
 	if box != null:
 		box.step_aside(false)

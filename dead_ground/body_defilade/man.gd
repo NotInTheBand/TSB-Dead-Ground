@@ -37,7 +37,7 @@ var _turning := false
 var _turn_to := 0.0
 var _turn_speed := 0.0
 var _push := Vector2.ZERO
-var _hp := 100.0
+var _hp := 100.0             # what he has whenever he stands
 var _had := {}               # what he was before, to give it back
 
 
@@ -310,9 +310,10 @@ func _arms_off() -> void:
 func _lay(s) -> void:
 	if s.downed or s.dead:
 		return
-	s.take_damage(1000.0, null)
+	s.take_damage(s.hp + 1000.0, null)       # he may have been made tough
 	if s.downed:
 		s.downed_t = HELD
+		s.crawl_wait = 0.0
 
 
 func _get_up(s) -> void:

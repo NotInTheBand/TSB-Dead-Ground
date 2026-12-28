@@ -20,10 +20,7 @@ func act(m) -> void:
 	match m.act:
 		"down", "lie", "fall":
 			if not s.downed:
-				var guard = m.names.script("modes/sandbox_test.gd")
-				guard.set_guard(s, false)
-				m._lay(s)
-				guard.set_guard(s, true)
+				_lay(m, s)
 			elif s.crawling:
 				s.stop_crawl()
 		"crawl":
@@ -35,8 +32,19 @@ func act(m) -> void:
 				_swing += 1
 
 
+func _lay(m, s) -> void:
+	var guard = m.names.script("modes/sandbox_test.gd")
+	guard.set_guard(s, false)
+	m._lay(s)
+	guard.set_guard(s, true)
+
+
 func tick(m, _dt: float) -> void:
 	var s = m.body_of()
+	if s.dead:
+		return
+	if m.is_lying() and not s.downed:
+		_lay(m, s)
 	if not s.downed:
 		s.hp = m._hp
 

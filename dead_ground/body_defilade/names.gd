@@ -4,17 +4,16 @@ extends RefCounted
 ## the others only that part stays off.
 
 const MUST := {
-	"units/soldier.gd": ["team", "dead", "downed", "downed_t", "down_count", "crawl_wait", "crawling", "hp", "brain", "carrier", "cls", "nerve", "ammo", "spare_mags", "grenades",
-		"smokes", "rockets", "move_speed", "desired_facing", "went_down", "died", "follow", "halt", "face", "is_moving", "eye_height", "eye_position", "take_damage", "revive",
+	"units/soldier.gd": ["team", "dead", "downed", "downed_t", "down_count", "crawl_wait", "crawling", "hp", "brain", "nerve", "ammo", "spare_mags", "grenades",
+		"smokes", "rockets", "move_speed", "follow", "halt", "face", "take_damage", "revive",
 		"revive_busy", "start_crawl", "stop_crawl", "set_stance", "heal_wound_limp", "suppression"],
-	"units/soldier_class.gd": ["move_scale"],
-	"ai/soldier_brain.gd": ["suspended", "squad"],
+	"ai/soldier_brain.gd": ["suspended"],
 	"ai/tactical_map.gd": ["find_path", "walk_clear", "last_path_deferred"],
 	"world/terraces.gd": ["y_at"],
 	"modes/sandbox.gd": ["_set_pose"],
 	"modes/sandbox_test.gd": ["set_guard", "on"],
 }
-const GAME_MUST := ["map", "soldiers", "retired", "arena", "camera", "_cam_pivot", "_cam_yaw", "_cam_zoom", "_zoom_to", "_apply_camera", "look_at_ground", "sandbox"]
+const GAME_MUST := ["map", "soldiers", "arena", "camera", "_cam_pivot", "_cam_yaw", "_cam_zoom", "_zoom_to", "_apply_camera", "look_at_ground", "sandbox"]
 
 ## name of the part -> [what it needs of scripts, what it needs of the game itself]
 const PARTS := {
@@ -22,11 +21,10 @@ const PARTS := {
 	"looks": [{"units/soldier.gd": ["_body", "_pose", "_die", "hit_limp", "hit_limp_leg", "set_weapon_hidden"], "units/soldier_pose.gd": ["no_weapon"]}, []],
 	"copies": [{"units/soldier.gd": ["skeleton"]}, []],
 	"blows": [{"units/soldier.gd": ["melee_pose"], "ai/melee.gd": ["enabled", "clips"]}, ["melee"]],
-	"blood": [{"fx/blood.gd": ["hit"]}, []],
 	"squads": [{"core/squad_book.gd": ["form"]}, []],
 	"chosen": [{"ui/command.gd": ["selected_men", "selected_vehicles"]}, ["command"]],
 	"houses": [{"world/arena.gd": ["buildings"], "world/building.gd:Building": ["rect", "fallen"]}, []],
-	"doors": [{"world/village_doors.gd": ["current", "doors", "open"], "world/village_doors.gd:Door": ["id", "centre", "along", "normal", "shut", "shown"]}, []],
+	"doors": [{"world/village_doors.gd": ["current", "doors", "open"], "world/village_doors.gd:Door": ["id", "centre", "along", "shut", "shown"]}, []],
 	"smoke": [{}, ["smoke_blocks"]],
 	"follows": [{}, ["stop_follow_camera"]],
 	"menu": [{"ui/pause_menu.gd": ["open", "is_open"]}, ["pause_menu"]],

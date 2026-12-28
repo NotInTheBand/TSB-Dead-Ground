@@ -23,6 +23,7 @@ func begin(m) -> void:
 	s.smokes = 0
 	s.rockets = 0
 	s.hp = TOUGH
+	m._hp = TOUGH
 	var n: int = absi(m.id.hash())
 	_leg = n % 2
 	_clock = float(n % 100) / 10.0
@@ -71,6 +72,9 @@ func act(m) -> void:
 func tick(m, _dt: float) -> void:
 	var s = m.body_of()
 	if s.dead:
+		if not _dies:                               # the battle around killed him
+			_dies = true
+			struck += TOUGH
 		return
 	if _dies:
 		if m.names.can("looks"):
@@ -78,6 +82,8 @@ func tick(m, _dt: float) -> void:
 		return
 	if m.act == "rise" and m.act_left < GETS_UP:
 		m._get_up(s)
+	if m.act == "lie" and not s.downed:
+		m._lay(s)
 	if s.downed:
 		return
 	if s.hp < TOUGH:
