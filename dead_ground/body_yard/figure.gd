@@ -331,21 +331,10 @@ func hold(id: String) -> void:
 	if not _held.has(id):
 		var before := _parts.size()
 		_part(_hand, "weapon/" + id, func(k):
-			if id.begins_with("pistol"):
-				k.box(K.PLAIN, Vector3(0, -0.03, 0.0), Vector3(0.035, 0.13, 0.055), Color("#1c1d1e"))
-				k.box(K.PLAIN, Vector3(0, -0.08, -0.045), Vector3(0.04, 0.24, 0.045), Color("#2c2e30"), Basis())
-				if id == "pistol_quiet":
-					k.pole(K.PLAIN, Vector3(0, -0.2, -0.045), Vector3(0, -0.42, -0.045), 0.026, 0.026, Color("#141516"), 8)
-				elif id == "pistol_long":
-					k.pole(K.PLAIN, Vector3(0, -0.2, -0.045), Vector3(0, -0.46, -0.045), 0.015, 0.013, Color("#2c2e30"), 6)
-					k.box(K.PLAIN, Vector3(0, 0.16, 0.02), Vector3(0.04, 0.3, 0.08), Color("#4b3a2a"))
-			elif id == "crowbar":
-				k.pole(K.PLAIN, Vector3(0, 0.0, 0.18), Vector3(0, 0.0, -0.55), 0.018, 0.018, Color("#5c2a24"), 6)
-				k.pole(K.PLAIN, Vector3(0, 0.0, -0.55), Vector3(0, -0.1, -0.6), 0.02, 0.014, Color("#5c2a24"), 6)
-			elif id == "spade":
-				k.pole(K.PLAIN, Vector3(0, 0.0, 0.32), Vector3(0, 0.0, -0.45), 0.02, 0.02, Color("#6b5640"), 6)
-				k.box(K.PLAIN, Vector3(0, 0.0, -0.6), Vector3(0.19, 0.02, 0.3), Color("#74777a"))
-			else:
+			# the arm hangs along -Y. A barrel goes on from it, a blade stands up from the fist. A third larger than it
+			# is, or it could hardly be seen from above
+			var turn := Basis(Vector3.RIGHT, -PI / 2) if id.begins_with("pistol") else Basis()
+			if not k.tool(id, Transform3D(turn.scaled(Vector3.ONE * 1.3), Vector3(0, -0.03, 0))):
 				k.box(K.PLAIN, Vector3(0, -0.02, -0.06), Vector3(0.05, 0.05, 0.2), Color("#46484a")))
 		_held[id] = _parts[before]
 		K.put(_held[id], "reach", -1.0)

@@ -249,7 +249,11 @@ func _lay_things(list: Dictionary) -> void:
 			var K = lib.of("body_yard/kit")
 			var k = K.new()
 			var how: Array = THING_LOOK.get(list[id].thing, [Vector3(0.24, 0.12, 0.24), Color("#8a8a66")])
-			k.box(K.PLAIN, Vector3(0, how[0].y * 0.7, 0), how[0] * 1.35, how[1])
+			# a weapon lies on its side, large enough to be found: the short ones more so
+			var what := str(list[id].thing)
+			var on_side := Basis(Vector3.BACK, 0.0 if what == "spade" else PI / 2).scaled(Vector3.ONE * (2.0 if what in ["pistol", "pistol_quiet"] else 1.5))
+			if not k.tool(what, Transform3D(on_side, Vector3(0, 0.03, 0))):
+				k.box(K.PLAIN, Vector3(0, how[0].y * 0.7, 0), how[0] * 1.35, how[1])
 			var m = k.build(self, {"reach": 0.3, "glow": 0.12})
 			m.position = Vector3(list[id].at[0], 0.1, list[id].at[1])
 			m.rotation.y = hash(id) % 7

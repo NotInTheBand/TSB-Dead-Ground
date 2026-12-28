@@ -16,6 +16,7 @@ const PAPER := 9
 static var _paints := {}
 static var _plain := 0
 static var _shaders := {}
+static var _tools := {}
 
 var _parts := {}		# pattern: [points, normals, colours]
 
@@ -141,6 +142,23 @@ func blob(pattern: int, middle: Vector3, half: Vector3, colour: Color, turn := B
 				into[0].append(q[t][0])
 				into[1].append(q[t][1])
 				into[2].append(c)
+
+
+## A weapon or tool out of art/tools (see dev/take_tool.py). The hand is at (0, 0, 0), barrel or blade along -Z, up is +Y.
+## False if there is none of that name.
+func tool(id: String, turn := Transform3D()) -> bool:
+	if not _tools.has(id):
+		var path := "res://dead_ground/art/tools/%s.json" % id
+		var got = JSON.parse_string(FileAccess.get_file_as_string(path)) if id.is_valid_identifier() and FileAccess.file_exists(path) else null
+		_tools[id] = got if got is Dictionary else {}
+	var t: Dictionary = _tools[id]
+	if t.is_empty():
+		return false
+	var at := func(n: float) -> Vector3:
+		return turn * (Vector3(t.points[n * 3], t.points[n * 3 + 1], t.points[n * 3 + 2]) * 0.0001)
+	for i in range(0, t.faces.size(), 4):
+		face(PLAIN, [at.call(t.faces[i]), at.call(t.faces[i + 1]), at.call(t.faces[i + 2])], Color(t.colours[t.faces[i + 3]]))
+	return true
 
 
 ## A roof with two slopes over a box, and its two gables.
