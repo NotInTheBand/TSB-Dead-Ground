@@ -58,5 +58,6 @@
     "seen": 70
   },
   "shout": 60,
-  "fight_reach": 110
+  "fight_reach": 110,
+  "left": 2
 }

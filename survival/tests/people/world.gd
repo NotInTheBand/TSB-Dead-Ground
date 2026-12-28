@@ -17,7 +17,9 @@ var noises := []
 var trails := {}
 var grid := AStarGrid2D.new()
 var blocks := []
+var keen := true  ## the infected see all around. Without it only in front of them, and badly whoever walks softly
 var men := []  ## the hired ones
+var listens := []  ## Callables that want to know of everything told
 var hears := []  ## Callables that want to know of every noise
 
 
@@ -45,6 +47,7 @@ func build(scene: Dictionary, area := Rect2(-80, -45, 170, 90)) -> void:
 			grid.set_point_solid(_cell(f[0].lerp(f[1], float(i) / steps)))
 	for id in scene.get("folk", {}):
 		put(id, Vector2(scene.folk[id].at[0], scene.folk[id].at[1]), scene.folk[id].side)
+		who[id].look = deg_to_rad(scene.folk[id].get("look", 0.0))
 
 
 func _cell(p: Vector2) -> Vector2i:
@@ -291,6 +294,8 @@ func say(id: String, text: String, small: String, how: String, pause := 0.9) -> 
 
 func tell(what: String, more: Dictionary) -> void:
 	news.append({"t": time, "what": what}.merged(more))
+	for one in listens:
+		one.call(what, more)
 
 
 ## ---- The world itself
@@ -334,12 +339,20 @@ func tick(dt: float, bites: Callable = Callable()) -> void:
 					t.pop_front()
 
 
+func _notices(p: Dictionary, other: Dictionary) -> bool:
+	var to: Vector2 = other.at - p.at
+	var reach := 18.0 if absf(angle_difference(p.look, to.angle())) < 1.0 else 5.0
+	return to.length() < reach * (0.6 if other.speed < 1.2 else 1.0)
+
+
 ## Slow, deaf to nothing: goes to noises, comes for whom it sees, bites when it is there.
 func _foe(id: String, p: Dictionary, dt: float, bites: Callable) -> void:
 	if p.get("deaf", false):
 		return
 	var near := ""
 	for other in friends_near(p.at, 22.0):
+		if not keen and not _notices(p, who[other]):
+			continue
 		if is_up(other) and not wall_between(p.at, who[other].at) and (near == "" or p.at.distance_to(who[other].at) < p.at.distance_to(who[near].at)):
 			near = other
 	p.after = near
@@ -351,4 +364,4 @@ func _foe(id: String, p: Dictionary, dt: float, bites: Callable) -> void:
 		else:
 			walk(id, who[near].at, 1.3 if p.get("limps", false) else 2.0)
 	elif p.has("goes_to"):
-		walk(id, p.goes_to, 1.1)
+		walk(id, p.goes_to, 1.4)

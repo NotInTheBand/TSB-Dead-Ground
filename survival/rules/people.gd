@@ -210,6 +210,10 @@ func _day(id: String, now: Dictionary, at: Vector2) -> void:
 	if now.has("sent"):
 		if at.distance_to(w.place(now.sent)) < 3.0:
 			w.stop(id)
+			if now.sent in exits:
+				now.does = "gone"
+				w.tell("safe", {"who": id, "at": now.sent})
+				w.leaves(id)
 		else:
 			w.walk(id, w.place(now.sent), d.hurries)
 		return
@@ -246,8 +250,28 @@ func _road_is_clear(at: Vector2, to: Vector2) -> bool:
 	return traffic == null or not traffic.is_coming(at, at + (to - at).limit_length(3.5))
 
 
+## Sends somebody away from where they are or hide: they go there now, and it is their aim from now on.
+func send(id: String, to: String) -> void:
+	if m.has(id) and m[id].does not in ["dead", "gone"]:
+		m[id].erase("hides")
+		m[id].sent = to
+		m[id].day = [[to, 9999]]
+		m[id].i = 0
+		m[id].wait = 0.0
+		m[id].froze = 0.0
+		m[id].fear = maxf(m[id].fear, d.afraid + 15.0)
+
+
 func _away(id: String, now: Dictionary, at: Vector2, panic: bool) -> void:
 	var runs: float = d.bitten_runs if now.bitten else (d.runs if panic else d.hurries)
+	# Somebody who can't leave, because of the shooting around them, stays down behind something until the infected are there.
+	if now.has("hides") and w.foes_near(at, 9.0).is_empty():
+		now.does = "hides"
+		if at.distance_to(w.place(now.hides)) > 2.5:
+			w.walk(id, w.place(now.hides), runs)
+		else:
+			w.stop(id)
+		return
 	var close: bool = now.threat.is_finite() and at.distance_to(now.threat) < (13.0 if panic else 9.0)
 	# First away from it, if it is near.
 	if close:

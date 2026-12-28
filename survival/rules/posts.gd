@@ -337,7 +337,8 @@ func _shoot(id: String, now: Dictionary, men: Array) -> void:
 			target = _nearest(others if not others.is_empty() else near, at)
 		if target == "" and other != "" and not now.has("truce") and not now.get("held", false):
 			target = _nearest(_alive(other), at)
-			hits = d.fight_hits
+			# They have been at it for a day. A fight never ends by itself, and never before a player has seen it.
+			hits = d.fight_hits if _alive(other).size() > int(posts[other].get("left", d.left)) else 0.0
 			pause = d.fight_every
 			if target != "" and at.distance_to(w.at(target)) > d.fight_reach:
 				target = ""
@@ -374,7 +375,10 @@ func _nearest(all: Array, to: Vector2) -> String:
 
 
 func _say(id: String, about: String, who := "") -> void:
-	var line: Array = posts[id].get("lines", {}).get(about, [])
+	var line = posts[id].get("lines", {}).get(about, [])
+	if line is String:  # a whole talk of the scene
+		w.tell("talk", {"talk": line, "post": id})
+		return
 	if line.is_empty():
 		return
 	var men := _alive(id)
