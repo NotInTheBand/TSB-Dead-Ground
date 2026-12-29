@@ -207,20 +207,14 @@ func hush(yes: bool) -> void:
 
 
 ## Everything is over, and the story hears of it. For the closing screen, which belongs to the story: `counts` in the scenario
-## says which of its values gets which number of ours, or whether a goal of the scene is done ("goal gun").
+## says which of its values gets which number of ours, or whether something came about (`told` in rules/course.gd).
 func tell_how_it_went(data: Dictionary) -> void:
 	body.up_with_the_living()
 	var counts = data.get("counts", {})
 	for n in counts if counts is Dictionary else {}:
-		var what := str(counts[n])
-		if what.begins_with("goal "):
-			box.set_value(str(n), world.s.flags.has(what))
-		elif what.begins_with("course "):
-			box.set_value(str(n), world.s.did.has(what.trim_prefix("course ")))
-		elif what == "down":
-			box.set_value(str(n), world.count.down.values().reduce(func(a, b): return a + b, 0))
-		elif world.count.get(what) is int:
-			box.set_value(str(n), world.count[what])
+		var told = lib.of("rules/course").told(world, str(counts[n]))
+		if told != null:
+			box.set_value(str(n), told)
 	box.set_value(str(data.get("tells", "dead_ground_done")), true)
 
 

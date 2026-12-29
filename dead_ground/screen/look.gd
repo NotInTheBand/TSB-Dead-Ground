@@ -371,7 +371,8 @@ func _eye(who: String) -> Array:
 	return [int(eye[0]), int(eye[1])]
 
 
-## The same picture with a black eye and a scraped cheekbone. It darkens what is painted there, so every skin keeps its own colour.
+## The same picture with a black eye and a scraped cheekbone, in flat shapes with an edge, as the faces are drawn. It darkens what is
+## there, so every skin keeps its own colour and every line stays.
 func _bruised(image: Image, eye: Array) -> Image:
 	image = image.duplicate()
 	if image.is_compressed():
@@ -381,13 +382,16 @@ func _bruised(image: Image, eye: Array) -> Image:
 		for x in range(maxi(eye[0] - 34, 0), mini(eye[0] + 28, image.get_width())):
 			var c := image.get_pixel(x, y)
 			var off := Vector2(x - eye[0], y - eye[1])
-			var blot := 0.8 + 0.2 * sin(x * 0.31 + sin(y * 0.23) * 2.0)
-			var ring := exp(-pow(Vector2(off.x / 19.0, (off.y - 5.0) / (13.0 if off.y > 5.0 else 15.0)).length(), 3.0)) * blot
-			var open := 0.45 * exp(-Vector2(off.x / 10.0, off.y / 4.0).length_squared())		# the eye itself stays an eye
-			var cheek := exp(-Vector2((off.x + 9.0) / 11.0, (off.y - 27.0) / 7.0).length_squared() * 1.4) * blot
-			var to := c * Color(0.50, 0.36, 0.52)
-			c = c.lerp(Color(to, c.a), clampf(ring - open, 0.0, 1.0) * 0.9)
-			c = c.lerp(Color(c.r * 0.92, c.g * 0.55, c.b * 0.55, c.a), cheek * 0.8)
+			var wave := 0.08 * sin(x * 0.31 + sin(y * 0.23) * 2.0)
+			var all := Vector2(off.x / 18.0, (off.y - 5.0) / (13.0 if off.y > 5.0 else 14.0)).length() + wave
+			var bag := Vector2(off.x / 13.0, (off.y - 8.0) / 6.5).length() + wave
+			var open := 1.0 - smoothstep(0.8, 1.1, Vector2(off.x / 11.0, off.y / 4.5).length())		# the eye itself stays an eye
+			c = c.lerp(Color(c * Color(0.74, 0.56, 0.72), c.a), (1.0 - smoothstep(0.92, 1.06, all)) * (1.0 - open))
+			c = c.lerp(Color(c * Color(0.72, 0.70, 0.82), c.a), (1.0 - smoothstep(0.88, 1.08, bag)) * (1.0 - open))
+			for i in 3:		# three scratches
+				var at := (off - Vector2(-8.0 + i * 1.5, 24.0 + i * 4.0)).rotated(0.35)
+				var line := 1.0 - smoothstep(0.7, 1.5, absf(at.y) + maxf(absf(at.x) - (8.0 - i * 1.5), 0.0))
+				c = c.lerp(Color(c.r * 0.72, c.g * 0.42, c.b * 0.42, c.a), line * 0.85)
 			image.set_pixel(x, y, c)
 	return image
 

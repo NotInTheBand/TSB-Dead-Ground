@@ -162,6 +162,7 @@ func _picture() -> void:
 	picture.marks = marks
 	picture.shots = shots
 	picture.setup(lib, scene(), menu.set)
+	picture.rings.sees = func(a: Vector2, b: Vector2) -> bool: return ground == null or ground.sees(a, b)
 	if party.kind == "guest" and ground != null and ground.far:
 		picture.town.lead(ground)
 	picture.reach = func(to: Vector2): return ground.nearest(picture._me.b, to) if ground != null else to

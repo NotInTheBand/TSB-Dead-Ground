@@ -2,7 +2,7 @@
 
 A zombie survival mod for the Steam game Defilade, made with The Scenario Box. The user named it and asked for this repository on 28 December 2026.
 
-**State (29 December 2026): being built, not published.** In the real game (0.1.277): an earlier *Cooper Street* played to its end by a person, a later one and an earlier *first_night* by a script in a separate copy, no crash. The joined version here hasn't run there yet, nor have the large land and a match with others. `README.md` and `docs/BODY.md` say the same: change them together. Here are the rules, the scenes, the Yard, a town of our own in plain Godot to try them in, and the part that joins them to Defilade (`dead_ground/body_defilade/`).
+**State (29 December 2026): being built, not published.** In the real game (0.1.277): an earlier *Cooper Street* played to its end by a person, the one of 29 December with the drawn pictures and an earlier *first_night* by a script in a separate copy, no crash. What came after it hasn't run there yet (two small mends in *Cooper Street*, quicker looks for hired men), nor have the large land and a match with others. `README.md` and `docs/BODY.md` say the same: change them together. Here are the rules, the scenes, the Yard, a town of our own in plain Godot to try them in, and the part that joins them to Defilade (`dead_ground/body_defilade/`).
 
 `README.md` says what is where, `docs/BODY.md` how the parts talk to each other.
 

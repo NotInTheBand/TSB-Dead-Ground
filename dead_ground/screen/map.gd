@@ -723,7 +723,8 @@ func _draw_signs() -> void:
 	if _inside_of >= 0:
 		var called: String = look.text(look.list(scene, "buildings")[_inside_of], "name")
 		var letters: int = roundi(maxf(16.0, 18.0 * u))
-		signs.draw_string(look.bold, Vector2(12 * u, side - 10 * u), look.tame(called, 24), HORIZONTAL_ALIGNMENT_LEFT, side - 20 * u, letters, dark)
+		signs.draw_string_outline(look.bold, Vector2(12 * u, side - 10 * u), look.tame(called, 24), HORIZONTAL_ALIGNMENT_LEFT, side - 20 * u, letters, roundi(5 * u), dark)
+		signs.draw_string(look.bold, Vector2(12 * u, side - 10 * u), look.tame(called, 24), HORIZONTAL_ALIGNMENT_LEFT, side - 20 * u, letters, Color.WHITE)
 	var paper = look.tile("paper")
 	if paper != null:
 		signs.draw_texture_rect(paper, Rect2(Vector2.ZERO, Vector2(side, side)), true)

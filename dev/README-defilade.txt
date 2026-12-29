@@ -23,14 +23,12 @@ START
 3. Press EASY. Normal is chosen at first. The game remembers your choice for next time.
 4. Play. DefiladeSE may say that the battle runs in one program because of these mods. That is fine.
 
-IF YOU PLAYED THE SECOND VERSION
-Shots, steps, doors, blows and reloading were silent there and should be heard now. The game has no steps or doors of its own,
-so those are put together from its thuds and clicks. Your person sets off with the click. Any pistol counts for its goal.
-
-IF YOU PLAYED ONLY THE FIRST
-Left click uses, right click moves. F does whatever is beside you. Hold Alt to look somewhere, your person no longer follows the
-pointer. The camera stays where you leave it, and F1 brings it back. Space stops the time. You begin
-with a small backpack, and the pistol lies in sight on a bench by the first gate.
+NEW IN THIS VERSION, IF YOU PLAYED ONE BEFORE
+The whole screen has a new look, with drawn pictures. One low bar has your map, your person, the weapon, the pockets and the
+keys. B lays everything you carry on a cloth: pockets, backpack, plate carrier, and what lies at your feet. The small map shows
+the plan of a house while you are in one. Orders given while the time stands still leave a mark until you go on.
+One short line at a time tells you what to press at the beginning. Under F9, Dead Ground, you can turn these lines off, and "Show
+less on the screen" makes the bar a single line.
 
 THE FIRST MINUTE
 1. Right click on the ground: walk. Twice: run. Running is loud.
@@ -52,7 +50,9 @@ F1               your person. Again: the camera follows them
 Space            the time stands still, and you can look around and give orders. Only when you play alone
 W A S D          move the camera, also with the middle mouse button. Q, E: turn it. Wheel: nearer, farther
 Z, H             quiet: slow, and hardly anybody hears you. Stay where you are
-1 to 6, B        your pockets, your backpack. Left click uses a thing, right click moves it over
+1 to 6, B        your pockets, everything you carry. Left click uses a thing, right click moves it over
+I, O, L          what you are good at. The goals. Your torch
+U                your people, if you lead any
 K                all orders with their keys
 Esc              a break, the game's own menu. Saving is in the bar above it. "Continue" on the Scenarios page goes on
 Defilade's own keys rest until the scenario is over. Please leave F7 alone, it was never tried in here.
@@ -65,7 +65,8 @@ WHAT ISN'T THERE YET
 All sounds come from the game itself, and nobody has listened to all of them. Some won't fit yet. Short arcs
 around your person show where a noise came from.
 The closing screen says "Men they lost: 0". It means soldiers, the infected are counted in the line above it.
-Only this one street is in Defilade so far. The other scenes are in the Yard, the program without Defilade.
+"The Safehouse" stands in the list, too: people to hire, trading, and the way on into the street. It ran only in our own tests,
+never in the real Defilade. Begin with Cooper Street. The other scenes are in the Yard, the program without Defilade.
 
 YOUR SAVED WAR
 stays as it is. The Scenario Box copies it before a scenario begins and compares it afterwards. The game's own files are

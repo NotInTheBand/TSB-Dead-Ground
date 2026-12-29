@@ -6,11 +6,11 @@ A cooperative survival scenario for one to four players, for the Steam game Defi
 
 What ran in Defilade itself (0.1.277, December 2026):
 
-- *Cooper Street*: an earlier version was played by a person to its end, on Normal, without a crash. A later one was played through by a script, in a separate copy of the game, without a crash.
+- *Cooper Street*: an earlier version was played by a person to its end, on Normal, without a crash. The version of 29 December, with the drawn pictures, was won on Easy by a script in a separate copy of the game, without a crash. Two small mends after it (the closing screen counts the pistol, a name on the small map) haven't run there.
 - *The first night* (`first_night`), the first map: an earlier version was played through once by a script in that copy, without a crash.
 - A small field with ten infected (*Try yard*), by a script.
 
-**The version here is newer and joins the work of several people. It hasn't run in Defilade yet,** only in the Yard and in a made-up stand-in for the game. The large land (*siberia*) and playing together have never been tried in Defilade either.
+**The version here is a little newer than that.** Those two mends and quicker looks for hired men ran only in the Yard and in a made-up stand-in for the game. The large land (*siberia*) and playing together have never been tried in Defilade either.
 
 You lead one person, seen from above. You see only what this person looks at. Everything else stays as you last saw it, in shade, your friends included. Everything useful costs you sight or silence.
 
