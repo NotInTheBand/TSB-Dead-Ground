@@ -13,6 +13,8 @@ import sys
 import tempfile
 import zipfile
 
+from lean import lean
+
 HERE = pathlib.Path(__file__).resolve().parent.parent
 GODOT = sys.argv[1] if len(sys.argv) > 1 else "godot"
 NEEDED = ["lib.gd", "rules/world.gd", "data", "screen/screen.gd", "body_yard/ground.gd", "body_yard/yard.tscn"]
@@ -38,6 +40,10 @@ def main():
         for p in (work / "dead_ground" / "art").rglob("*"):
             if p.suffix in (".svg", ".png", ".woff2", ".glb"):
                 p.with_name(p.name + ".import").write_text('[remap]\n\nimporter="keep"\n')
+        models = {str(p): p.read_bytes() for p in (work / "dead_ground" / "art").rglob("*") if p.name.endswith((".glb", ".gz"))}
+        lean(models)
+        for p, b in models.items():
+            pathlib.Path(p).write_bytes(b)
         (work / "build").mkdir()
         godot(work, "--import")
         licences = godot(work, "--no-header", "--script", "dev/licences.gd")

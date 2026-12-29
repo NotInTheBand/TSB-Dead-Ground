@@ -1,5 +1,5 @@
 extends RefCounted
-## Jobs around a safehouse, and the rubles that all players share. Nobody has to do any of them: a job is only known once
+## Jobs around a safehouse. What one pays is shared by all players evenly, whoever did it (rules/purse.gd). Nobody has to do any of them: a job is only known once
 ## somebody has told a player of it, it can be left at any moment, and nothing waits for it.
 ## Knows no window, no game and no network. `w` is the world, see tests/people/world.gd for what is asked of it.
 
@@ -13,7 +13,7 @@ var folk := {}  ## "west", "ru" -> who stands around, for lines that anybody of 
 var jobs := {}
 ## Everything that has to be remembered, as plain data.
 ## jobs: id -> {is: "told" | "open" | "done" | "lost", step, who: heroes at it, ...what the step keeps}
-var m := {"rubles": 0, "earned": 0, "jobs": {}, "hands": {}, "busy": {}, "done": 0}
+var m := {"jobs": {}, "hands": {}, "busy": {}, "done": 0}
 
 
 ## `talks` has the words by name, so that a job only has to say which.
@@ -42,7 +42,7 @@ func problems() -> Array:
 		var job: Dictionary = jobs[id]
 		if not w.has_place(str(job.get("place", ""))):
 			found.append("%s: no place %s" % [id, job.get("place")])
-		if float(job.get("pay", 0)) <= 0:
+		if float(job.get("pay", 0)) <= 0 or job.get("money", "rub") not in w.purse.KINDS:
 			found.append("%s: no pay" % id)
 		if job.get("steps", []).is_empty():
 			found.append("%s: no steps" % id)
@@ -60,21 +60,13 @@ func problems() -> Array:
 	return found
 
 
-## Rubles that somebody finds or is given. They belong to all.
-func found(rubles: int, hero := "") -> void:
-	if rubles <= 0:
+## Money for all: the same for everybody, and what can't be shared goes to the host first.
+func earn(so_much: int, kind := "rub", from := "") -> void:
+	if so_much <= 0:
 		return
-	m.rubles += rubles
-	m.earned += rubles
-	w.tell("rubles", {"more": rubles, "now": m.rubles, "by": hero})
-
-
-func pay(rubles: int) -> bool:
-	if rubles < 0 or rubles > int(m.rubles):
-		return false
-	m.rubles -= rubles
-	w.tell("rubles", {"more": -rubles, "now": m.rubles, "by": ""})
-	return true
+	var each: Dictionary = w.purse.shares(so_much, [w.host()] + w.heroes().filter(func(h): return h != w.host()))
+	for hero in each:
+		w.money(hero, kind, each[hero], "job", from)
 
 
 ## What this hero can do right here, for the commands on the card and beside the thing itself.
@@ -98,9 +90,9 @@ func offers(hero: String) -> Array:
 			continue
 		if hero not in is_now.who:
 			if giver_near:
-				out.append({"do": "take", "job": id, "pay": job.pay})
+				out.append({"do": "take", "job": id, "pay": job.pay, "money": job.get("money", "rub")})
 			elif state == "open" and _can_help(is_now, _step(id), at):
-				out.append({"do": "take", "job": id, "pay": job.pay})
+				out.append({"do": "take", "job": id, "pay": job.pay, "money": job.get("money", "rub")})
 			continue
 		out.append_array(_at_step(hero, id, is_now, at))
 	return out
@@ -464,7 +456,7 @@ func _next(id: String) -> void:
 		now.times = int(now.get("times", 0)) + 1
 		m.done += 1
 		_say(jobs[id].get("done", []))
-		found(int(jobs[id].pay) + int(now.get("extra", 0)), now.who[0] if not now.who.is_empty() else "")
+		earn(int(jobs[id].pay) + int(now.get("extra", 0)), jobs[id].get("money", "rub"), id)
 		w.tell("job", {"job": id, "is": "done", "by": now.who.duplicate(), "chosen": now.get("chosen", "")})
 		return
 	var step := _step(id)

@@ -1,0 +1,23 @@
+{
+ "id": "try_people",
+ "name": "Try people",
+ "size": [-40, -40, 40, 40],
+ "light": {"hour": 1, "dark": 0.6, "night": true},
+ "lights": [{"id": "lamp_west", "kind": "lamp", "at": [-9, 20], "high": 4.6, "reach": 13, "from": "town"}, {"id": "lamp_east", "kind": "lamp", "at": [11, 4], "high": 4.6, "reach": 13, "from": "town"}, {"id": "fire", "kind": "fire", "at": [14, 26], "high": 0.4, "reach": 7}],
+ "start": [[0, 32, -1.571], [3, 32, -1.571], [-3, 32, -1.571], [6, 32, -1.571]],
+ "ground": [{"kind": "grass", "rect": [-40, -40, 80, 80]}],
+ "walls": [],
+ "windows": [],
+ "buildings": [],
+ "doors": [],
+ "props": [],
+ "spots": [{"id": "crate", "kind": "search", "at": [3, 27], "label": "Crate", "seconds": 2, "for_each_two": false, "holds": [{"thing": "spade", "count": 1}, {"thing": "pistol", "count": 1}, {"thing": "pistol_rounds", "count": 32}, {"thing": "dressing", "count": 2}, {"thing": "torch", "count": 1}]}],
+ "infected": [{"id": "walker_1", "kind": "stander", "at": [-15.5, -30.8], "facing": -0.65, "lying": false, "players": 1, "look": {"clothes": "soldier"}}, {"id": "walker_2", "kind": "stander", "at": [-10.7, -30.9], "facing": -0.62, "lying": false, "players": 1, "look": {"clothes": "soldier_east"}}, {"id": "walker_3", "kind": "stander", "at": [-4.2, -29.4], "facing": 1.67, "lying": false, "players": 1, "look": {"clothes": "sheepskin"}}, {"id": "walker_4", "kind": "stander", "at": [-0.6, -29.9], "facing": -1.4, "lying": true, "players": 1, "look": {"clothes": "coat_white"}}, {"id": "walker_5", "kind": "stander", "at": [4.3, -30.8], "facing": -1.79, "lying": false, "players": 1, "look": {"clothes": "work_blue"}}, {"id": "walker_6", "kind": "stander", "at": [10.9, -29.3], "facing": 1.93, "lying": false, "players": 1, "look": {"clothes": "work_yellow"}}, {"id": "walker_7", "kind": "stander", "at": [15.6, -30.6], "facing": -1.19, "lying": false, "players": 1, "look": {"clothes": "coat_green"}}, {"id": "walker_8", "kind": "stander", "at": [-14.7, -23.5], "facing": 2.23, "lying": false, "players": 1, "look": {"clothes": "coat_grey"}}, {"id": "walker_9", "kind": "stander", "at": [-9.2, -24.8], "facing": 0.67, "lying": false, "players": 1, "look": {"clothes": "coat_brown"}}, {"id": "walker_10", "kind": "stander", "at": [-4.7, -24.0], "facing": -2.02, "lying": true, "players": 1, "look": {"clothes": "coat_red"}}, {"id": "walker_11", "kind": "stander", "at": [-0.1, -24.8], "facing": 2.73, "lying": false, "players": 1, "look": {"clothes": "soldier"}}, {"id": "walker_12", "kind": "stander", "at": [5.7, -23.9], "facing": -1.26, "lying": false, "players": 1, "look": {"clothes": "soldier_east"}}, {"id": "walker_13", "kind": "stander", "at": [10.8, -23.9], "facing": 2.4, "lying": false, "players": 1, "look": {"clothes": "sheepskin"}}, {"id": "walker_14", "kind": "stander", "at": [15.7, -24.0], "facing": -0.54, "lying": false, "players": 1, "look": {"clothes": "coat_white"}}],
+ "roads": {"points": {"north_a": [-22, -40], "mid_a": [-22, 0], "south_a": [-22, 40], "north_b": [22, -40], "mid_b": [22, 0], "south_b": [22, 40]}, "ways": [{"from": "north_a", "to": "mid_a", "speed": 8}, {"from": "mid_a", "to": "south_a", "speed": 8}, {"from": "north_b", "to": "mid_b", "speed": 8}, {"from": "mid_b", "to": "south_b", "speed": 8}, {"from": "mid_a", "to": "mid_b", "speed": 8}], "in": ["north_a", "south_b"], "out": ["south_a", "north_b"], "flee": "south_a", "gate": {"point": "south_a", "every": [1.8, 3.0]}, "moving": 4, "every": [1.0, 3.0], "follow": 4, "stops": [], "parking": [], "lines": []},
+ "town": {"tension": 0, "keep": 0, "places": {"field": [[-9, 20], [-8, 20], [8, 18], [9, 18], [-4, 12], [-3, 12.4], [10, 26], [10.8, 26.5]], "corners": [[-14, 24], [14, 10], [-14, 8], [14, 30], [0, 6]]}, "homes": [], "queues": [], "away": [[-14, 39], [14, 39]], "days": {"talks": [{"do": "walk", "at": "corners"}, {"do": "talk", "at": "field", "seconds": [8, 20]}], "strolls": [{"do": "walk", "at": "corners"}, {"do": "stand", "at": "corners", "seconds": [2, 6]}]}},
+ "people": [{"count": 10, "day": "talks"}, {"count": 9, "day": "strolls"}, {"id": "zakhar", "name": "Zakhar", "at": [4, 24], "facing": 1.571, "day": []}],
+ "cars": [{"id": "beige_car", "kind": "small_car", "at": [-6, 26], "facing": 0.4, "look": {"paint": "#c8b88f"}, "players": true, "fuel": 20}, {"id": "old_van", "kind": "van", "at": [12, 22], "facing": 2.0, "players": true}, {"id": "wreck", "kind": "estate", "at": [-12, 14], "facing": 1.2, "state": "burnt"}],
+ "places": {"yard": {"rect": [-40, -40, 80, 80], "name": "The field"}},
+ "tide": {"budget": 0},
+ "course": []
+}

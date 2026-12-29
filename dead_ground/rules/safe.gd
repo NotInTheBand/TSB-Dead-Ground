@@ -119,7 +119,7 @@ static func _bring_back(w, x: Dictionary) -> void:
 			continue
 		n += 1
 		var at: Vector2 = w.body.nearest(w.on_their_feet()[0].at, x.at + Vector2.from_angle(n * 1.6) * 1.6)
-		# every second thing stays where they fell
+		# every second thing in the pockets stays where they fell. The backpack comes along as it is
 		var odd := false
 		for k in h.bag.size():
 			if not h.bag[k].is_empty():
@@ -161,6 +161,8 @@ static func back(w) -> void:
 	w.s = w.saved.duplicate(true)
 	w.s.next = keep_next
 	w.forget_acts()
+	if w.places:
+		w.places.settle(w, w.s)
 	for id in w.s.doors:
 		w.body.door(id, w.s.doors[id].open)
 	for h in w.s.heroes.values():

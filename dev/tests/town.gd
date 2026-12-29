@@ -39,6 +39,8 @@ func _outbreak(kit) -> void:
 	var took := 0
 	var ticks := 0
 	var most_infected := 0
+	var was := 0
+	var gone := 0
 	for k in 20 * 300:
 		w.body.tick(0.05)
 		w.tick(0.05)
@@ -57,7 +59,10 @@ func _outbreak(kit) -> void:
 				shown[v.seen[id].kind] = true
 			if k == 100:
 				kit.ok("a view is plain data", JSON.parse_string(JSON.stringify(v)) is Dictionary)
-		most_infected = maxi(most_infected, w.s.infected.size())
+		# the player may fall and begin again, and then those who came meanwhile aren't there any more
+		gone += maxi(0, was - w.s.infected.size())
+		was = w.s.infected.size()
+		most_infected = maxi(most_infected, was + gone)
 	kit.ok("the view shows people and cars (%s)" % [shown.keys()], shown.has("person") and shown.has("car"))
 	kit.ok("somebody says something (%d)" % says, says > 5)
 	kit.ok("townspeople are bitten (%d) and get up (%d)" % [town.people.count.bitten, town.people.count.risen], town.people.count.bitten > 0 and town.people.count.risen > 0)

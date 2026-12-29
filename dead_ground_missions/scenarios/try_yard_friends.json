@@ -1,0 +1,232 @@
+{
+	"format": 1,
+	"version": "0.1",
+	"difficulty": "none",
+	"title": "@friends.title",
+	"about": "@friends.about",
+	"minutes": 3,
+	"tried_with": [],
+	"needs": [],
+	"note": "The same field for up to four people, each with one person of their own. The soldiers of roles that nobody has wait out of sight. The roles here are named in \"with_mods\", so that Dead Ground knows who is the medic.",
+	"map": {
+		"code": "W3-0C7T-R0H0W2-F-3PWJI",
+		"game": "0.1.261"
+	},
+	"sides": {
+		"west": {
+			"led_by": "players"
+		},
+		"east": {
+			"led_by": "story"
+		}
+	},
+	"seats": {
+		"medic": {
+			"side": "west",
+			"name": "@friends.medic"
+		},
+		"driver": {
+			"side": "west",
+			"name": "@friends.driver"
+		},
+		"scout": {
+			"side": "west",
+			"name": "@friends.scout"
+		},
+		"signaller": {
+			"side": "west",
+			"name": "@friends.signaller"
+		}
+	},
+	"unit_types": {
+		"clothes_1": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 1
+		},
+		"clothes_2": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 2
+		},
+		"clothes_3": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 3
+		},
+		"clothes_4": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 4
+		},
+		"clothes_5": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 5
+		}
+	},
+	"places": {
+		"yard": {
+			"at": [
+				42,
+				-368
+			],
+			"radius": 40
+		},
+		"start": {
+			"at": [
+				42,
+				-336
+			],
+			"radius": 2
+		},
+		"elsewhere": {
+			"at": [
+				42,
+				-560
+			],
+			"radius": 20
+		},
+		"start_2": {
+			"at": [
+				45,
+				-336
+			],
+			"radius": 2
+		},
+		"start_3": {
+			"at": [
+				39,
+				-336
+			],
+			"radius": 2
+		},
+		"start_4": {
+			"at": [
+				48,
+				-336
+			],
+			"radius": 2
+		}
+	},
+	"groups": {
+		"hero_medic": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start",
+			"seat": "medic",
+			"owner": "player"
+		},
+		"hero_driver": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_2",
+			"seat": "driver",
+			"owner": "player"
+		},
+		"hero_scout": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_3",
+			"seat": "scout",
+			"owner": "player"
+		},
+		"hero_signaller": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_4",
+			"seat": "signaller",
+			"owner": "player"
+		},
+		"infected": {
+			"side": "east",
+			"units": [
+				"clothes_1:2",
+				"clothes_2:2",
+				"clothes_3:2",
+				"clothes_4:2",
+				"clothes_5:2",
+				"clothes_1:1",
+				"clothes_2:1",
+				"clothes_3:1",
+				"clothes_4:1"
+			],
+			"at": "elsewhere",
+			"owner": "story"
+		}
+	},
+	"values": {
+		"dead_ground_done": {
+			"type": "switch",
+			"start": false
+		},
+		"dead_ground_runs": {
+			"type": "switch",
+			"start": false
+		}
+	},
+	"ends_by": "events",
+	"wiped_out": "goes_on",
+	"events": {
+		"through": {
+			"when": {
+				"value": "dead_ground_done",
+				"equals": true
+			},
+			"do": [
+				{
+					"end": "won",
+					"why": "@try.done"
+				}
+			]
+		},
+		"missing": {
+			"when": {
+				"all": [
+					{
+						"after": "0:05"
+					},
+					{
+						"value": "dead_ground_runs",
+						"equals": false
+					}
+				]
+			},
+			"do": [
+				{
+					"end": "lost",
+					"why": "@try.missing"
+				}
+			]
+		}
+	},
+	"with_mods": {
+		"dead_ground": {
+			"scene": "try_yard",
+			"at": "yard",
+			"heroes": {
+				"medic": "hero_medic",
+				"driver": "hero_driver",
+				"scout": "hero_scout",
+				"signaller": "hero_signaller"
+			},
+			"infected": "infected",
+			"level": "easy",
+			"roles": {
+				"medic": "medic",
+				"driver": "driver",
+				"scout": "scout",
+				"signaller": "signaller"
+			}
+		}
+	},
+	"saved_as": "notes"
+}

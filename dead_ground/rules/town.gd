@@ -10,6 +10,11 @@ const HEAR := ["engine"]         # too many for the players' news. They see and 
 var Shape
 var people
 var traffic
+var _doors := []             # those near a player's car, see _doors_near
+var _doors_at := Vector2.INF
+var _doors_n := 0
+var _doors_of = null
+var dwellers                     # only on a land with cities
 
 var _w
 var _parts := {}
@@ -20,6 +25,7 @@ var _ids: Array = []
 var _holds := {}                 # person -> the infected that holds them
 var _coming := {}                # player -> {"car", "how"}: on the way to a car
 var _stood := {}                 # player -> {car: Vector2}: where they last saw one that they could take
+var _rides := {}                 # townsperson -> {"car", "to", "day"}: on the way into a player's car, or with "to" out of it once it stands
 var _stands := {}                # player at the wheel -> seconds that they want to drive and can't
 var _copy := {}
 var _kept                        # the world's copy at the last safe place, to notice a new one
@@ -35,6 +41,12 @@ func setup(w, seed_: int, kept := {}) -> void:
 		"infected": func(): return _infected,
 		"heroes": func(): return _heroes,
 		"rise": _rise,
+		"havens": func() -> Array:
+			var out := []
+			for g in _w.guests:
+				if g.has_method("havens"):
+					out.append_array(g.havens())
+			return out,
 		"say": _say,
 		"struck": _struck,
 		"dragged": _dragged,
@@ -43,12 +55,17 @@ func setup(w, seed_: int, kept := {}) -> void:
 	_look()
 	people = w.lib.of("rules/people").new()
 	people.setup(w.lib, _parts, w.scene, seed_, kept)
+	if w.scene.get("land", {}).has("cities"):
+		dwellers = w.lib.of("rules/dwellers").new()
+		dwellers.setup(w, people)
 	traffic = w.lib.of("rules/traffic").new()
 	traffic.setup(w.lib, _parts, w.scene, seed_)
 	w.guests.append(self)
 	_kept = w.saved
 	_state = w.s
-	_copy = {"people": people.save(), "traffic": traffic.save()}
+	if dwellers:
+		dwellers.all_at_once()
+	_copy = _copy_now()
 	_gather()
 
 
@@ -59,6 +76,14 @@ func close() -> void:
 	people._parts = {}
 	traffic._parts = {}
 	traffic._people = null
+	if dwellers:
+		dwellers._people = null
+		dwellers._w = null
+		people.dwellers = null
+		dwellers = null
+	if traffic._far_ones != null:
+		traffic._far_ones.close()
+		traffic._far_ones = null
 	people = null
 	traffic = null
 	_w = null
@@ -71,18 +96,28 @@ func tick(w, dt: float) -> void:
 		_back()
 	elif not is_same(w.saved, _kept):
 		_kept = w.saved
-		_copy = {"people": people.save(), "traffic": traffic.save()}
+		_copy = _copy_now()
 	if w.turn % 4 == 0:
 		_look()
 	_hold_on()
+	if dwellers:
+		dwellers.tick()
 	people.tick(dt)
 	traffic.tick(dt)
 	_break_through()
 	_ride()
 	_say_what_stops(dt)
 	if w.turn % 4 == 0:
+		_ride_along()
 		_remember_cars()
 		_gather()
+
+
+func _copy_now() -> Dictionary:
+	var out := {"people": people.save(), "traffic": traffic.save(), "rides": _rides.duplicate(true)}
+	if dwellers:
+		out.dwellers = dwellers.save()
+	return out
 
 
 ## A shut gate doesn't stop a player's car that has some way on it. The car isn't better for it.
@@ -91,11 +126,22 @@ func _break_through() -> void:
 		if not c.hero or absf(c.speed) < 2.0:
 			continue
 		var front: Vector2 = c.at + c.nose * (c.half if c.speed > 0.0 else -c.half)
-		for id in _w.s.doors:
+		for id in _doors_near(front):
 			var d: Dictionary = _w.s.doors[id]
 			if not d.open and d.from.distance_to(d.to) > c.wide * 2.0 and front.distance_to(Geometry2D.get_closest_point_to_segment(front, d.from, d.to)) < 1.0:
 				_w.doors.fall(_w, id)
 				traffic.hit(c.id, 12.0)
+
+
+## A large land has thousands of doors: only those within some 20 m of a place, looked up anew after a few metres.
+func _doors_near(at: Vector2) -> Array:
+	var all: Dictionary = _w.s.doors
+	if not is_same(_doors_of, all) or _doors_n != all.size() or _doors_at.distance_to(at) > 5.0:
+		_doors_of = all
+		_doors_n = all.size()
+		_doors_at = at
+		_doors = all.keys().filter(func(id): return all[id].from.distance_to(at) < 20.0)
+	return _doors.filter(func(id): return all.has(id))
 
 
 ## The world as people and drivers see it.
@@ -128,6 +174,9 @@ func _back() -> void:
 	_coming = {}
 	_stood = {}
 	_stands = {}
+	_rides = _copy.get("rides", {}).duplicate(true)
+	if dwellers:
+		dwellers.put_back(_copy.get("dwellers", {}))
 	people.put_back(_copy.people)
 	traffic.put_back(_copy.traffic)
 	for h in _w.s.heroes.values():
@@ -141,13 +190,20 @@ func _back() -> void:
 # ---------------------------------------------------------------- saving in the middle (rules/keeping.gd)
 
 func save() -> Dictionary:
-	return {"people": people.save(true), "traffic": traffic.save(true), "copy": _copy.duplicate(true), "holds": _holds.duplicate(), "coming": _coming.duplicate(true),
-		"infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true), "ids": _ids.duplicate()}
+	var out := {"people": people.save(true), "traffic": traffic.save(true), "copy": _copy.duplicate(true), "holds": _holds.duplicate(), "coming": _coming.duplicate(true), "rides": _rides.duplicate(true),
+		"infected": _infected.duplicate(true), "heroes": _heroes.duplicate(true), "prey": _prey.duplicate(true), "ids": _ids.duplicate(), "stood": _stood.duplicate(true)}
+	if dwellers:
+		out.dwellers = dwellers.save()
+	return out
 
 
 func unfit(from: Dictionary, _s: Dictionary) -> String:
 	var now := save()
+	now.erase("stood")		# saves from before December 29 don't have it
+	now.erase("dwellers")
 	var no: String = Shape.wrong(from, now, ["people", "traffic", "copy"])
+	if no == "" and now.keys().any(func(k): return from[k] == null):
+		no = "something is empty"
 	for one in [from, from.get("copy")]:
 		if no == "" and (not one is Dictionary or not one.get("people") is Dictionary or not one.get("traffic") is Dictionary):
 			no = "people or cars are missing"
@@ -155,8 +211,20 @@ func unfit(from: Dictionary, _s: Dictionary) -> String:
 			no = people.unfit(one.people, one == from)
 		if no == "":
 			no = traffic.unfit(one.traffic, one == from)
+		if no == "" and dwellers and one.has("dwellers"):
+			no = dwellers.unfit(one.dwellers)
+	if no == "":
+		no = Shape.full(from, {"holds": {}, "coming": {}, "infected": {}, "heroes": [], "prey": [], "ids": []})
+	for one in [] if no != "" else [[from.coming.values(), {"car": "", "how": ""}], [from.infected.values(), {"at": Vector2.ZERO, "up": true, "wild": true}],
+			[from.heroes, {"id": "", "at": Vector2.ZERO, "car": ""}], [from.prey, {"id": "", "at": Vector2.ZERO, "loud": 0.0}]]:
+		for x in one[0]:
+			if no == "":
+				no = Shape.full(x, one[1])
 	if no == "" and not from.ids.all(func(id): return id is String):
 		no = "somebody without a name"
+	var stood = from.get("stood", {})
+	if no == "" and not (stood is Dictionary and stood.size() <= 100 and stood.values().all(func(seen): return seen is Dictionary and seen.values().all(func(at): return at is Vector2 and Shape.sane(at)))):
+		no = "cars that were seen nowhere"
 	return no
 
 
@@ -165,15 +233,38 @@ func load(from: Dictionary, whole: bool) -> void:
 	_state = _w.s
 	_kept = _w.saved
 	_copy = from.copy
+	if dwellers:
+		dwellers.put_back(from.get("dwellers", {}))
 	people.put_back(from.people, whole)
 	traffic.put_back(from.traffic, whole)
 	_holds = from.holds if whole else {}
 	_coming = from.coming
-	_stood = {}
+	_rides = from.get("rides", {})
+	_stood = from.stood if whole and from.get("stood") is Dictionary else {}
 	_infected = from.infected
-	_heroes = from.heroes
+	_heroes = from.heroes.filter(func(h): return h is Dictionary and h.get("at") is Vector2 and h.get("car") is String and h.get("id") is String)
 	_prey = from.prey
 	_ids = from.ids
+	if not whole:
+		_sit_again(from.traffic.cars)
+
+
+## The cars were put there anew and are empty. Whoever sat in one sits there again, or else stands beside it.
+func _sit_again(were: Array) -> void:
+	for h in _w.s.heroes.values():
+		var id: String = h.get("car", "")
+		if id == "":
+			continue
+		var drove: bool = were.any(func(c): return c.id == id and c.driver == h.id)
+		if h.state == "up" and (traffic.board(h.id, id, "drive" if drove else "in") == ""):
+			if _w.body.has_method("seat"):
+				_w.body.seat(h.id, id, traffic.cars[id].at)
+			_w.act(h.id, "sit")
+			continue
+		h.car = ""
+		if traffic.cars.has(id):
+			h.at = traffic.door(id)
+			_w.body.put(h.id, "hero", h.at, h.facing, {"role": h.role})
 
 
 # ---------------------------------------------------------------- what the world asks
@@ -196,6 +287,8 @@ func shown(w, id: String) -> Dictionary:
 	if e.has("speed"):
 		e.speed = snappedf(e.speed, 0.1)
 		e.act = "stand"
+	if e.get("kind", "") == "car":
+		e.boot = w.s.heroes.values().any(func(h): return h.get("boot", "") == id)
 	return e
 
 
@@ -313,7 +406,9 @@ func wish(w, h: Dictionary, what: Dictionary):
 			return ""
 		# a click that says no more than "this car": put in what it lacks, or else take the wheel if it is free
 		var how := str(what.get("how", ""))
-		if not how in ["drive", "in", "fit"]:
+		if how == "boot" and not w.boots.is_there(w, c.id):
+			return "Not here"
+		if not how in ["drive", "in", "fit", "boot"]:
 			how = "fit" if c.needs != "" else ("drive" if c.driver == "" else "in")
 		if how == "fit":
 			if c.needs == "":
@@ -349,6 +444,11 @@ func wish(w, h: Dictionary, what: Dictionary):
 					return ""
 				"start":
 					return traffic.start(h.id)
+				"boot":
+					if not w.boots.is_near(w, h, inside):
+						return "It is moving too fast"
+					w.boots.opened(w, h, inside)
+					return ""
 				"lights":
 					if not drives:
 						return "You aren't at the wheel"
@@ -417,7 +517,7 @@ func _say_what_stops(dt: float) -> void:
 		var before: float = _stands.get(h.id, 0.0)
 		_stands[h.id] = before + dt
 		if before < 3.0 and before + dt >= 3.0:
-			_w.tell(h.id, {"kind": "no", "text": "Something is in the way. Wait, or click a way around"})
+			_w.tell(h.id, {"kind": "no", "text": "Something is in the way. Click a way around, or get out"})
 
 
 ## Those on the way to a car get in once they are there. Those in one are where it is.
@@ -436,11 +536,17 @@ func _ride() -> void:
 			if how == "fit":
 				_fit(h, c)
 				continue
+			if how == "boot":
+				var v: Dictionary = _w.boots.verb(_w, c.id)
+				_w.things._do(_w, h, "boot", v.label, v.seconds, c.id, h.at)
+				_w.noise.make(_w, "door", h.at, v.loud, h.id)
+				continue
 			var no: String = traffic.board(id, c.id, how)
 			if no != "":
 				_w.tell(id, {"kind": "no", "text": no})
 				continue
 			h["car"] = c.id
+			_w.boots.rides(_w, c.id)
 			if _w.body.has_method("seat"):
 				_w.body.seat(id, c.id, c.at)
 			_w.act(id, "sit")
@@ -465,6 +571,8 @@ func at_hand(_w2, h: Dictionary):
 			verbs.append(_verb("horn", "Horn", 0.0, traffic._d.loud.horn, true, ""))
 			if c.engine:
 				verbs.append(_verb("off", "Turn it off", 0.0, 0.0, true, ""))
+		if _w.boots.is_there(_w, inside) and h.boot == "":
+			verbs.append(_verb("boot", "Open the boot", 0.0, 0.0, absf(c.speed) < 2.0, "It is moving too fast"))
 		return {"target": inside, "label": traffic._d.kinds[c.kind].label, "verbs": verbs}
 	var best = null
 	var least := 2.2
@@ -478,13 +586,14 @@ func at_hand(_w2, h: Dictionary):
 	if best == null:
 		return null
 	var full: bool = best.riders.size() >= best.seats - 1
+	var boot: Array = [_w.boots.verb(_w, best.id)] if h.boot == "" else []
 	if best.needs != "":
 		return {"target": best.id, "label": traffic._d.kinds[best.kind].label, "verbs": [
 			_fit_verb(h, best),
-			_verb("in", "Get in", 0.5, 4.0, not full, "It is full")]}
+			_verb("in", "Get in", 0.5, 4.0, not full, "It is full")] + boot}
 	return {"target": best.id, "label": traffic._d.kinds[best.kind].label, "verbs": [
 		_verb("drive", "Drive", traffic.start_seconds(best.id), 0.0 if best.engine else traffic._d.loud.start, best.driver == "", "Somebody sits at the wheel"),
-		_verb("in", "Get in", 0.5, 4.0, not full, "It is full")]}
+		_verb("in", "Get in", 0.5, 4.0, not full, "It is full")] + boot}
 
 
 func _fit(h: Dictionary, c) -> void:
@@ -539,14 +648,42 @@ func me(_w2, h: Dictionary) -> Dictionary:
 	var out := {}
 	if c.mode == "starting" and c.driver == h.id:
 		out.doing = {"what": "start", "label": "Starting the engine", "share": snappedf(clampf(1.0 - (c.ready_at - traffic._time) / maxf(traffic.start_seconds(c.id), 0.1), 0.0, 1.0), 0.01), "target": c.id}
-	out.car = {"id": c.id, "kind": c.kind, "loud": c.engine, "name": traffic._d.kinds[c.kind].label, "drives": c.driver == h.id, "speed": snappedf(absf(c.speed), 0.1), "health": roundi(c.health),
+	out.car = {"id": c.id, "kind": c.kind, "loud": c.engine, "side": c.mode == "drive" and traffic.short_way.has(c.id), "name": traffic._d.kinds[c.kind].label, "drives": c.driver == h.id, "speed": snappedf(absf(c.speed), 0.1), "health": roundi(c.health),
 		"state": c.state, "engine": c.engine, "starting": c.mode == "starting", "fuel": c.fuel, "seats": seats, "sits": traffic._sits(c)}
 	return out
 
 
 # ---------------------------------------------------------------- the scene's course
 
+## Townspeople who ride with the players. They get in and out while the car stands.
+func _ride_along() -> void:
+	for id in _rides.keys():
+		var p = people.by_id.get(id)
+		var c = traffic.cars.get(_rides[id].car)
+		if p == null or c == null or c.state == "burnt" and p.state != "car":
+			_rides.erase(id)
+		elif _rides[id].has("to"):
+			if p.state != "car":
+				_rides.erase(id)
+			elif absf(c.speed) < 0.4:
+				var out: Dictionary = _rides[id]
+				_rides.erase(id)
+				people.out_of_car(id, traffic.get_out(id))
+				if out.to != null:
+					people.tell(id, {"day": out.day})
+					people.tell(id, {"walk": out.to})
+		elif p.state == "up" and absf(c.speed) < 0.4:
+			var door: Vector2 = traffic.door(c.id)
+			if p.at.distance_to(door) < 2.0 and traffic.board(id, c.id, "in", false) == "":
+				people._sit_down(p, c.id)
+				_rides.erase(id)
+			elif not p.goes or p.goal.distance_to(door) > 1.5:
+				people.tell(id, {"walk": _w.plain(door)})
+
+
 ## `do`: {"tell": id or "all", "what": {...}}, {"bring": n, "at", "day", "fear"}, {"flee": true}, {"car": id, "change": {...}},
+## {"joins": id, "car"}: gets into that car, {"gets_out": id, "to": place, "day"}: out of the car they are in, as soon as it stands,
+## {"drives": kind, "from", "to", "flash": true}: one more car on the roads, {"no_more_cars": true},
 ## {"silence": zone, "seconds"}, {"hush": true} ends every talk that goes on, such as the radio's
 func do(_w2, d: Dictionary, _who: String) -> bool:
 	if d.has("tell"):
@@ -555,6 +692,16 @@ func do(_w2, d: Dictionary, _who: String) -> bool:
 		people.bring(int(d.bring), d.at, d.get("day", "leave"), float(d.get("fear", 0.0)))
 	elif d.has("flee"):
 		traffic.flee()
+	elif d.has("joins"):
+		_rides[d.joins] = {"car": d.car}
+	elif d.has("gets_out"):
+		var car: String = traffic.sits_in(d.gets_out)
+		if car != "":
+			_rides[d.gets_out] = {"car": car, "to": d.get("to"), "day": d.get("day", "leave")}
+	elif d.has("drives"):
+		traffic.bring(d.drives, d.from, d.to, d.get("flash", false))
+	elif d.has("no_more_cars"):
+		traffic.shut = true
 	elif d.has("car"):
 		traffic.change(d.car, d.change)
 	elif d.has("silence"):
@@ -569,7 +716,7 @@ func do(_w2, d: Dictionary, _who: String) -> bool:
 
 
 ## `when`: "fled": true, "afraid": 0.0 to 1.0 (share of the town), "fate": [id, "infected" | "dead" | "away"], "in_car": id or "any",
-## "person_at": [id, [x, z], metres], "fitted": car (it lacks nothing any more), "runs": car (its engine does)
+## "rides": [id, whether they sit in a car or are on the way into one], "person_at": [id, [x, z], metres], "fitted": car (it lacks nothing any more), "runs": car (its engine does)
 func when(w, k: String, v):
 	match k:
 		"fled":
@@ -580,6 +727,8 @@ func when(w, k: String, v):
 			return people.fates.get(v[0], "") == v[1]
 		"person_at":
 			return people.by_id.has(v[0]) and people.by_id[v[0]].state == "up" and people.by_id[v[0]].at.distance_to(Vector2(v[1][0], v[1][1])) <= v[2]
+		"rides":
+			return (_rides.has(v[0]) or people.by_id.has(v[0]) and people.by_id[v[0]].state == "car") == v[1]
 		"fitted":
 			return traffic.cars.has(v) and traffic.cars[v].needs == ""
 		"runs":

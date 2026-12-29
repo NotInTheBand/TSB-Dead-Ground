@@ -22,6 +22,7 @@ class Body:
 	var offset := Vector2(40, -300)
 	var doors := {}
 	var houses := [["h", Rect2(10, 10, 6, 6)]]
+	var walls := [[Vector2(10, 10), Vector2(16, 10)]]
 	var men := {}
 	func ground(p: Vector2, above := 0.0) -> Vector3: return Vector3(p.x + offset.x, above, p.y + offset.y)
 	func flat(p: Vector3) -> Vector2: return Vector2(p.x, p.z) - offset

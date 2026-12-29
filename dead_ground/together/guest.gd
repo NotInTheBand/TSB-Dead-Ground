@@ -9,6 +9,7 @@ extends RefCounted
 ##   stage                             # "" | "room" | "match" | "over" (see `why`)
 ##   signal begins(scene, players)     # load it, give `ground` if there is one, then call loaded()
 ##   seat(role, ready)   leave()
+##   window(screen)                    # with every new view: the map it has seen goes into the save, and comes back from it
 ##
 ## Others are shown LATE seconds behind, evenly between two views, so that a lost packet isn't seen. Their own person can't
 ## wait that long: `ground` walks it at once, as the rules will, and what the host says pulls it right softly.
@@ -17,7 +18,9 @@ signal begins(scene: String, players: Array)
 signal changed				# the room
 
 const LATE := 0.15
+const LATE_HERE := 0.05		# the same for the host's own window: nothing gets lost on the way
 const VIEWS := 40
+const PART_EVERY := 20.0	# seconds
 const ORDERS := ["go", "attack", "use", "help", "hold", "pocket", "ability"]
 
 var send: Callable
@@ -30,7 +33,9 @@ var players: Array = []		# who plays now: {"id", "name", "role"}
 var ground = null			# optional: the place, as docs/BODY.md, "Body", says it
 var over := {}
 var time := 0.0				# of the scene, as shown now
+var both_know := {}			# as in host.gd
 var made_up: Array = []		# scenes that aren't files, for tests
+var late := LATE
 var quiet := 0.0			# seconds without a word from the host
 var told := {"packets": 0, "bytes": 0, "views": 0, "wholes": 0, "asked": 0, "far": 0.0, "snaps": 0}
 
@@ -55,8 +60,14 @@ var _last := 0				# number of the newest
 var _news: Array = []		# [{"time", "news"}]
 var _told_at_once: Array = []
 var _clock := 0.0			# ours
+var _part					# together/window_part.gd
+var _window = null
+var _part_told := PackedByteArray()
+var _part_in := 0.0
+var _part_back := {}
 var _ahead: Array = []		# how much the host's time was ahead of our clock, for each of the last views
 var _play := -1.0
+var _look_stays := false				# a look that goes on until the next order
 var _look = null
 var _look_n := 0
 var _look_told := 0
@@ -88,6 +99,7 @@ func setup(lib, name_: String, role: String, mark_at := "") -> void:
 	_wire_scene = lib.of("together/wire").new()
 	_shape = lib.of("together/shape")
 	_shape.learn(lib)
+	_part = lib.of("together/window_part")
 	_hero = lib.of("rules/hero")
 	_numbers = lib.json("data/numbers")
 	_like_w = {"numbers": _numbers, "things": lib.of("rules/things"), "hold": true, "level": "hard"}
@@ -113,6 +125,7 @@ func seat(role: String, ready: bool) -> void:
 
 func leave() -> void:
 	if stage in ["room", "match"]:
+		_hand_in_now()
 		_raw(_head("Q"), true)
 	_end("You have left.")
 
@@ -131,7 +144,8 @@ func gone() -> void:
 
 func loaded(scene: Dictionary) -> void:
 	_scene = scene
-	_wire_scene.know([scene, _lib.json("data/scenes/%s.words" % scene.id)])
+	var places = _lib.of("rules/places")
+	_wire_scene.know(places.files(_lib, places.as_written(_lib, both_know if not both_know.is_empty() else scene)))
 	_loaded = true
 	_kept = {}
 	_views = []
@@ -143,6 +157,11 @@ func loaded(scene: Dictionary) -> void:
 	_play = -1.0
 	_answered = 0
 	_look = null
+	_window = null
+	_part_told = PackedByteArray()
+	_part_in = PART_EVERY
+	_part_back = {}
+	_look_stays = false
 	_wishes = 0
 	_guess = {}
 	_trail = []
@@ -213,9 +232,36 @@ func came(bytes: PackedByteArray) -> void:
 		"v":
 			if _loaded and bytes.size() > 10 and bytes[1] == _round:
 				_view_came(bytes)
+		"k":
+			if _loaded and bytes.size() > 2 and bytes[1] == _round:
+				_part_back = _part.from_bytes(bytes.slice(2))
 		"e":
 			if _loaded and bytes.size() > 2 and bytes[1] == _round:
 				_news_came(_wire_scene.read(bytes, 2))
+
+
+## With every new view, for whoever shows it. `screen` (screen/screen.gd) gets back what this window, or the one before it, handed
+## in earlier, and every PART_EVERY seconds the host gets what it wants in the save, if that has changed (window_part.gd).
+func window(screen) -> void:
+	_window = weakref(screen)
+	if not _part_back.is_empty():
+		screen.take_kept(_part_back)
+		_part_back = {}
+	if _part_in <= 0.0:
+		_hand_in_now()
+
+
+func _hand_in_now() -> void:
+	_part_in = PART_EVERY
+	var screen = _window.get_ref() if _window != null else null
+	if stage != "match" or not _loaded or screen == null:
+		return
+	var bytes: PackedByteArray = _part.to_bytes(screen.kept())
+	if bytes == _part_told:
+		return
+	_part_told = bytes
+	for piece in _part.pieces(bytes):
+		_raw(_head("K") + PackedByteArray([_round]) + piece, true)
 
 
 func _is_scene(n: String) -> bool:
@@ -315,6 +361,7 @@ func tick(dt: float) -> void:
 			_answer(_last)
 	elif _answer_in < -1.0:
 		_answer(_last)				# also says that we are still here
+	_part_in -= dt
 	if _views.is_empty():
 		return
 	_move_clock(dt)
@@ -323,7 +370,7 @@ func tick(dt: float) -> void:
 
 ## Runs a little faster or slower instead of jumping. The packet that came quickest says how late the host's time is.
 func _move_clock(dt: float) -> void:
-	var to: float = _clock + _ahead.max() - LATE
+	var to: float = _clock + _ahead.max() - late
 	if _play < 0.0 or absf(to - _play) > 1.0:
 		_play = to
 	else:
@@ -344,7 +391,15 @@ func wish(_player: String, what: Dictionary) -> String:
 	if w.get("at") is Vector2:
 		w.at = [w.at.x, w.at.y]
 	var do := str(w.get("do", ""))
-	if do == "look" and not w.has("who"):
+	var mine: bool = not w.has("who") or me in str(w.who).split(",")
+	if do == "look" and mine and w.get("keep", false):
+		_h.look = Vector2(w.at[0], w.at[1])
+		_look_stays = true
+	elif do in ["go", "attack", "use", "help", "hold"] and mine and _look_stays:
+		_h.look = null
+		_look_stays = false
+	if do == "look" and not w.has("who") and not w.get("keep", false):
+		_look_stays = false
 		_look = w.get("at")
 		_h.look = null if _look == null else Vector2(_look[0], _look[1])
 		_look_n += 1
@@ -471,7 +526,9 @@ func _walk(dt: float) -> void:
 		_h.moved = before.distance_to(_pos) / dt
 		_h.wounds = m.wounds
 		_h.bag = m.bag.map(func(b): return {} if b == null else b)
-		_h.weapon = m.weapon
+		_h.pack = {} if m.get("pack") == null else {"thing": m.pack.thing, "holds": m.pack.holds.map(func(b): return {} if b == null else b)}
+		_h.vest = {} if m.get("vest") == null else {"thing": m.vest.thing, "holds": m.vest.holds.map(func(b): return {} if b == null else b)}
+		_h.weapon = {} if m.weapon == null else m.weapon
 		_h.other = {} if m.other == null else m.other
 		_h.tired = "tired" in m.conditions and m.breath < _numbers.walk.breath_to_run_again
 		_h.overshoes = "overshoes" in m.conditions

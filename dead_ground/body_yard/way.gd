@@ -16,6 +16,7 @@ var _aim					# screen/edge.gd
 var _flag: Texture2D
 var _lib
 var _ring := PackedVector2Array()
+var look				# screen/look.gd: letters and their size, as in the bar
 var _font: Font
 
 
@@ -38,8 +39,9 @@ func take(view: Dictionary) -> void:
 			goal = {"id": g.id, "text": g.get("text", ""), "at": Vector2(at[0], at[1]), "on": float(g.get("on", 0.0))}		# the newest one counts
 
 
-## `room`: the part of the window in which the mark may be. `keep_off`: a plate in it that stays free.
-func frame(dt: float, camera: Camera3D, me: Vector2, room: Rect2, keep_off := Rect2()) -> void:
+## `room`: the part of the window in which the mark may be. `keep_off`: a plate in it that stays free. `beside`: the window
+## with what can be done here, which would lie on the mark.
+func frame(dt: float, camera: Camera3D, me: Vector2, room: Rect2, keep_off := Rect2(), beside := Rect2()) -> void:
 	spot = Vector2.INF
 	_ring = PackedVector2Array()
 	queue_redraw()
@@ -60,6 +62,10 @@ func frame(dt: float, camera: Camera3D, me: Vector2, room: Rect2, keep_off := Re
 		spot = _to_edge(inside, toward)
 	if keep_off.has_area() and keep_off.grow(30.0 * s).has_point(spot):
 		spot.y = keep_off.end.y + 34.0 * s
+	if beside.has_area() and not outside:
+		var sign_ := Rect2(spot - Vector2(17.0, 46.0) * s, Vector2(100.0, 48.0) * s)
+		if beside.intersects(sign_):
+			spot.y = beside.position.y - 6.0 * s if beside.position.y > 90.0 * s else beside.end.y + 50.0 * s
 	if not outside:
 		for i in 25:
 			var c := Vector2.from_angle(TAU * i / 24.0) * 0.9
@@ -91,8 +97,7 @@ func _draw() -> void:
 		return
 	var s := _scale()
 	if _ring.size() > 2:
-		draw_polyline(_ring, Color(DARK, 0.8), 7.0 * s, true)
-		draw_polyline(_ring, GOLD, 3.0 * s, true)
+		_lib.of("body_yard/kit").soft_line(self, _ring, GOLD, 3.0 * s)
 	var side := roundi(30.0 * s)
 	if _flag == null or _flag.get_width() != side:
 		var image := Image.new()
@@ -101,8 +106,10 @@ func _draw() -> void:
 	var at := (spot - Vector2(side / 2.0, side + 14.0 * s)).round()
 	if _flag != null:
 		draw_texture_rect(_flag, Rect2(at, Vector2(side, side)), false)
-	var text := "%d m" % roundi(far + goal.get("on", 0.0))
-	var big := int(17.0 * s)
+	var text := "%d m" % _lib.of("screen/talk").rounded(far + goal.get("on", 0.0))		# as the goal at the top says it
+	var big: int = int(17.0 * s) if look == null else maxi(16, look.m.small)
+	if look != null:
+		_font = look.bold
 	var to := at + Vector2(side + 6.0 * s, side * 0.5 + big * 0.36)
 	draw_string_outline(_font, to, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, int(6.0 * s), DARK)
 	draw_string(_font, to, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("#e9e7dc"))

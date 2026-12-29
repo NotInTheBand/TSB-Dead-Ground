@@ -2,11 +2,12 @@
 """Makes the vehicles small enough for the mod: python3 dev/vehicles.py <folder with the .glb files> [name ...]
 Needs numpy and Pillow. Writes dead_ground/art/vehicles/<name>.glb.gz: the same file, with the picture as a JPEG, numbers
 rounded, one mesh for all wheels, and for each part a second mesh "<part>_edge" from which the edge around a thing is
-drawn: closed, and without what is small."""
+drawn: closed, and without what is small. A boot that opens is cut in by boots.py."""
 import gzip, io, json, struct, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
+import boots
 
 FROM = Path(sys.argv[1])
 TO = Path(__file__).resolve().parent.parent / "dead_ground/art/vehicles"
@@ -100,7 +101,7 @@ def write(path, nodes, picture):
     wheel = None
     for name, at, turn, pos, nor, uv, tri in nodes:
         assert len(pos) < 65536
-        if name == "snow":
+        if name.startswith("snow"):
             pos = pos + np.array([0, 0.018, 0], np.float32)       # or the roof comes through where it is thin
         if name.startswith("wheel"):
             if name[-1] != "l":
@@ -113,7 +114,7 @@ def write(path, nodes, picture):
             both = wheel
         else:
             both = (mesh(name, pos, nor, uv, tri),)
-            if name != "snow":
+            if name not in ("snow", "snow_boot", "room"):        # nobody picks out a whole room
                 p, n, t = edge(pos, nor, tri, 0.9 if name == "body" else 0.3)
                 both += (mesh(name + "_edge", p, n, None, t),)
         for m, more in zip(both, ("", "_edge")):
@@ -143,6 +144,7 @@ for f in sorted(FROM.glob("*.glb")):
     if sys.argv[2:] and f.stem not in sys.argv[2:]:
         continue
     nodes, picture = read(f)
+    nodes = boots.cut(f.stem, nodes, picture)
     to = TO / (f.name + ".gz")
     big = write(to, nodes, picture)
     total += to.stat().st_size

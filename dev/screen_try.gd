@@ -80,6 +80,8 @@ func _pictures() -> void:
 
 
 func _enter(state: String) -> void:
+	screen.person_at = Vector2(box.size) * Vector2(0.37, 0.56)
+	screen.pack.open = false
 	for part in [screen.card, screen.pockets, screen.orders, screen.hints, screen.own]:
 		part.p.hovered = ""
 	screen.traits_open = false
@@ -93,11 +95,21 @@ func _enter(state: String) -> void:
 	screen.talk._last_goals = []
 	screen.fresh_thing.begin()
 	screen.fold_orders(state not in ["open", "order"])
+	screen.show_less(OS.get_cmdline_user_args().has("--less"))
 	screen.show_chosen(Views.chosen(state)[0], Views.chosen(state)[1])
+	if state == "trade_slip":
+		screen.show_view(Views.of("trade"))
+		screen.news([{"kind": "dealt", "with": "lapin"}])
 	var view: Dictionary = Views.of(state)
+	screen.real += 1.0                          # so that a crowd is counted anew
 	for i in 60:                                # the map fills with what is seen
 		screen.show_view(view)
 	match state:
+		"squad_pick":
+			screen.squad.picked = ["m1", "m5"]
+			screen.squad.p._hover("to.p4.3")
+		"squad_sheet": screen.squad.sheet = "m6"
+		"bag", "bag_bare": screen.pack.press()
 		"upgrade": screen.open_ways()
 		"pocket": screen.pockets.p._hover("pocket.1")
 		"order": screen.orders.p._hover("order.help")

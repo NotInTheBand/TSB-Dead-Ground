@@ -18,10 +18,10 @@ const WIDEST := deg_to_rad(80.0)
 const EDGE := 1.5			# the dark rim. Without it the marks vanish on snow
 const STEPS_EVERY := 2.0	# walking makes one faint ring in this time, not one for each step
 const KINDS := {
-	"step": "steps", "shot": "shot", "glass": "breaking", "break": "breaking", "crowbar": "breaking", "crash": "breaking",
+	"step": "steps", "shot": "shot", "glass": "breaking", "break": "breaking", "crowbar": "breaking", "crash": "breaking", "crack": "breaking", "ping": "breaking",
 	"door": "door", "doors": "door", "knock": "door", "beat": "door", "gate": "door",
 	"voice": "voice", "call": "voice", "say": "voice", "scream": "voice", "radio": "voice", "hiss": "voice",
-	"engine": "engine", "start": "engine", "horn": "engine", "alarm": "engine",
+	"engine": "engine", "start": "engine", "horn": "engine", "alarm": "engine", "bell": "engine",
 	"groan": "infected", "shuffle": "infected", "cloth": "infected", "grabbed": "infected",
 }
 

@@ -8,7 +8,8 @@ const SCALE := 1.2			# a little larger than life, or nobody finds them from 40 m
 const SKIN := Color("#b08f78")
 const DEAD_SKIN := Color("#77735f")
 const OLIVE := Color("#5b6244")
-const LONG := ["rifle", "machinegun"]		# held with both hands
+const HELD_AS := {"machine_gun": "machinegun"}		# what the rules call something else than its model
+const LONG := ["rifle", "machinegun", "rifle_sniper", "hunting_rifle", "carbine"]		# held with both hands
 const OLIVE_DARK := Color("#474d37")
 const BOOT := Color("#26231f")
 const CLOTHES := {		# coat or jacket, trousers, how long the coat is
@@ -24,7 +25,11 @@ const CLOTHES := {		# coat or jacket, trousers, how long the coat is
 }
 const FLOOR_ACTS := ["lie", "fall", "down", "crawl", "rise"]
 
+static var _shaders			# shaders.gd
+static var size := SCALE		# in a battle of Defilade they stand beside the game's own soldiers, as tall as those
 static var _made := {}		# meshes, shared by everybody who looks the same
+
+const FAINT := 0.4			# how much of the light an infected in sight has without the pointer
 
 var K
 var who := ""
@@ -38,6 +43,11 @@ var shaded := false			# a copy as last seen: it never moves
 var weapon := ""
 
 var _joints := {}
+var _aim_from := Quaternion.IDENTITY		# the back of somebody who aims, as the body has it
+var _laid := false			# the weapon lies in the snow
+var _slung := ""
+var _on_back: MeshInstance3D
+var _punches := 0
 var _want := {}
 var _parts: Array[MeshInstance3D] = []
 var _body: Node3D			# lies down as a whole
@@ -65,24 +75,43 @@ var _air := 0.0
 var _sheet: MeshInstance3D
 var _edge := Color.TRANSPARENT
 var _flash := 0.0
-var _hulls := []			# the edge: the same parts once more, a little larger
+var _fired := 9.0				# seconds since the last shot
+var _hulls := []			# the light around them: the same parts once more, a little larger
+var _glow: ShaderMaterial
+var _told := []				# colour and strength that it has
+var _behind: ShaderMaterial		# what shines through a wall, for whoever the player leads
+var _through := Color.TRANSPARENT
+var _much := 0.0			# how strong it is now
+var _faint := 0.0			# and how strong while nobody points at them (`aura`)
+var _faint_colour := Color.WHITE
+var _colour := Color.WHITE
 static var _flare: ShaderMaterial
-static var _edges := {}		# colour: paint
 static var _people			# people.gd, shared by all
 var _model: Node3D			# one of our people in place of the parts
 var _player: AnimationPlayer
 var _bones: Skeleton3D
 var _skin: MeshInstance3D
+var _near := []				# its full mesh and skin, while the simple one is on
 var _torch: MeshInstance3D
+var _lies := {}				# how this body lies on its back
 var _as := ""				# whose body
 var _clip := ""
 var _aim := 0.0				# how far the pistol is up
 var _aiming := {}
+var _gait := []				# of the dead: the clips for wandering, coming and hurrying
+var _lean := Vector3.ZERO	# and how they hold themselves, a little different for each
+var _before := ""			# the movement before this one
+var _blows := 0
+var _struck := -9.0			# when the last one was, by _time
+var _thrown := 1.0			# 1 backwards, -1 forwards: hit from behind
+var _spine := -1
+var _nape := -1
 var _lighting := {}
 
 
 func setup(lib, id: String, new_kind: String, new_look: Dictionary) -> void:
 	K = lib.of("body_yard/kit")
+	_shaders = lib.of("body_yard/shaders")
 	who = id
 	kind = new_kind
 	look = new_look
@@ -91,7 +120,7 @@ func setup(lib, id: String, new_kind: String, new_look: Dictionary) -> void:
 	_odd = (absi(hash(id)) % 1000) / 1000.0
 	_time = _odd * 20.0
 	_air = _odd * 3.0
-	scale = Vector3.ONE * SCALE * (0.96 + 0.08 * _odd)
+	scale = Vector3.ONE * size * (0.96 + 0.08 * _odd)
 	_make(lib)
 	if look.get("sheet", false):
 		_cover(lib)
@@ -103,7 +132,15 @@ func setup(lib, id: String, new_kind: String, new_look: Dictionary) -> void:
 func _wear(lib) -> bool:
 	_find_people(lib)
 	var body := body_of(kind, look, who)
-	_model = _people.person(body[0])
+	var pack: Dictionary = _people.worn(body[0], str(look.get("pack", "")))
+	_lies = _people.about.people.get(body[0], {}) if pack.is_empty() else pack
+	# a vest needs a free back, too. What was there hangs outside of it
+	var vest: Array = _people.vest(str(look.get("vest", "")))
+	var over: Dictionary = _people.over_vest(body[0], str(look.get("pack", ""))) if not vest.is_empty() else {}
+	if not over.is_empty():
+		_lies = over
+		pack = over
+	_model = _people.person(body[0] + ("" if pack.is_empty() else "_pack"))
 	if _model == null:
 		return false
 	_as = body[0]
@@ -116,11 +153,41 @@ func _wear(lib) -> bool:
 	_parts = [_skin]
 	_upper = [_skin]
 	_put_coat(body[1])
+	if dead:
+		_walk_as(absi(hash(who)))
 	for n in ["RightHand", "LeftHand", "Head", "Spine"]:
 		var on := BoneAttachment3D.new()
 		_bones.add_child(on)
 		on.bone_name = n
 		_joints[n] = on
+	for i in vest.size():
+		if i == 0 or str(look.get("pack", "")) != "":
+			var m := MeshInstance3D.new()
+			m.name = "Vest" if i == 0 else "VestStraps"
+			m.mesh = vest[i][0]
+			m.skin = vest[i][1]
+			m.custom_aabb = _skin.custom_aabb
+			_bones.add_child(m)
+			m.skeleton = NodePath("..")
+			K.put(m, "tint", Color.WHITE)
+			_parts.append(m)
+			_upper.append(m)
+	if not pack.is_empty():
+		var bone: int = _bones.find_bone(_people.packs.bone)
+		var back := BoneAttachment3D.new()
+		_bones.add_child(back)
+		back.bone_name = _people.packs.bone
+		for one in [[str(look.get("pack", "")) + "_worn", "at"], ["own_" + body[0].trim_suffix("_civil"), "own_at"]]:
+			var mesh: Mesh = _people.tool(one[0]) if pack.has(one[1]) else null
+			if mesh != null:
+				var at: Array = pack[one[1]]
+				var on := Node3D.new()
+				back.add_child(on)
+				on.transform = _bones.get_bone_global_rest(bone).affine_inverse() * Transform3D(Basis(), Vector3(at[0], at[1], at[2]))
+				_part(on, "back/" + one[0], func(_k): pass, mesh)
+	for i in _people.about.people[body[0]].get("drags", 0):
+		_part(self, "drags/%d" % i, _rag.bind(i))
+		_rags.append(_parts[-1])
 	_hand = Node3D.new()
 	_joints.RightHand.add_child(_hand)
 	_hand.transform = _people.grip("held")
@@ -131,11 +198,30 @@ func _wear(lib) -> bool:
 	return true
 
 
+## Which of the gaits is theirs. By the id, so that it is the same on every computer and after loading, and two who come one
+## after the other never walk alike.
+func _walk_as(n: int) -> void:
+	var all: Dictionary = _people.about.get("gaits", {})
+	if all.is_empty():
+		return
+	var may: Array = _people.about.people[_as].get("gaits", all.keys().filter(func(k): return not k.begins_with("old_")))
+	_gait = all["reach" if kind == "liar" else may[n % may.size()]]
+	_lean = Vector3(((n / 7) % 100) / 99.0 - 0.4, ((n / 11) % 100) / 99.0 - 0.5, ((n / 13) % 100) / 99.0 - 0.5) * Vector3(0.2, 0.16, 0.2)
+	_spine = _bones.find_bone("Spine")
+	_nape = _bones.find_bone("Head")
+
+
 static func _find_people(lib) -> void:
 	if _people == null:
 		_people = lib.of("body_yard/people").new()
 		if not _people.setup(lib):
 			_people.about = {"people": {}}
+
+
+## Before a place where the oldest walk: from now on `warm` makes them ready, too.
+static func far_south(lib) -> void:
+	_find_people(lib)
+	_people.far_south = true
 
 
 ## Reads one more kind of person from the disk, so that nobody has to be waited for when they come round a corner.
@@ -152,6 +238,21 @@ static func body_of(kind_: String, look_: Dictionary, id: String) -> Array:
 	if kind_ == "infected" or kind_.begins_with("stander") or kind_ == "liar":
 		if kind_ == "stander_helmet" or look_.get("kind", "") == "stander_helmet":
 			return ["helmet_infected", clear]
+		if look_.get("age", "") == "bound":		# the Bound: somebody nursed him, wrapped him up and tied him when he turned
+			return ["semyon_bound", clear]
+		if look_.get("age", "") == "wind":		# the Windward Side: ice on his right half, from days in the wind
+			return ["soldier_east_wind" if str(look_.get("clothes", "soldier")).begins_with("soldier") else "semyon_wind", clear]
+		if look_.get("age", "") == "old":		# the Frozen Coat: weeks out there, the coat a board of ice
+			match look_.get("clothes", "soldier"):
+				"soldier", "soldier_east":
+					return ["soldier_east_old", clear]
+				"sheepskin", "coat_white":
+					return ["semyon_old", clear]
+				"work_blue", "coat_green":
+					return ["towns_b_old", clear]
+				"coat_grey":
+					return ["towns_a_old", clear]
+			return [["man_old", "semyon_old"][n % 2], clear]
 		if look_.has("coat"):
 			return [["towns_a_infected", "nina_infected"][n % 2], clear] if str(look_.get("model", "")).begins_with("woman") else ["man_infected", Color(look_.coat)]
 		var c: String = look_.get("clothes", "soldier")
@@ -174,8 +275,8 @@ static func body_of(kind_: String, look_: Dictionary, id: String) -> Array:
 				return [["towns_a_infected", clear], ["man_infected", CLOTHES[c][0]]][n % 2]
 		return [["towns_c_infected", clear], ["man_infected", CLOTHES[c][0] if CLOTHES.has(c) else CLOTHES.coat_brown[0]]][n % 2]
 	if str(look_.get("role", "")) in ["driver", "signaller", "medic", "scout"]:
-		return [look_.role, clear]
-	if id in ["zakhar", "timur", "lyosha", "kostya", "polina", "nina", "semyon"]:
+		return [look_.role + ("_civil" if look_.get("wears", "") == "civil" else ""), clear]
+	if id in ["zakhar", "timur", "lyosha", "kostya", "polina", "nina", "semyon", "anatoly", "vera", "ivan"]:
 		return [id, clear]
 	if kind_ == "hero":
 		return ["driver", clear]
@@ -203,6 +304,11 @@ static func body_of(kind_: String, look_: Dictionary, id: String) -> Array:
 	return ["man", CLOTHES.get(look_.get("clothes", ""), CLOTHES.coat_brown)[0]]
 
 
+## What somebody carries on the body. If that changes, they need another figure.
+static func wears(look_: Dictionary) -> String:
+	return "%s %s" % [look_.get("pack", ""), look_.get("vest", "")]
+
+
 func _put_coat(c: Color) -> void:
 	K.put(_skin, "coat", Color(c, 1.0) if c.a > 0.5 else c)
 
@@ -221,24 +327,30 @@ func _clip_now() -> String:
 			"sit":
 				return "sit_dead"
 			"wander":
-				return "wander" if goes else own.get("stand", "stand")
+				return _goes_as(0) if goes else own.get("stand", "stand")
 			"come":
-				return own.get("come", "come")
+				return _goes_as(1)
 			"hurry", "run":
-				return "hurry"
+				return _goes_as(2)
 			"grab":
 				return "grab"
 			"blow":
 				return "grab"
 			"hit":
-				return "hit" if _since < 0.7 else (own.get("come", "come") if goes else own.get("stand", "stand"))
+				if _time - _struck > _since + 0.1 and _before != "grab" or _since > 1.6 and _before != "grab" and not goes:
+					return "beat"		# nobody struck them: they are at a door
+				if _since < 0.9:
+					if own.has("hit"):
+						return own.hit
+					return "hit_c" if _thrown < 0.0 else ["hit_b", "hit_d", "hit"][(absi(hash(who)) + _blows) % 3]
+				return _goes_as(1) if goes else own.get("stand", "stand")
 			"lie", "fall", "down":
 				return "fall"
 			"rise":
 				return "sit_rise" if look.get("sits", false) else "rise"
 			"crawl":
 				return "down_crawl"
-		return "sit_dead" if look.get("sits", false) and not goes else ("wander" if goes else own.get("stand", "stand"))
+		return "sit_dead" if look.get("sits", false) and not goes else (_goes_as(0) if goes else own.get("stand", "stand"))
 	match movement:
 		"grab", "grabbed", "struggle":
 			return "grabbed"
@@ -262,6 +374,29 @@ func _clip_now() -> String:
 		"talk", "knock":
 			if not goes:
 				return "call_out" if fmod(_time, 5.0) < 1.8 or movement == "knock" else "idle"
+		"punch":
+			if _since < 0.76:
+				return "punch" if _punches % 2 == 0 else "punch_b"
+			return "guard"
+		"reel":
+			return "reel" if _since < 1.1 else "guard"
+		"guard":
+			if not goes:
+				return "guard"
+		"held":
+			if not goes:
+				return "held_back"
+		"part":
+			return "hold_apart"
+	if not goes:				# what they tell others without a word
+		match movement:
+			"halt", "wave_off", "beckon", "hands_up":
+				return movement
+			"warn":
+				return "warn_rifle" if weapon in LONG else "halt"
+			"lower":
+				if weapon in LONG and _since < 1.45:
+					return "lower_rifle"
 	var soldier: bool = kind == "hero" or weapon != "" or str(look.get("clothes", "soldier")).begins_with("soldier")
 	if not goes:
 		return "idle_rifle" if weapon in LONG else "hero_idle" if soldier else "idle"
@@ -274,14 +409,28 @@ func _clip_now() -> String:
 	return "walk_rifle" if weapon in LONG else "hero_walk" if soldier else "walk"
 
 
+func _goes_as(how: int) -> String:
+	return _gait[how] if not _gait.is_empty() else ["wander", "come", "hurry"][how]
+
+
+## How fast a clip has to run for its feet to stay where they stand.
+func _keep_step(clip: String) -> float:
+	if _people.pace.get(clip, 0.0) <= 0.0 or movement == "grab":
+		return 1.0
+	return clampf(_speed / (_people.pace[clip] * scale.x * _model.scale.x), 0.15, 2.2)
+
+
 func _play(clip: String, fade: float) -> void:
 	if not _player.has_animation(clip):
 		clip = "idle"
 	var how := 1.0
 	if clip == _clip:
-		if _people.pace.get(clip, 0.0) > 0.0 and movement != "grab":
-			_player.speed_scale = clampf(_speed / (_people.pace[clip] * scale.x), 0.4, 2.2)
+		_player.speed_scale = _keep_step(clip) if _people.pace.get(clip, 0.0) > 0.0 else _player.speed_scale
 		return
+	# from one walk into the next the same leg stays in front
+	var share := _odd
+	if dead and _people.pace.get(_clip, 0.0) > 0.0:
+		share = _player.current_animation_position / maxf(_player.current_animation_length, 0.01)
 	_clip = clip
 	match clip:
 		"strike":
@@ -290,30 +439,31 @@ func _play(clip: String, fade: float) -> void:
 			how = 1.6 if movement == "fall" else 1.0
 		"rise", "sit_rise":
 			how = _player.get_animation(clip).length / (12.0 if look.get("sheet", false) else 2.2)
-	_player.speed_scale = 1.0
+	_player.speed_scale = _keep_step(clip) if dead else 1.0
 	_player.play(clip, fade, how)
 	if movement == "lie" and clip == "fall":		# has been lying there for long
 		_player.seek(_player.current_animation_length, true)
-	elif _player.get_animation(clip).loop_mode != Animation.LOOP_NONE and fade == 0.0:
-		_player.seek(_odd * _player.current_animation_length)
+	elif _player.get_animation(clip).loop_mode != Animation.LOOP_NONE and (fade == 0.0 or dead and _people.pace.get(clip, 0.0) > 0.0):
+		_player.seek(share * _player.current_animation_length)
 
 
 func _move_body(dt: float) -> void:
 	var clip := _clip_now()
-	if movement in ["shoot", "blow", "hit"] and _since == dt and _clip == clip and not _player.get_animation(clip).loop_mode:
+	if movement in ["shoot", "blow", "hit", "punch", "reel"] and _since == dt and _clip == clip and not _player.get_animation(clip).loop_mode:
 		_clip = ""		# once more
 		_player.stop(true)
-	_play(clip, 0.12 if movement in ["hit", "blow", "grabbed"] else 0.22)
+	_play(clip, 0.12 if movement in ["hit", "blow", "grabbed"] else 0.07 if movement in ["punch", "reel"] else 0.22)
 	_player.advance(dt)
 	var lying := movement in FLOOR_ACTS and not (_clip in ["get_up", "rise", "sit_rise"] and _since > 0.75)
 	_lay = lerpf(_lay, 1.0 if lying else 0.0, 1.0 - exp(-dt * (6.0 if lying else 2.5)))
-	var pack: Dictionary = _people.about.people[_as]
 	var on_back := _lay if _clip in ["down_lie", "get_up"] else 0.0
-	_model.rotation.x = deg_to_rad(float(pack.get("lie_tilt", 0.0))) * on_back
+	_model.rotation.x = deg_to_rad(float(_lies.get("lie_tilt", 0.0))) * on_back
 	# whoever lies has the middle of the body where the rules have the person, not the feet
 	var middle := _bones.get_bone_pose_position(_bones.find_bone("Hips")) * _model.scale.x
 	_model.position = Vector3(middle.x, 0.0, middle.z) * _lay
-	_model.position.y = float(pack.get("lie_tilt_lift", 0.0)) * on_back
+	_model.position.y = float(_lies.get("lie_tilt_lift", 0.0)) * on_back
+	if _spine >= 0 and _lay < 0.9 and not movement in ["sit", "grab"] and not look.get("sits", false):
+		_sway()
 	if dead or _lay > 0.1 or not _clip in ["hero_idle", "hero_walk", "hero_back", "hero_run", "hero_creep", "idle", "walk", "idle_rifle", "walk_rifle"]:
 		_aim = move_toward(_aim, 0.0, dt * 6.0)
 		return
@@ -325,23 +475,129 @@ func _move_body(dt: float) -> void:
 		var turned := Quaternion(Vector3.UP, -_side) * h
 		_bones.set_bone_pose_rotation(hips, turned)
 		_bones.set_bone_pose_rotation(back, turned.inverse() * h * _bones.get_bone_pose_rotation(back))
-	var aims := movement == "shoot" and _since < 1.2
+	var aims := movement == "aim" or movement == "shoot" and _since < 1.2 or _fired < 0.7
 	_aim = move_toward(_aim, 1.0 if aims else 0.0, dt * (12.0 if aims else 3.0))
 	if _aim > 0.0:
 		if _aiming.is_empty():
 			var most := []
 			for i in _bones.get_bone_count():
-				if not _bones.get_bone_name(i) in LEGS:
+				if not _bones.get_bone_name(i) in LEGS or _bones.get_bone_name(i) == "Hips":
 					most.append(_bones.get_bone_name(i))
 			_aiming = _people.pose("aim_rifle" if weapon in LONG else "aim_pistol", most)
+			_aim_from = _aiming.Hips * _aiming.Spine
+			_aiming.erase("Hips")
+		# the hips stay with the legs, so the back makes up for them, or the barrel would point past what he looks at
+		_aiming.Spine = _bones.get_bone_pose_rotation(_bones.find_bone("Hips")).inverse() * _aim_from
 		_blend(_aiming, _aim)
-		var kick := exp(-_since * 14.0) * 0.35 * _aim
+		var kick := exp(-minf(_since if movement == "shoot" else 9.0, _fired) * 14.0) * 0.35 * _aim
 		var arm := _bones.find_bone("Head")
 		_bones.set_bone_pose_rotation(arm, _bones.get_bone_pose_rotation(arm) * Quaternion(Vector3.RIGHT, -kick * 0.4))
 	if _torch != null and _torch.visible and _aim < 0.5 and not weapon in LONG:
 		if _lighting.is_empty():
 			_lighting = _people.pose("hold_torch", ARM_LEFT)
 		_blend(_lighting, 1.0 - _aim * 2.0)
+
+
+## How this one holds himself, and a blow that only shakes him while he walks on. The legs keep their step.
+func _sway() -> void:
+	var turn := _lean * (1.0 - _lay)
+	var since := _time - _struck
+	if since < 0.8 and movement != "hit":
+		var hard := minf(since / 0.07, 1.0) * exp(-maxf(since - 0.07, 0.0) * 5.5)
+		var side := 1.0 if _blows % 2 == 0 else -1.0
+		turn += Vector3(-0.55 * _thrown, 0.55 * side, 0.22 * side) * hard
+		_bones.set_bone_pose_rotation(_nape, _bones.get_bone_pose_rotation(_nape) * Quaternion.from_euler(Vector3(0.5 * _thrown, 0.3 * side, 0.25 * side) * hard))
+	_bones.set_bone_pose_rotation(_spine, _bones.get_bone_pose_rotation(_spine) * Quaternion.from_euler(turn))
+
+
+# ---------- feet that stay where they stand while the body turns
+
+const REACH := 0.2			# metres a foot stays behind before it steps after the body
+const STEP := 0.26			# seconds for such a step
+var _rags := []			# what the Bound drags along, piece by piece, and where its joints lie
+var _trail := []
+var _feet := []				# for each leg {hip, knee, foot, low, lock, yaw, off, turned, step, was}
+var _turning := 0.0			# seconds until the feet are left to the clip again
+var _faced := INF
+var _moved := Vector3.ZERO	# since the picture before
+
+## After everything else has moved the bones. The clips keep the feet still only straight ahead, so in a turn they would
+## slide. Costs nothing while somebody goes straight on or stands still.
+func _plant(dt: float) -> void:
+	if _faced == INF:
+		_faced = rotation.y
+	var by := angle_difference(_faced, rotation.y)
+	_faced = rotation.y
+	if absf(by) > 0.35 * dt:
+		_turning = 0.4
+	_turning -= dt
+	if _turning <= 0.0 or _lay > 0.05 or not _near.is_empty() or not is_inside_tree():
+		_feet = []
+		return
+	if _feet.is_empty():
+		for side in ["Left", "Right"]:
+			var foot := _bones.find_bone(side + "Foot")
+			_feet.append({"hip": _bones.find_bone(side + "UpperLeg"), "knee": _bones.find_bone(side + "LowerLeg"), "foot": foot, "low": _bones.get_bone_global_rest(foot).origin.y,
+				"lock": Vector3.INF, "yaw": 0.0, "off": Vector3.ZERO, "turned": 0.0, "step": 0.0, "was": Vector3.INF})
+	var x := _bones.global_transform
+	var size := x.basis.get_scale().x
+	var fade := clampf(_turning / 0.2, 0.0, 1.0)
+	for f in _feet:
+		var own := _bones.get_bone_global_pose(f.foot)
+		var at := x * own.origin
+		var lift := 0.0
+		# does the clip itself swing it forward at the moment? Then it comes down where the clip wants it. Many of the dead
+		# hardly lift their feet, so the height alone doesn't tell
+		var goes: float = ((own.origin - f.was) * size + x.basis.inverse() * size * _moved).length() / maxf(dt, 0.001) if f.was != Vector3.INF else 0.0
+		f.was = own.origin
+		if own.origin.y > f.low + 0.045 / size or goes > 0.35 + _speed * 0.4 or _speed > 2.6:
+			f.lock = Vector3.INF
+			f.step = 0.0
+			f.off *= exp(-dt * 14.0)
+			f.turned *= exp(-dt * 14.0)
+		elif f.step > 0.0:
+			f.step -= dt
+			f.off *= exp(-dt * 16.0)
+			f.turned *= exp(-dt * 16.0)
+			f.lock = Vector3.INF
+			lift = 0.07 * sin(PI * clampf(f.step / STEP, 0.0, 1.0))
+		else:
+			if f.lock == Vector3.INF:
+				f.lock = at + f.off
+				f.yaw = rotation.y + f.turned
+			f.off = f.lock - at
+			f.off.y = 0.0
+			f.turned = angle_difference(rotation.y, f.yaw)
+			var other: Dictionary = _feet[1] if f == _feet[0] else _feet[0]
+			if (f.off.length() > REACH or absf(f.turned) > 0.6) and other.step <= 0.0 and other.lock != Vector3.INF:
+				f.step = STEP
+			f.off = f.off.limit_length(REACH * 1.6)
+			f.turned = clampf(f.turned, -0.9, 0.9)
+		if f.off.length_squared() > 0.00001 or absf(f.turned) > 0.01 or lift > 0.0:
+			_leg_to(f, own, x.basis.inverse() * ((f.off * fade) + Vector3(0, lift, 0)), f.turned * fade)
+
+
+## Bends one leg so that its foot stands `off` away from where it is, turned by `yaw`.
+func _leg_to(f: Dictionary, foot: Transform3D, off: Vector3, yaw: float) -> void:
+	var hip := _bones.get_bone_global_pose(f.hip)
+	var knee := _bones.get_bone_global_pose(f.knee)
+	var a := hip.origin.distance_to(knee.origin)
+	var b := knee.origin.distance_to(foot.origin)
+	var to := foot.origin + off - hip.origin
+	var far := clampf(to.length(), absf(a - b) + 0.01, (a + b) * 0.998)
+	var up := hip.origin - knee.origin
+	var down := foot.origin - knee.origin
+	var n := up.cross(down)
+	n = n.normalized() if n.length_squared() > 0.0000001 else hip.basis.x.normalized()
+	var bend := Quaternion(n, acos(clampf((a * a + b * b - far * far) / (2.0 * a * b), -1.0, 1.0)) - up.angle_to(down))
+	var swing := Quaternion((knee.origin + bend * down - hip.origin).normalized(), to.normalized())
+	var thigh := swing * hip.basis.get_rotation_quaternion()
+	var shin := swing * bend * knee.basis.get_rotation_quaternion()
+	var sole := Quaternion(Vector3.UP, yaw) * foot.basis.get_rotation_quaternion()
+	var above := _bones.get_bone_global_pose(_bones.get_bone_parent(f.hip)).basis.get_rotation_quaternion()
+	_bones.set_bone_pose_rotation(f.hip, above.inverse() * thigh)
+	_bones.set_bone_pose_rotation(f.knee, thigh.inverse() * shin)
+	_bones.set_bone_pose_rotation(f.foot, shin.inverse() * sole)
 
 
 func _blend(to: Dictionary, share: float) -> void:
@@ -395,6 +651,7 @@ func _make(lib) -> void:
 	_under.mesh = _flat()
 	_under.position.y = 0.035
 	_under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_under.visible = not _shaders.in_game		# there the sun makes one
 	add_child(_under)
 	if _wear(lib):
 		return
@@ -496,6 +753,9 @@ func _head(k, skin: Color, hero: bool) -> void:
 
 ## One large shape for each role: what is on the back is what one sees from above.
 func _back_load(k) -> void:
+	if look.get("pack", "") != "":
+		k.box(K.CLOTH, Vector3(0, 0.2, 0.27), Vector3(0.44, 0.56, 0.28), Color("#6d6a4d"))
+		return
 	match look.get("role", ""):
 		"signaller":
 			k.box(K.CLOTH, Vector3(0, 0.25, 0.27), Vector3(0.44, 0.46, 0.24), Color("#4d5440"))
@@ -525,8 +785,43 @@ func _cover(lib) -> void:
 	var dice := RandomNumberGenerator.new()
 	stuff._sheet(k, 0.8, 2.0, dice)
 	_sheet = k.build(self, {})
-	_sheet.scale = Vector3.ONE / SCALE
+	_sheet.scale = Vector3.ONE / size
 	_parts.append(_sheet)
+
+
+## One piece of the blanket that the Bound drags after him: crumpled, half a metre wide, torn at the end.
+static func _rag(k, i: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 40 + i
+	var rows := []
+	for a in 4:
+		var row := []
+		for b in 6:
+			var n := 0.022 * dice.randf() if a in [1, 2] else 0.010		# the ends lie in each other
+			row.append(Vector3((b / 5.0 - 0.5) * (0.50 - 0.02 * i) + (0.05 * sin(i * 2.1 + b) if a in [1, 2] else 0.0), n + 0.02 * float(b % 2), (a / 3.0) * 0.33 + (dice.randf() * 0.12 if a == 3 and i == 6 else 0.0)))
+		rows.append(row)
+	for a in 3:
+		for b in 5:
+			k.face(6, [rows[a][b], rows[a + 1][b], rows[a + 1][b + 1], rows[a][b + 1]], Color("#57514a").darkened(0.07 * dice.randf()))
+
+
+## Each piece is pulled by the one before it, like a chain, so that the cloth goes round the corner where he went.
+func _pull() -> void:
+	var here := Vector2(position.x, position.z)
+	var back := -Vector2.from_angle(facing)
+	var lying := movement in FLOOR_ACTS
+	if _trail.size() != _rags.size() + 1 or _trail[0].distance_to(here) > 1.5:
+		_trail = range(_rags.size() + 1).map(func(i): return here + back * (0.16 + 0.24 * i))
+	_trail[0] = here + back * 0.16
+	for i in _rags.size():
+		var long := 0.16 if i == 0 and not lying else 0.26
+		var way: Vector2 = _trail[i + 1] - _trail[i]
+		_trail[i + 1] = _trail[i] + (way.normalized() if way.length() > 0.001 else back) * long
+		var high: float = 0.0 if lying else [0.56, 0.32, 0.10, 0.0][mini(i, 3)]
+		var low: float = 0.0 if lying else [0.32, 0.10, 0.0][mini(i, 2)]
+		var a := Vector3(_trail[i].x, position.y + high, _trail[i].y)
+		var b := Vector3(_trail[i + 1].x, position.y + low, _trail[i + 1].y)
+		_rags[i].transform = transform.affine_inverse() * Transform3D(Basis.looking_at(a - b), a)
 
 
 static func _filthy(c: Color, most: float) -> Color:
@@ -538,8 +833,7 @@ static func _flat() -> PlaneMesh:
 	if not _made.has("flat"):
 		var m := PlaneMesh.new()
 		m.size = Vector2(1.25, 1.25)
-		m.material = ShaderMaterial.new()
-		m.material.shader = load("res://dead_ground/body_yard/shaders/spot.gdshader")
+		m.material = _shaders.paint("spot")
 		_made.flat = m
 	return _made.flat
 
@@ -555,6 +849,12 @@ func snowed(v: float) -> void:
 	for p in _upper:
 		K.put(p, "snow", v * 0.68)
 		K.put(p, "snow_from", from)
+
+
+## A little light on head and shoulders, 0 to 1, for whoever has to be found at once.
+func found(v: float) -> void:
+	for p in _upper:
+		K.put(p, "found", v)
 
 
 ## Is it time for a breath? Quicker after running. The dead have none, and that is a way to tell them apart.
@@ -638,8 +938,14 @@ func _load(k, what: String) -> void:
 
 
 func hold(id: String) -> void:
+	id = HELD_AS.get(id, id)
 	if id == weapon or _hand == null:
 		return
+	if _laid:		# the one before goes back to where it belongs
+		var was := movement
+		movement = ""
+		_lay_weapon()
+		movement = was
 	weapon = id
 	_aiming = {}
 	for h in _held.values():
@@ -652,6 +958,7 @@ func hold(id: String) -> void:
 		if real != null:
 			_part(_hand, "weapon/" + id, func(_k): pass, real)
 			_held[id] = _parts[before]
+			_lay_weapon()
 			return
 		_part(_hand, "weapon/" + id, func(k):
 			# the arm hangs along -Y. A barrel goes on from it, a blade stands up from the fist. A third larger than it
@@ -662,16 +969,84 @@ func hold(id: String) -> void:
 		_held[id] = _parts[before]
 		K.put(_held[id], "reach", -1.0)
 	_held[id].visible = true
+	_lay_weapon()
 
 
 # ------------------------------------------------------------------ while it runs
 
 func act(new_movement: String, since := -1.0) -> void:
 	if new_movement != movement:
+		_before = movement
 		movement = new_movement
 		_since = 0.0
+		if movement == "punch":
+			_punches += 1
+		_lay_weapon()
 	elif since >= 0.0 and since < _since - 0.4:
 		_since = 0.0		# the same once more, such as a second blow
+
+
+## Whoever gives up has laid the weapon into the snow before them.
+func _lay_weapon() -> void:
+	if _model == null or not _held.has(weapon):
+		return
+	var down := movement == "hands_up"
+	if down == _laid:
+		return
+	_laid = down
+	var it: Node3D = _held[weapon]
+	if not down:
+		it.reparent(_hand, false)
+		it.transform = it.get_meta("in_hand")
+		return
+	it.set_meta("in_hand", it.transform)
+	it.reparent(self, false)
+	it.transform = Transform3D(Basis.looking_at(Vector3(0.95, 0.0, 0.3), Vector3(0.1, 0.12, -1.0)).scaled(Vector3.ONE * _hand.transform.basis.x.length() * _model.scale.x), Vector3(-0.2, 0.05, -0.5))
+
+
+## A long weapon across the back, for whoever has their hands free but still owns it. "": none.
+func sling(id: String) -> void:
+	id = HELD_AS.get(id, id)
+	if id == _slung or _model == null:
+		return
+	_slung = id
+	if _on_back != null:
+		_parts.erase(_on_back)
+		_upper.erase(_on_back)
+		_on_back.queue_free()
+		_on_back = null
+	var real: Mesh = _people.tool(id) if id in LONG else null
+	if real == null:
+		return
+	var bone: int = _bones.find_bone(_people.packs.bone)
+	if not _joints.has("back"):
+		_joints.back = BoneAttachment3D.new()
+		_bones.add_child(_joints.back)
+		_joints.back.bone_name = _people.packs.bone
+	_part(_joints.back, "weapon/" + id, func(_k): pass, real)
+	_on_back = _parts[-1]
+	K.put(_on_back, "ghost", _ghost)
+	var far := -0.33 if str(look.get("pack", "")) != "" else -0.15
+	_on_back.transform = _bones.get_bone_global_rest(bone).affine_inverse() * Transform3D(Basis.looking_at(Vector3(0.4, 0.92, 0.05), Vector3(-0.92, 0.4, 0)).scaled(Vector3.ONE * _hand.transform.basis.x.length()), Vector3(-0.1, 1.12, far))
+
+
+## Whoever comes into sight lying there has fallen before: down at once, and nobody falls a second time.
+func settle() -> void:
+	if not movement in ["lie", "fall", "down"]:
+		return
+	_since = 99.0
+	_lay = 1.0
+	if _model == null:
+		for i in 12:
+			frame(0.2)
+		return
+	_speed = 0.0
+	_clip = ""
+	_player.stop(true)
+	_play(_clip_now(), 0.0)
+	if _player.get_animation(_clip).loop_mode == Animation.LOOP_NONE:
+		_player.seek(_player.current_animation_length, true)
+	_was = Vector2.INF
 
 
 ## A live one follows its place. A copy in shade stays exactly as it was.
@@ -692,30 +1067,84 @@ func fade_out() -> void:
 	edge(Color.TRANSPARENT)
 
 
-## A thin edge around the whole figure, for whoever holds or is held. Transparent: none.
+## A soft light around the whole figure, for whoever the pointer is at, holds or is held. Transparent: none. It comes and
+## goes within a moment.
 func edge(c: Color) -> void:
-	if c == _edge:
-		return
 	_edge = c
-	var paint: ShaderMaterial = null
-	if c.a > 0.0:
-		if not _edges.has(c):
-			_edges[c] = ShaderMaterial.new()
-			_edges[c].shader = load("res://dead_ground/body_yard/shaders/outline.gdshader")
-			_edges[c].set_shader_parameter("tint", c)
-			var dark := ShaderMaterial.new()		# around it, for snow
-			dark.shader = _edges[c].shader
-			dark.set_shader_parameter("tint", Color("#0a0e12"))
-			dark.set_shader_parameter("wide", 0.13)
-			_edges[c].set_shader_parameter("wide", 0.07)
-			_edges[c].next_pass = dark
-		paint = _edges[c]
+
+
+## The same, but only a breath of it, for as long as they matter without that: 0 is none.
+func aura(much: float, c: Color) -> void:
+	_faint = much
+	_faint_colour = c
+
+
+## Shines softly through walls in this colour, its alpha says how strong. Transparent: not at all, as for everybody whom the
+## player doesn't lead. Asked in every picture.
+func behind(c: Color) -> void:
+	if _model == null or (c.a <= 0.0 and _behind == null):
+		return
+	if c.a > 0.0 and _behind == null:
+		_behind = _shaders.behind()
+	var on := c.a > 0.0
+	if on != (_through.a > 0.0):
+		_through = c
+		if _glow != null:
+			_last(_glow).next_pass = _behind if on else null
+		if _flash <= 0.0:
+			_dress(_over())
+	_through = c
+	if on:
+		_shaders.shine(_behind, c, c.a, global_position, _lay != 0.0 or movement in FLOOR_ACTS)
+
+
+func _last(m: ShaderMaterial) -> ShaderMaterial:
+	while m.next_pass != null and m.next_pass != _behind:
+		m = m.next_pass
+	return m
+
+
+## What lies over the body when nothing flares up.
+func _over() -> Material:
+	return _glow if _much > 0.0 else _behind if _through.a > 0.0 else null
+
+
+func _shine(dt: float) -> void:
+	var want := 0.0 if shaded or _gone else 1.0 if _edge.a > 0.0 else FAINT * _faint
+	if want == 0.0 and _much == 0.0:
+		return
+	var was := _much
+	_much = move_toward(_much, want, dt * 7.0)
+	if _much == 0.0:
+		_dress(_over() if _model != null else null)
+		return
+	if _glow == null:
+		_glow = _shaders.glow()
+		if _through.a > 0.0:
+			_last(_glow).next_pass = _behind
+	var to := _edge if _edge.a > 0.0 else _faint_colour
+	if was == 0.0:
+		_colour = to
+		_dress(_glow)
+	elif want > 0.0:
+		_colour = _colour.lerp(to, 1.0 - exp(-dt * 14.0))
+		if absf(_colour.r - to.r) + absf(_colour.g - to.g) + absf(_colour.b - to.b) + absf(_colour.a - to.a) < 0.01:
+			_colour = to
+	var told := [_colour, _much]
+	if told == _told:			# nearly always: hundreds shine as they did in the picture before
+		return
+	_told = told
+	_shaders.light(_glow, _colour, _much)
+
+
+func _dress(paint: Material) -> void:
 	for h in _hulls:
 		h.queue_free()
 	_hulls.clear()
 	if _model != null:
-		for p in _parts:
-			p.material_overlay = paint
+		if _flash <= 0.0:
+			for p in _parts:
+				p.material_overlay = paint
 		return
 	if paint == null:
 		return
@@ -730,15 +1159,44 @@ func edge(c: Color) -> void:
 		_hulls.append(h)
 
 
-## Struck: all of it flares up for a moment.
-func flash() -> void:
+## Has just fired: the weapon is up and kicks, whatever the rest of the body is doing.
+func fires() -> void:
+	_fired = 0.0
+
+
+## From where the shot goes out: before the hand, further with the long ones.
+func muzzle(to: Vector3) -> Vector3:
+	return hand_at().move_toward(to, {"pistol": 0.22, "pistol_quiet": 0.42, "pistol_long": 0.53}.get(weapon, 0.75 if weapon != "" else 0.4))
+
+
+## Struck: all of it flares up for a moment. `from`: where whoever struck stands, INF if nobody knows.
+func flash(from := Vector2.INF) -> void:
+	_struck = _time
+	_blows += 1
+	_thrown = 1.0 if from == Vector2.INF or Vector2.from_angle(facing).dot(from - Vector2(position.x, position.z)) >= 0.0 else -1.0
 	_flash = 0.12
 	if _flare == null:
-		_flare = ShaderMaterial.new()
-		_flare.shader = load("res://dead_ground/body_yard/shaders/lit.gdshader")
+		_flare = _shaders.paint("lit")
 		_flare.set_shader_parameter("tint", Color(1.0, 0.93, 0.8, 0.75))
 	for p in _parts:
 		p.material_overlay = _flare
+
+
+## The body with few triangles, for a look from high above. The bones and what they do stay the same.
+func simple(yes: bool) -> void:
+	if _skin == null or yes == not _near.is_empty():
+		return
+	var to: Array = _people.simple(_as) if yes else _near
+	if to.is_empty():
+		return
+	_near = [_skin.mesh, _skin.skin] if yes else []
+	_skin.mesh = to[0]
+	_skin.skin = to[1]
+	var own := _skin.get_surface_override_material(0) as ShaderMaterial		# see put in kit.gd
+	if own != null:
+		var paint: ShaderMaterial = to[0].surface_get_material(0)
+		for p in ["colour", "bumps", "has_bumps"]:
+			own.set_shader_parameter(p, paint.get_shader_parameter(p))
 
 
 func is_gone() -> bool:
@@ -748,17 +1206,16 @@ func is_gone() -> bool:
 ## At once, for one that was put somewhere else.
 func jump() -> void:
 	_was = Vector2.INF
+	_feet = []
 
 
 func frame(dt: float) -> void:
 	if _flash > 0.0:
 		_flash -= dt
 		if _flash <= 0.0:
-			var c := _edge
-			_edge = Color(0, 0, 0, 0.001)
 			for p in _parts:
-				p.material_overlay = null
-			edge(c)
+				p.material_overlay = _over() if _model != null else null
+	_shine(dt)
 	var g := move_toward(_ghost, 0.0 if _gone else 1.0, dt * (3.0 if _gone else 7.0))
 	if g != _ghost:
 		_ghost = g
@@ -772,11 +1229,13 @@ func frame(dt: float) -> void:
 		return
 	_time += dt
 	_since += dt
+	_fired += dt
 	var at := Vector2(position.x, position.z)
 	if _was == Vector2.INF:
 		_was = at
 	var moved := at - _was
 	_was = at
+	_moved = Vector3(moved.x, 0.0, moved.y)
 	var speed := moved.length() / maxf(dt, 0.001)
 	_speed = lerpf(_speed, minf(speed, 7.0), 1.0 - exp(-dt * 10.0))
 	if moved.length() > 0.0005:
@@ -788,11 +1247,14 @@ func frame(dt: float) -> void:
 		_side = lerp_angle(_side, clampf(off, -1.1, 1.1), 1.0 - exp(-dt * 8.0))
 	else:
 		_side = lerpf(_side, 0.0, 1.0 - exp(-dt * 6.0))
+	if not _rags.is_empty() and (moved != Vector2.ZERO or _trail.is_empty() or _since < 1.5):
+		_pull()
 	if _sheet != null:
 		_sheet.visible = movement in ["lie", "rise"] and _since < 90.0
 		(_model if _model != null else _body).visible = movement != "lie"
 	if _model != null:
 		_move_body(dt)
+		_plant(dt)
 		return
 	for j in _want:
 		_want[j] = Vector3.ZERO

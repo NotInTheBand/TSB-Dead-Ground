@@ -8,7 +8,9 @@ const LINTEL := 2.1
 const LOW_CUT := 1.22			# how much of a house stays when it is opened
 const PLASTERS := [Color("#ab9156"), Color("#6f8f8c"), Color("#9d9781"), Color("#a07c60"), Color("#7f8c69"), Color("#a8895f"), Color("#7b8a9a")]
 const WOODS := [Color("#6e5a44"), Color("#5f7a72"), Color("#7b6a4a"), Color("#5a6f82"), Color("#7a5546")]
-const BARE := ["tree", "wire", "sheet_body", "field_kitchen"]		# no more snow than their models have
+const BARE := ["tree", "wire", "sheet_body", "field_kitchen", "copper_boiler", "post_boxes", "tent", "roof_net", "mess_table", "hook_rail", "cot", "fire_drum", "road_stake", "barrier", "barrier_up", "power_line", "snow_bank", "store_rack", "log_seat", "cup_board", "notice_board", "clothes_line", "tea_table", "car_place", "aid_box", "gate_book", "tin_rail", "tin_target", "shutter", "dug_out", "snow_ridge", "bush", "dry_grass", "snow_fence", "felled_trunk", "km_post"]		# no more snow than their models have
+const WAYSIDE := ["dry_grass", "bush", "snow_ridge", "road_stake", "km_post"]		# see _wayside
+const WAYSIDE_SQUARE := 90.0
 const CAMP := [Color("#66705a"), Color("#6f6b58"), Color("#5c675f")]		# barracks
 const TRIMS := [Color("#b9b4a3"), Color("#a8b3b0"), Color("#c2b48f"), Color("#8fa3a0")]
 const BRICKS := [Color("#6d4b3f"), Color("#735846"), Color("#614a43")]
@@ -30,23 +32,103 @@ var fires := []			# [light, strength, seed] that flicker
 var panes := {}			# light -> the window that shines while it burns
 var smoke := []			# [node, house] over chimneys where somebody heats
 var goes := {}			# spot -> what stands there until somebody takes it
+var _open_at := Vector2.INF
+var _boots := {}		# id of a car that stands: {p, dice, node, shut, open}
 var props := {}			# id: node
 var big := []			# what hides itself: {node, at, points, most, reach}
 
 var night := false		# then night.gd has all the light, and nothing shines on what is only remembered
+var in_land := false	# one of many places of a land: what is around it is drawn by somebody else
+var in_game := false		# it stands on Defilade's ground: nothing is drawn around it, and `shift` says where on the map it is
+var shift := Vector2.ZERO
+var mould := false			# one house alone, from which streets.gd takes copies
 var beyond				# body_yard/beyond.gd: the land behind the last wall
 
 var _dice := RandomNumberGenerator.new()
 var _stuff
+var _shapes := {}			# house -> what `_shape` made of it, until it stands
+var _wall_shape
+var _kinds := []			# of trees
+var _paths := []			# files of models that nobody has read yet: [who reads them, name, path]
+var _unpacked := []
 
 
 func setup(new_lib, scene: Dictionary, good: bool) -> void:
+	for step in steps(new_lib, scene, good):
+		step.call()
+
+
+## The same as single pieces of work, one after the other, for whoever builds while somebody watches (body_yard/towns.gd).
+func steps(new_lib, scene: Dictionary, good: bool) -> Array[Callable]:
+	var out: Array[Callable] = [_begin.bind(new_lib, scene), _ground.bind(scene)]
+	for b in scene.get("buildings", []):
+		out.append_array([_house.bind(b, scene), _put_roof.bind(b)])
+	out.append(_walls.bind(scene))
+	for d in scene.get("doors", []):
+		out.append(_door.bind(d))
+	var many := {}				# square of the land -> what lies beside its roads
+	for p in scene.get("props", []):
+		if p.kind in WAYSIDE and not mould:
+			var square := Vector2i((_v(p.at) / WAYSIDE_SQUARE).floor())
+			many[square] = many.get(square, []) + [p]
+		else:
+			out.append(_prop.bind(p, good))
+	for square in many:
+		out.append(_wayside.bind(many[square]))
+	out.append(_rest.bind(scene))
+	if mould:
+		return out			# trees belong to the land, or every copy of a house would bring its own
+	for i in 4:
+		out.append(_grow.bind(i))
+	out.append(_trees.bind(scene))
+	return out
+
+
+## The long work on houses and walls ahead of its steps, on another core: it only fills lists of points and touches no node.
+## After `_begin`, and nothing else may be done with this town until it is through.
+func prepare(scene: Dictionary) -> void:
+	for f in _paths:
+		_unpacked.append(f[0].unpack(f[2], f[0]._small))
+	for b in scene.get("buildings", []):
+		_shapes[b.id] = _shape(b, scene)
+	_wall_shape = _shape_of_walls(scene)
+
+
+## What `prepare` has to read, and afterwards a step for each file, for whoever goes through `steps`.
+func models(scene: Dictionary) -> Array[Callable]:
+	var cars := []
+	for p in scene.get("props", []):
+		cars.append_array(_stuff.vehicles.files_for(p.kind, "", p.get("state", "whole")))
+	var seen := {}
+	for all in [[_stuff.vehicles, cars], [_stuff.things._files, _stuff.things.files_for(scene)]]:
+		for f in all[1]:
+			var path: String = all[0].still_to_read(f)
+			if path != "" and not seen.has(path):
+				seen[path] = true
+				_paths.append([all[0], f, path])
+	var out: Array[Callable] = []
+	for i in _paths.size():
+		out.append(_model.bind(i))
+	return out
+
+
+func _model(i: int) -> void:
+	var f: Array = _paths[i]
+	if f[0].still_to_read(f[1]) != "":
+		f[0].ahead[f[1]] = _unpacked[i]
+		f[0]._read(f[1])
+	_unpacked[i] = {}
+
+
+func _begin(new_lib, scene: Dictionary) -> void:
 	lib = new_lib
 	K = lib.of("body_yard/kit")
 	_stuff = lib.of("body_yard/props").new()
 	_stuff.K = K
 	_stuff.camp = lib.of("body_yard/camp").new()
 	_stuff.camp.K = K
+	_stuff.yonder = lib.of("body_yard/yonder").new()
+	_stuff.yonder.K = K
 	_stuff.vehicles = lib.of("body_yard/vehicles").of(lib)
 	_stuff.vehicles.ready_for(scene)
 	_stuff.things = lib.of("body_yard/things").of(lib)
@@ -54,26 +136,38 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 	_dice.seed = hash(scene.id)
 	night = scene.get("light", {}).get("night", false)
 	_noise()
-	beyond = lib.of("body_yard/beyond").new()
-	beyond.make(self, scene, K, _stuff)
-	_ground(scene)
+	if not in_game and not mould and not in_land:
+		beyond = lib.of("body_yard/beyond").new()
+		beyond.make(self, scene, K, _stuff)
 	_houses = scene.get("buildings", [])
-	for b in scene.get("buildings", []):
-		_house(b, scene)
-	_walls(scene)
-	for d in scene.get("doors", []):
-		_door(d)
-	for p in scene.get("props", []):
-		_prop(p, good)
+
+
+func _rest(scene: Dictionary) -> void:
 	for x in scene.get("spots", []):
-		if x.get("looks", "") == "spade":
+		if x.kind == "tin":
+			var p := {"id": x.id, "kind": "tin_target", "at": x.at, "size": [0.13, 0.13], "height": 0.15, "turn": 0.0}
+			var tin = _stuff.thing(p, _dice, _front(p), _lamp_at(p), {})
+			if tin != null:
+				add_child(tin)
+				tin.position = Vector3(x.at[0], float(x.get("high", 0.98)), x.at[1])
+				K.put(tin, "reach", 0.5)
+				K.put(tin, "glow", 0.2)
+				goes[x.id] = tin
+			continue
+		if x.get("looks", "") in ["spade", "pistol"]:
 			var k = K.new()
-			# blade down, leaning against the wall, larger than it is so that it's found
-			k.tool("spade", Transform3D(Basis(Vector3.BACK, 0.3) * Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * 1.8), Vector3(0, 0.8, 0)))
-			var m = k.build(self, {"reach": 0.4, "snow": 0.7})
-			m.position = Vector3(x.at[0], 0.03, x.at[1])
+			var m
+			# larger than it is, so that it's found
+			if x.looks == "spade":		# blade down, leaning against the wall
+				k.tool("spade", Transform3D(Basis(Vector3.BACK, 0.3) * Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * 1.8), Vector3(0, 0.8, 0)))
+				m = k.build(self, {"reach": 0.4, "snow": 0.7})
+				m.position = Vector3(x.at[0], 0.03, x.at[1])
+			else:		# on its side, on something light
+				k.box(K.PLAIN, Vector3.ZERO, Vector3(0.5, 0.02, 0.75), Color("#b9b09a"))
+				k.tool(x.looks, Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, PI / 2).scaled(Vector3.ONE * 2.2), Vector3(0, 0.05, 0)))
+				m = k.build(self, {"reach": 0.4, "glow": 0.2})
+				m.position = Vector3(x.lies[0], x.lies[2], x.lies[1])
 			goes[x.id] = m
-	_trees(scene)
 	for side in scene.get("defence", {}).get("sides", {}):
 		if scene.defence.sides[side].has("box"):
 			_scene_sides[side] = scene.defence.sides[side].box
@@ -82,22 +176,9 @@ func setup(new_lib, scene: Dictionary, good: bool) -> void:
 # ------------------------------------------------------------------ the ground
 
 func _noise() -> void:
-	# four soft noises of different size in one picture, used by all surfaces
-	var all := []
-	for i in 4:
-		var n := FastNoiseLite.new()
-		n.seed = 7 + i
-		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		n.frequency = [0.012, 0.02, 0.03, 0.05][i]
-		n.fractal_octaves = 4
-		all.append(n.get_seamless_image(256, 256))
-	var im := Image.create_empty(256, 256, true, Image.FORMAT_RGBA8)
-	for y in 256:
-		for x in 256:
-			im.set_pixel(x, y, Color(all[0].get_pixel(x, y).r, all[1].get_pixel(x, y).r, all[2].get_pixel(x, y).r, all[3].get_pixel(x, y).r))
-	im.generate_mipmaps()
-	rubble = ImageTexture.create_from_image(im)
-	RenderingServer.global_shader_parameter_set("rubble", rubble)
+	rubble = lib.of("body_yard/shaders").rubble()
+	if not in_game:		# there every paint gets it by itself, see shaders.gd
+		RenderingServer.global_shader_parameter_set("rubble", rubble)
 	if snow == null:
 		snow = _drifts()
 
@@ -141,17 +222,21 @@ const KINDS := {
 	"ice": [7, Color("#5f6a72")],
 }
 var _roads: Array[Rect2] = []
+var _has_grass := false		# then a plate of ours lies under everything, and only that one ends raggedly
 var _worn: Array[Vector4] = []		# where the snow is trodden down: x, z, how wide, how much
 
 
-func _ground(scene: Dictionary) -> void:
+func _ground(scene: Dictionary, lay := true) -> void:
 	var s: Array = scene.size
-	_plate("waste", [s[0] - 60.0, s[1] - 60.0, s[2] - s[0] + 120.0, s[3] - s[1] + 120.0], -0.02)
+	if lay and not in_game and not mould and not in_land:
+		_plate("waste", [s[0] - 60.0, s[1] - 60.0, s[2] - s[0] + 120.0, s[3] - s[1] + 120.0], -0.02)
 	_roads.clear()
 	_worn.clear()
+	_has_grass = scene.get("ground", []).any(func(g): return g.kind == "grass")
 	for g in scene.get("ground", []):
-		if g.kind == "road":
-			_roads.append(Rect2(g.rect[0], g.rect[1], g.rect[2], g.rect[3]))
+		if g.kind == "road" and not g.has("slant"):
+			var whole: Array = g.get("of", g.rect)
+			_roads.append(Rect2(whole[0], whole[1], whole[2], whole[3]))
 	for d in scene.get("doors", []):
 		_worn.append(Vector4((d.from[0] + d.to[0]) * 0.5, (d.from[1] + d.to[1]) * 0.5, 4.2 if d.get("kind", "") == "gate" else 3.2, 0.9))
 	for p in scene.get("props", []):
@@ -159,50 +244,77 @@ func _ground(scene: Dictionary) -> void:
 			_worn.append(Vector4(p.at[0], p.at[1], 4.4, 0.8))
 		elif p.get("kind", "") == "tent":
 			_worn.append(Vector4(p.at[0], p.at[1] + p.size[1] * 0.5, 3.4, 0.7))
+	for w in scene.get("worn", []):		# paths and places where many have walked: x, z, how wide, how much
+		_worn.append(Vector4(w[0], w[1], w[2], w[3]))
 	for b in scene.get("buildings", []):
 		if not b.get("enter", false) and b.get("look", "") != "shed":
 			# in front of the painted doors, see _blind_sides
-			var west: bool = b.rect[0] + b.rect[2] * 0.5 > 0.0
-			_worn.append(Vector4(b.rect[0] - 0.8 if west else b.rect[0] + b.rect[2] + 0.8, b.rect[1] + b.rect[3] * 0.5, 2.6, 0.8))
+			var box := Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3])
+			var out := _front_of(b, box)
+			var on := box.get_center() + out * (box.size * 0.5 + Vector2(0.8, 0.8))
+			_worn.append(Vector4(on.x, on.y, 2.6, 0.8))
+	if not lay:
+		return
 	var up := 0.0
 	for g in scene.get("ground", []):
-		_plate(g.kind, g.rect, up)
+		_plate(g.kind, g.rect, g.get("up", up), false, g)
 		up += 0.004
 	for b in scene.get("buildings", []):
 		if b.get("enter", false):
-			_plate("tiles" if b.get("look", "") in ["official"] or b.id == "chemist" else ("yard" if b.get("look", "") == "shed" else "floor"), b.rect, 0.09, true)
+			_plate(_floor_of(b), b.rect, 0.09, true)
 
 
-func _plate(kind: String, r: Array, y: float, inside := false) -> void:
+func _floor_of(b: Dictionary) -> String:
+	var halls := {"market_hall": "tiles", "factory": "pavement"}		# nobody lays boards where barrows roll all day
+	var plan: String = b.get("style", "").rsplit("_", true, 1)[0]
+	if halls.has(plan):
+		return halls[plan]
+	if b.get("look", "") == "official" or b.id == "chemist":
+		return "tiles"
+	return "yard" if b.get("look", "") == "shed" else "floor"
+
+
+## `more`: a piece of a road has the whole road as `of`, and its angle as `slant` (rules/plots.gd).
+func _plate(kind: String, r: Array, y: float, inside := false, more := {}) -> void:
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new()
 	p.size = Vector2(r[2], r[3])
 	m.mesh = p
 	m.position = Vector3(r[0] + r[2] * 0.5, y, r[1] + r[3] * 0.5)
-	var paint := ShaderMaterial.new()
-	paint.shader = load("res://dead_ground/body_yard/shaders/ground.gdshader")
+	var paint: ShaderMaterial = lib.of("body_yard/shaders").paint("ground")
 	var how: Array = KINDS.get(kind, KINDS.yard)
 	paint.set_shader_parameter("kind", how[0])
 	paint.set_shader_parameter("tint", how[1])
 	paint.set_shader_parameter("inside", inside)
-	paint.set_shader_parameter("beyond", beyond.picture)
-	paint.set_shader_parameter("beyond_area", Vector4(beyond.area.position.x, beyond.area.position.y, beyond.area.size.x, beyond.area.size.y))
-	paint.set_shader_parameter("box", Vector4(r[0], r[1], r[2], r[3]))
+	paint.set_shader_parameter("shift", shift)
+	if beyond != null:
+		paint.set_shader_parameter("beyond", beyond.picture)
+		paint.set_shader_parameter("beyond_area", Vector4(beyond.area.position.x, beyond.area.position.y, beyond.area.size.x, beyond.area.size.y))
+	var of: Array = more.get("of", r)
+	paint.set_shader_parameter("box", Vector4(of[0], of[1], of[2], of[3]))
+	if more.has("slant"):
+		var mid := Vector2(of[0] + of[2] * 0.5, of[1] + of[3] * 0.5)
+		var on := mid + (Vector2(m.position.x, m.position.z) - mid).rotated(more.slant)
+		m.position = Vector3(on.x, y, on.y)
+		m.rotation.y = -float(more.slant)
+		paint.set_shader_parameter("slant", Vector4(mid.x, mid.y, cos(more.slant), sin(more.slant)))
 	if not inside:
 		paint.set_shader_parameter("snow", snow)
-		_near(paint, kind, Rect2(r[0], r[1], r[2], r[3]))
+		_near(paint, kind, Rect2(r[0], r[1], r[2], r[3]), Rect2(of[0], of[1], of[2], of[3]))
+		if in_game and (more.get("land") == true or kind in ["yard", "pavement"] and minf(r[2], r[3]) > 12.0 and not _has_grass):
+			paint.set_shader_parameter("frays", true)
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 
 
 ## What lies beside a piece of ground and leaves its marks on it.
-func _near(paint: ShaderMaterial, kind: String, r: Rect2) -> void:
+func _near(paint: ShaderMaterial, kind: String, r: Rect2, whole: Rect2) -> void:
 	if kind in ["grass", "waste", "ice"]:
 		return
 	var roads := PackedVector4Array()
 	for o in _roads:
-		if roads.size() < 6 and not (kind == "road" and o == r) and o.grow(0.3).intersects(r):
+		if roads.size() < 6 and not (kind == "road" and o == whole) and o.grow(0.3).intersects(r):
 			roads.append(Vector4(o.position.x, o.position.y, o.size.x, o.size.y))
 	var worn := PackedVector4Array()
 	for w in _worn:
@@ -221,13 +333,13 @@ func _near(paint: ShaderMaterial, kind: String, r: Rect2) -> void:
 ## What a house is made of, always the same for the same one. The data may say it; most of it comes from its name.
 func _style(b: Dictionary, scene: Dictionary) -> Dictionary:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = hash(str(b.id) + "looks")
+	dice.seed = hash(str(b.get("style", b.id)) + "looks")
 	for i in 3:
 		dice.randf()
 	var look: String = b.get("look", "")
 	var camp: bool = look == "" and str(scene.id).begins_with("echo")
 	var out := {"dice": dice, "look": look, "pattern": K.PLASTER, "colour": PLASTERS[dice.randi() % PLASTERS.size()], "trim": TRIMS[dice.randi() % TRIMS.size()],
-		"under": ROOFS[dice.randi() % ROOFS.size()], "shape": ["gable", "half", "hip", "gable", "half"][dice.randi() % 5], "steep": 0.27, "camp": camp, "flat": false, "wood": false, "bare": dice.randf_range(0.2, 0.46)}
+		"under": ROOFS[dice.randi() % ROOFS.size()], "shape": ["gable", "half", "hip", "gable", "half"][dice.randi() % 5], "steep": 0.27, "lamps": [], "panes": [], "camp": camp, "flat": false, "wood": false, "bare": dice.randf_range(0.2, 0.46)}
 	if look == "":
 		look = "barracks" if camp else ["plaster", "wood", "plaster", "brick", "flat", "plaster", "wood"][dice.randi() % 7]
 	match look:
@@ -265,7 +377,46 @@ func _style(b: Dictionary, scene: Dictionary) -> Dictionary:
 	return out
 
 
+## The walls of a house with what is in them. The roof comes after, in `_put_roof`.
 func _house(b: Dictionary, scene: Dictionary) -> void:
+	if not _shapes.has(b.id):
+		_shapes[b.id] = _shape(b, scene)
+	var s: Dictionary = _shapes[b.id]
+	if s.enter:
+		var inside = _stuff.things.room(b.id)
+		if inside != null:
+			add_child(inside)
+			inside.position = Vector3(s.rect.get_center().x, 0.1, s.rect.get_center().y)
+			K.put(inside, "reach", 0.5)
+			K.put(inside, "snow", 0.0)
+	for at in s.how.lamps:
+		var l := OmniLight3D.new()
+		l.position = at
+		l.light_color = Color("#ffbd6e")
+		l.omni_range = 9.0
+		l.light_energy = 2.6
+		l.omni_attenuation = 1.2
+		add_child(l)
+	for p in s.how.panes:
+		panes[p[0]] = p[1].build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 0.95, "snow_from": 0.05, "glow": 0.6})
+		panes[p[0]].position = p[2]
+	s.walls = s.walls.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 0.95, "snow_from": 0.6 if s.enter else 0.05})
+
+
+## The roof is a thing of its own, because it is known as soon as the house was seen.
+func _put_roof(b: Dictionary) -> void:
+	var s: Dictionary = _shapes[b.id]
+	_shapes.erase(b.id)
+	var roof = s.roof.build(self, {"reach": 0.5, "snow": 1.0})
+	houses[b.id] = {"rect": s.rect, "top": s.top, "parts": [s.walls, roof], "roof": roof, "cut": 1000.0, "open": 0.0, "enter": s.enter, "known": 0.0, "high": s.high}
+	for l in _lights:
+		if l.kind in ["window", "fire", "lantern"] and s.rect.grow(1.2).has_point(_v(l.at)) and not s.chimneys.is_empty():
+			_smoke(s.chimneys[0], b.id)
+			break
+
+
+## All of a house as points, without a node.
+func _shape(b: Dictionary, scene: Dictionary) -> Dictionary:
 	var r := Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3])
 	var enter: bool = b.get("enter", false)
 	var high: float = b.get("height", 6.0)
@@ -327,17 +478,10 @@ func _house(b: Dictionary, scene: Dictionary) -> void:
 		for x in [r.position.x + 0.35, r.end.x - 0.35]:
 			k.pole(K.PLAIN, Vector3(x, 0.25, r.end.y + 0.26), Vector3(x, top - 0.1, r.end.y + 0.26), 0.055, 0.055, Color("#5b5f5e"), 5)
 			k.pole(K.PLAIN, Vector3(x, 0.25, r.position.y - 0.26), Vector3(x, top - 0.1, r.position.y - 0.26), 0.055, 0.055, Color("#5b5f5e"), 5)
-	var walls = k.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 0.95, "snow_from": 0.6 if enter else 0.05})
-	# the roof is a thing of its own, because it is known as soon as the house was seen
 	var t = K.new()
 	var rise: float = minf(r.size.x, r.size.y) * how.steep
 	var chimneys: Array = _flat_roof(t, r, top, how) if how.flat else _roof(t, r, top, rise, how)
-	var roof = t.build(self, {"reach": 0.5, "snow": 1.0})
-	houses[b.id] = {"rect": r, "top": high + rise + 1.5, "parts": [walls, roof], "roof": roof, "cut": 1000.0, "open": 0.0, "enter": enter, "known": 0.0, "high": high}
-	for l in scene.get("lights", []):
-		if l.kind in ["window", "fire", "lantern"] and r.grow(1.2).has_point(_v(l.at)) and not chimneys.is_empty():
-			_smoke(chimneys[0], b.id)
-			break
+	return {"rect": r, "top": high + rise + 1.5, "enter": enter, "high": high, "how": how, "walls": k, "roof": t, "chimneys": chimneys}
 
 
 ## Slopes, snow, eaves, dormers and chimneys. Gives the tops of the chimneys.
@@ -588,8 +732,7 @@ func _smoke(from: Vector3, id: String) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(3.0, 5.0)
 	m.mesh = q
-	var paint := ShaderMaterial.new()
-	paint.shader = load("res://dead_ground/body_yard/shaders/smoke.gdshader")
+	var paint: ShaderMaterial = lib.of("body_yard/shaders").paint("smoke")
 	paint.set_shader_parameter("own", fposmod(from.x * 0.37 + from.z * 0.11, 1.0))
 	m.material_override = paint
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -622,7 +765,7 @@ func _ground_floor(k, b: Dictionary, r: Rect2, scene: Dictionary, pattern: int, 
 	for d in scene.get("doors", []):
 		if grown.has_point(_v(d.from)) and grown.has_point(_v(d.to)):
 			k.wall(pattern, _v(d.from), _v(d.to), 2.12 if d.kind != "gate" else 2.6, 2.8, THICK, c)
-	if pattern != K.BOARDS:
+	if pattern != K.BOARDS and not _stuff.things.has_room(b.id) and _stuff.things.age_near(b.get("style", "").rsplit("_", true, 1)[0], "lived") == "":
 		for i in 3:		# worn rugs, so that rooms aren't all the same
 			var rooms: Array = b.get("rooms", [])
 			if i < rooms.size():
@@ -649,13 +792,7 @@ func _window(k, w: Dictionary, r: Rect2, how: Dictionary, enter: bool) -> void:
 	var tall := (LINTEL + 0.15 - low) if through else 1.35
 	_frame(k, m, out, wide, low, tall, how, w.get("lamp", false), through)
 	if w.get("lamp", false) and not night:
-		var l := OmniLight3D.new()
-		l.position = Vector3(m.x + out.x * 0.9, low + 0.7, m.y + out.y * 0.9)
-		l.light_color = Color("#ffbd6e")
-		l.omni_range = 9.0
-		l.light_energy = 2.6
-		l.omni_attenuation = 1.2
-		add_child(l)
+		how.lamps.append(Vector3(m.x + out.x * 0.9, low + 0.7, m.y + out.y * 0.9))
 
 
 ## `most_snow`: how high it lies on the sill. `plain`: no boards and no curtains.
@@ -706,14 +843,14 @@ func _blind_sides(k, b: Dictionary, r: Rect2, scene: Dictionary, how: Dictionary
 			real.append([m, int(w.get("floor", 0)), _side_of(m, r)])
 	var door := Vector2.INF
 	if not enter:
-		var west := r.get_center().x > 0.0
-		door = Vector2(r.position.x if west else r.end.x, r.position.y + r.size.y * 0.5)
+		var out := _front_of(b, r)
+		door = r.get_center() + out * r.size * 0.5
 		for w in real:
 			if w[1] == 0 and w[0].distance_to(door) < 1.3:
-				door.y += 1.7
+				door += Vector2(absf(out.y), absf(out.x)) * 1.7
 				break
-		if _is_free(b, door + Vector2(-0.6 if west else 0.6, 0)):
-			_painted_door(k, door, Vector2(-1, 0) if west else Vector2(1, 0), b, how)
+		if _is_free(b, door + out * 0.6):
+			_painted_door(k, door, out, b, how)
 			gaps.append(door)
 	var lit := []			# windows that shine: [place, floor, way out, id of the light]
 	for l in scene.get("lights", []):
@@ -728,8 +865,7 @@ func _blind_sides(k, b: Dictionary, r: Rect2, scene: Dictionary, how: Dictionary
 	for l in lit:
 		var pane = K.new()
 		_frame(pane, l[0], l[2], 1.15, SILL + l[1] * 3.1, 1.35, how, true, false)
-		panes[l[3]] = pane.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 0.95, "snow_from": 0.05, "glow": 0.6})
-		panes[l[3]].position = Vector3(l[2].x, 0.0, l[2].y) * 0.025		# before the dark one that is there when it goes out
+		how.panes.append([l[3], pane, Vector3(l[2].x, 0.0, l[2].y) * 0.025])		# before the dark one that is there when it goes out
 		_frame(k, l[0], l[2], 1.15, SILL + l[1] * 3.1, 1.35, how, false, false, 0.1, true)
 	var every := 2.5 if how.camp else 3.4
 	var floors := [1] if enter else ([0] if high < 4.0 else [0, 1])
@@ -749,6 +885,13 @@ func _blind_sides(k, b: Dictionary, r: Rect2, scene: Dictionary, how: Dictionary
 	return gaps
 
 
+## Where a house has its front. `front` in the data: quarter turns from the east. Without it, toward the scene's middle.
+func _front_of(b: Dictionary, r: Rect2) -> Vector2:
+	if b.has("front"):
+		return [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1)][int(b.front) % 4]
+	return Vector2(-1, 0) if r.get_center().x > 0.0 else Vector2(1, 0)
+
+
 func _painted_door(k, m: Vector2, out: Vector2, b: Dictionary, how: Dictionary) -> void:
 	var turn := Basis(Vector3.UP, atan2(out.x, out.y))
 	var at := Vector3(m.x, 0, m.y)
@@ -764,6 +907,13 @@ func _painted_door(k, m: Vector2, out: Vector2, b: Dictionary, how: Dictionary) 
 # ------------------------------------------------------------------ walls, doors, things
 
 func _walls(scene: Dictionary) -> void:
+	var k = _wall_shape if _wall_shape != null else _shape_of_walls(scene)
+	_wall_shape = null
+	if not k.is_empty():
+		k.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 1.0})
+
+
+func _shape_of_walls(scene: Dictionary):
 	var k = K.new()
 	for w in scene.get("walls", []):
 		var a := _v(w.from)
@@ -788,8 +938,7 @@ func _walls(scene: Dictionary) -> void:
 				k.box(K.CLOTH, Vector3(p.x, w.height * 0.48, p.y), Vector3(0.11, w.height * _dice.randf_range(0.88, 1.0), 0.03), Color("#695c4a").darkened(_dice.randf() * 0.25), Basis(Vector3.UP, -along.angle()))
 			for y in [0.4, w.height - 0.35]:
 				k.wall(K.PLAIN, a, b, y, y + 0.08, 0.06, Color("#51473a"))
-	if not k.is_empty():
-		k.build(self, {"reach": 0.42, "one_sided": 1.0, "snow": 1.0})
+	return k
 
 
 func _door(d: Dictionary) -> void:
@@ -850,8 +999,9 @@ func _wire_door(d: Dictionary, node: Node3D, a: Vector2, b: Vector2) -> void:
 		node.add_child(hinge)
 		var k = K.new()
 		var w := wide / (2.0 if gate else 1.0)
-		_stuff.camp.wire(k, w - 0.1, 1.15, _dice)
 		var m = _stuff.things.wing(w - 0.06) if gate else _stuff.things.standing({"kind": "wire", "size": [w - 0.1, 0.6], "height": 1.15}, Vector2(0, 1))
+		k.mute = m != null
+		_stuff.camp.wire(k, w - 0.1, 1.15, _dice)
 		if m != null:
 			hinge.add_child(m)
 			K.put(m, "reach", 0.6)
@@ -909,6 +1059,61 @@ func post(now: Dictionary) -> void:
 		_boxes.append(m)
 
 
+## The boot of a car that stands is open (`at` the place where one searches it), or none is (INF).
+func boot(at: Vector2) -> void:
+	if at == _open_at:
+		return
+	_open_at = at
+	var near := ""
+	var far := 4.5
+	for id in _boots:
+		if at != Vector2.INF and at.distance_to(_v(_boots[id].p.at)) < far:
+			far = at.distance_to(_v(_boots[id].p.at))
+			near = id
+	for id in _boots:
+		var b: Dictionary = _boots[id]
+		if id == near and b.open == null:
+			var dice := RandomNumberGenerator.new()		# as when it was built, or it would look like another car
+			dice.state = b.dice
+			var again = _stuff.vehicle(b.p.merged({"boot": true}, true), dice, b.out)
+			b.open = again.mesh if again != null else b.shut
+			if again != null:
+				again.free()
+		if is_instance_valid(b.node):
+			b.node.mesh = b.open if id == near else b.shut
+
+
+## What lies beside a road in hundreds, one node for each shape in a square: Defilade has room for 4,096 things with values of
+## their own, everything of the game's included. Nobody bumps into it, chooses it or finds it in `props`.
+func _wayside(all: Array) -> void:
+	var of := {}				# mesh -> places
+	for p in all:
+		var whole: Array = _stuff.things.how(p).size
+		var plain: Dictionary = {"id": p.id, "kind": p.kind, "size": [whole[0], whole[1]], "height": whole[2]}
+		var one: MeshInstance3D = _stuff.things.standing(plain, Vector2(0, -1))
+		if one == null:
+			continue
+		var s := Vector3.ONE * float(p.height) / float(whole[2])
+		if p.kind == "snow_ridge":
+			s.x = float(p.size[0]) / float(whole[0])
+			s.z = float(p.size[1]) / float(whole[1])
+		if not of.has(one.mesh):
+			of[one.mesh] = []
+		of[one.mesh].append(Transform3D(Basis(Vector3.UP, -float(p.get("turn", 0.0))) * Basis.from_scale(s), Vector3(p.at[0], 0, p.at[1])))
+		one.free()
+	for mesh in of:
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = MultiMesh.new()
+		n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		n.multimesh.mesh = mesh
+		n.multimesh.instance_count = of[mesh].size()
+		for i in of[mesh].size():
+			n.multimesh.set_instance_transform(i, of[mesh][i])
+		add_child(n)
+		K.put(n, "reach", 0.5)
+		K.put(n, "snow", 0.0)
+
+
 func _prop(p: Dictionary, good: bool) -> void:
 	if p.get("counted", false):
 		_pile = p
@@ -920,11 +1125,15 @@ func _prop(p: Dictionary, good: bool) -> void:
 	var size: Array = p.get("size", [1, 1])
 	var flat: bool = p.get("height", 1.0) < 0.1
 	var how := {}
+	var before := _dice.state
 	var m = _stuff.vehicle(p, _dice, up == 0.0)
 	if m != null:
+		_boots[p.id] = {"p": p, "dice": before, "node": m, "shut": m.mesh, "open": null, "out": up == 0.0}
 		add_child(m)
 		K.put(m, "reach", 0.5)
 		K.put(m, "snow", _stuff.vehicles.BURNT if p.get("state", "") == "burnt" else _stuff.vehicles.SNOWED)
+		if p.kind == "ladder_cart":
+			_ladder_on(m, size)
 	else:
 		m = _stuff.thing(p, _dice, _front(p), _lamp_at(p), how)
 		if m != null:
@@ -965,6 +1174,8 @@ func _prop(p: Dictionary, good: bool) -> void:
 
 ## Where the front of a thing looks: away from the nearest wall, or else to the south, where the camera is.
 func _front(p: Dictionary) -> Vector2:
+	if p.has("front"):
+		return _v(p.front)
 	var size: Array = p.get("size", [1, 1])
 	var ways := [Vector2(0, 1), Vector2(0, -1)] if size[0] >= size[1] else [Vector2(1, 0), Vector2(-1, 0)]
 	if absf(float(p.get("turn", 0.0))) > 0.3:
@@ -980,6 +1191,19 @@ func _front(p: Dictionary) -> Vector2:
 				least = minf(least, way.x if way.x > 0.0 else way.y)
 		far.append(least)
 	return ways[1] if far[1] > far[0] + 0.4 else ways[0]
+
+
+## A ladder lies over the edge of its cart and sticks out behind.
+func _ladder_on(cart: MeshInstance3D, size: Array) -> void:
+	var along: bool = size[0] > size[1]
+	var l = _stuff.thing({"kind": "ladder", "size": [3.3, 0.48] if along else [0.48, 3.3], "height": 0.09}, RandomNumberGenerator.new(), Vector2(0, 1), Vector3.INF, {})
+	if l == null:
+		return
+	cart.add_child(l)
+	K.put(l, "reach", 0.5)
+	K.put(l, "snow", _stuff.things.SNOWED)
+	# on its own scale, not on the cart's
+	l.transform = cart.transform.affine_inverse() * Transform3D(Basis(Vector3.BACK if along else Vector3.RIGHT, 0.09) * Basis(Vector3.UP, 0.05), Vector3(0.25 if along else 0.1, 0.9, 0.1 if along else 0.25))
 
 
 ## Where the light hangs that belongs to a thing, seen from it. INF: there is none.
@@ -999,6 +1223,13 @@ func put_out(houses: Array) -> void:
 
 
 ## Bare trees behind the houses and in the gardens: only where nothing is planned, and only to look at.
+func _grow(i: int) -> void:
+	var k = K.new()
+	_stuff._tree(k, _dice, 6.0 + i)
+	var ours = _stuff.things.tree(i, 6.0 + i)
+	_kinds.append(ours if ours != null else k.mesh())
+
+
 func _trees(scene: Dictionary) -> void:
 	var s: Array = scene.size
 	var taken: Array[Rect2] = []
@@ -1007,12 +1238,6 @@ func _trees(scene: Dictionary) -> void:
 	for g in scene.get("ground", []):
 		if g.kind != "grass":
 			taken.append(Rect2(g.rect[0], g.rect[1], g.rect[2], g.rect[3]).grow(0.8))
-	var kinds := []
-	for i in 4:
-		var k = K.new()
-		_stuff._tree(k, _dice, 6.0 + i)
-		var ours = _stuff.things.tree(i, 6.0 + i)
-		kinds.append(ours if ours != null else k.mesh())
 	for i in 90:
 		var at := Vector2(_dice.randf_range(s[0] - 8.0, s[2] + 8.0), _dice.randf_range(s[1] - 8.0, s[3] + 8.0))
 		var free := true
@@ -1021,7 +1246,7 @@ func _trees(scene: Dictionary) -> void:
 				free = false
 		if free:
 			var m := MeshInstance3D.new()
-			m.mesh = kinds[i % 4]
+			m.mesh = _kinds[i % 4]
 			m.position = Vector3(at.x, 0, at.y)
 			m.rotation.y = _dice.randf() * TAU
 			m.scale = Vector3.ONE * _dice.randf_range(0.8, 1.2)
@@ -1034,22 +1259,75 @@ func _trees(scene: Dictionary) -> void:
 
 # ------------------------------------------------------------------ while it runs
 
+static func ahead(at: Vector2, facing: float) -> Array:
+	return range(1, 6).map(func(n): return at + Vector2.from_angle(facing) * n * 4.0)
+
+
 ## Which houses have to be opened, so that nobody one follows is hidden: those they are in, and those that stand between
 ## them and the camera: `to_camera` is the way there on the ground, south as long as nobody turns it.
-func open_for(people: Array, slope: float, to_camera := Vector2(0, 1)) -> void:
+## `ahead`: places on the way that one's own person looks along, the nearest first (`ahead`): what stands between those and the
+## camera opens, too, as far as no house stands in that way itself.
+func open_for(people: Array, slope: float, to_camera := Vector2(0, 1), ahead_ := []) -> void:
 	var all := people.duplicate()
 	for h in houses.values():		# the whole room one stands in has to be free, not only the person
 		if h.enter and not people.is_empty() and h.rect.has_point(people[0]):
 			var way: Vector2 = _through(h.rect, people[0], to_camera)
 			all.append(people[0] + to_camera * maxf(way.y - 0.3, 0.0))
+	for p in ahead_:
+		if houses.values().any(func(h): return h.rect.has_point(p)):
+			break
+		all.append(p)
+	if quick and all.size() > 8:
+		_open_for_many(all, slope, to_camera)
+		return
 	for id in houses:
 		var h: Dictionary = houses[id]
 		var want := 0.0
 		for p in all:
-			if _hides(h, p, slope, to_camera):
+			if h.rect.grow((h.high + 0.6) / slope + 1.0).has_point(p) and _hides(h, p, slope, to_camera):
 				want = 1.0
 				break
 		h.want = want
+
+
+static var quick := true		# false: the old way, for whoever compares
+const SQUARE := 8.0
+
+
+## The same for a crowd: each house asks only those who stand near it.
+func _open_for_many(all: Array, slope: float, to_camera: Vector2) -> void:
+	var near := {}
+	var least := Vector2(INF, INF)
+	var most := -least
+	for p: Vector2 in all:
+		least = least.min(p)
+		most = most.max(p)
+		var c := Vector2i((p / SQUARE).floor())
+		var some = near.get(c)
+		if some == null:
+			near[c] = [p]
+		else:
+			some.append(p)
+	for h: Dictionary in houses.values():
+		var r: Rect2 = h.rect.grow((h.high + 0.6) / slope + 1.0)
+		h.want = 0.0
+		if r.end.x < least.x or r.end.y < least.y or r.position.x > most.x or r.position.y > most.y:
+			continue
+		var from := Vector2i((r.position.max(least) / SQUARE).floor())
+		var to := Vector2i((r.end.min(most) / SQUARE).floor())
+		for x in range(from.x, to.x + 1):
+			for z in range(from.y, to.y + 1):
+				var some = near.get(Vector2i(x, z))
+				if some == null:
+					continue
+				for p: Vector2 in some:
+					if r.has_point(p) and _hides(h, p, slope, to_camera):
+						h.want = 1.0
+						break
+				if h.want > 0.0:
+					break
+			if h.want > 0.0:
+				break
 
 
 func _hides(h: Dictionary, p: Vector2, slope: float, to_camera: Vector2) -> bool:

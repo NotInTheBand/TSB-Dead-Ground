@@ -5,24 +5,39 @@ extends RefCounted
 
 const PLACES := "Skeleton3D:"
 
+var far_south := false
 var folder := ""
 var about := {}
+var packs := {}				# art/people/packs.json: the backpacks and where they hang on whom
 var clips := AnimationLibrary.new()
 var pace := {}				# clip -> metres a second at which the feet stay where they are
 var K
 var _made := {}				# body -> scene
 var _held := {}
+var _vests := {}
 var _shader: Shader
+var _simple := {}			# body -> [mesh, skin], for a look from far away
+var _in_game := false
+var _small
 
 
 ## Is there anything at all?
 func setup(lib) -> bool:
 	K = lib.of("body_yard/kit")
+	_small = lib.of("body_yard/small")
 	folder = lib.folder.path_join("art/people")
 	about = lib.json("art/people/people")
 	if about.is_empty():
 		return false
-	_shader = load(lib.folder.path_join("body_yard/shaders/person.gdshader"))
+	# whoever wears a backpack has another body: straps in front, the back free
+	packs = lib.json("art/people/packs")
+	for who in packs.get("people", {}):
+		if about.people.has(who):
+			about.people[who + "_pack"] = about.people[who].duplicate()
+			if who in packs.get("same_picture", []):
+				about.people[who + "_pack"].paint = who
+	_shader = lib.of("body_yard/shaders").of("person")
+	_in_game = lib.of("body_yard/shaders").in_game
 	for f in about.movements:
 		_take_clips(_read(f))
 	return clips.get_animation_list().size() > 0
@@ -45,14 +60,13 @@ func make_ready(who: String) -> bool:
 	if skeleton == null or body == null:
 		one.free()
 		return false
-	var old: BaseMaterial3D = body.get_active_material(0)
-	var m := ShaderMaterial.new()
-	m.shader = _shader
-	m.set_shader_parameter("colour", _with_small_ones(old.albedo_texture, false))
-	m.set_shader_parameter("bumps", _with_small_ones(old.normal_texture, true))
-	m.set_shader_parameter("has_bumps", old.normal_texture != null)
-	m.set_shader_parameter("filthy", 1.0 if about.people[who].get("infected", false) else 0.0)
-	body.mesh.surface_set_material(0, m)
+	var paint: String = about.people[who].get("paint", "")		# the same person with room for a backpack: wears the same picture
+	if paint != "" and make_ready(paint):
+		var other: Node3D = _made[paint].instantiate()
+		body.mesh.surface_set_material(0, (_first(other, "MeshInstance3D") as MeshInstance3D).mesh.surface_get_material(0))
+		other.free()
+	else:
+		body.mesh.surface_set_material(0, _paint(who, body, _in_game and FileAccess.file_exists(folder.path_join(who + "_rime.jpg"))))
 	body.name = "Body"
 	# bones move out of the mesh's own box, above all when somebody lies down
 	body.custom_aabb = AABB(Vector3(-1.4, -0.5, -1.8), Vector3(2.8, 2.9, 3.6))
@@ -80,17 +94,87 @@ func make_ready(who: String) -> bool:
 	return _made[who] != null
 
 
+## `far_south`: also the oldest infected, whom nobody meets before the south (11 MB of pictures on the card for each body).
 func one_more() -> bool:
 	for who in about.people:
-		if not _made.has(who):
+		if about.people[who].get("waits", false) and not far_south:
+			continue
+		if not _made.has(who) and (_in_game or not about.people[who].get("defilade", false)):
 			make_ready(who)
+			if _in_game:
+				simple(who)
 			return true
 	return false
+
+
+func _paint(who: String, body: MeshInstance3D, rime: bool) -> ShaderMaterial:
+	var old: BaseMaterial3D = body.get_active_material(0)
+	var m := ShaderMaterial.new()
+	m.shader = _shader
+	var colour: Texture2D = old.albedo_texture
+	if rime:					# in Defilade white snow on them melts into the white of the ground
+		var bytes := FileAccess.get_file_as_bytes(folder.path_join(who + "_rime.jpg"))
+		var ready: Texture2D = _small.of(folder.path_join(_small.name_of(who + "_rime.jpg")), bytes)
+		var i := Image.new()
+		if ready != null:
+			colour = ready
+		elif i.load_jpg_from_buffer(bytes) == OK:
+			colour = ImageTexture.create_from_image(i)
+	m.set_shader_parameter("colour", _with_small_ones(colour, false))
+	m.set_shader_parameter("bumps", _with_small_ones(old.normal_texture, true))
+	m.set_shader_parameter("has_bumps", old.normal_texture != null)
+	m.set_shader_parameter("filthy", (0.5 if _in_game else 1.0) if about.people[who].get("infected", false) else 0.0)
+	return m
+
+
+## The same body with an eighth of the triangles, for the same bones: [mesh, skin], or [] if there is none.
+func simple(who: String) -> Array:
+	if not _simple.has(who):
+		_simple[who] = []
+		if FileAccess.file_exists(folder.path_join(who + "_far.glb")):
+			var one := _read(who + "_far.glb")
+			var body: MeshInstance3D = _first(one, "MeshInstance3D") if one != null else null
+			if body != null and body.skin != null:
+				body.mesh.surface_set_material(0, _paint(who, body, false))
+				_simple[who] = [body.mesh, body.skin]
+			if one != null:
+				one.free()
+	return _simple[who]
 
 
 ## A new body, or null: then there is none, and the figure made of shapes stays.
 func person(who: String) -> Node3D:
 	return _made[who].instantiate() if knows(who) and make_ready(who) else null
+
+
+## How this person wears this backpack: {"at", "own_at", "lie_tilt", "lie_tilt_lift"}, {} if nobody drew that.
+func worn(who: String, pack: String) -> Dictionary:
+	return packs.get("people", {}).get(who, {}).get(pack, {})
+
+
+## The same with a vest below it, or with the vest alone (`pack` ""): the back is thicker then. {} if nobody drew that.
+func over_vest(who: String, pack: String) -> Dictionary:
+	return packs.get("people", {}).get(who, {}).get("over_vest", {}).get(pack if pack != "" else "none", {})
+
+
+## A vest that moves with the bones: [[mesh, skin] of the vest, the same of a backpack's straps over it], [] if there is none.
+func vest(id: String) -> Array:
+	if not _vests.has(id):
+		_vests[id] = []
+		if id in packs.get("vests", []) and FileAccess.file_exists(folder.path_join(id + "_worn.glb")):
+			var one := _read(id + "_worn.glb")
+			for n in ["Vest", "Straps"]:
+				var m := one.find_child(n, true, false) as MeshInstance3D if one != null else null
+				if m != null:
+					_vests[id].append([_painted(m.mesh), m.skin])
+			if one != null:
+				one.free()
+	return _vests[id]
+
+
+## What can lie on the ground as a model of its own.
+func lies(id: String) -> bool:
+	return id in packs.get("packs", []) or id in packs.get("vests", []) or id in packs.get("lies", [])
 
 
 ## How a clip holds some bones at its beginning: bone -> how it is turned.
@@ -162,19 +246,28 @@ func _take_clips(from: Node3D) -> void:
 
 func _read(file: String) -> Node3D:
 	var bytes := FileAccess.get_file_as_bytes(folder.path_join(file))
+	var own: Array = [_small.of(folder.path_join(_small.name_of(file)), bytes), _small.of(folder.path_join(_small.name_of(file, true)), bytes)]
 	var state := GLTFState.new()
-	state.handle_binary_image_mode = GLTFState.HANDLE_BINARY_IMAGE_MODE_EMBED_AS_UNCOMPRESSED
+	state.handle_binary_image_mode = GLTFState.HANDLE_BINARY_IMAGE_MODE_EMBED_AS_UNCOMPRESSED if own[0] == null else GLTFState.HANDLE_BINARY_IMAGE_MODE_DISCARD_TEXTURES
 	var document := GLTFDocument.new()
 	if bytes.is_empty() or document.append_from_buffer(bytes, "", state) != OK:
 		push_warning("Dead Ground: art/people/%s can't be read" % file)
 		return null
-	return document.generate_scene(state, 30) as Node3D
+	var one := document.generate_scene(state, 30) as Node3D
+	if own[0] != null:
+		for m: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+			for i in m.mesh.get_surface_count():
+				var paint := m.mesh.surface_get_material(i) as BaseMaterial3D
+				if paint != null:
+					paint.albedo_texture = own[0]
+					paint.normal_texture = own[1]
+	return one
 
 
 ## Pictures read this way come without smaller copies of themselves, and from above they would flicker.
 func _with_small_ones(t: Texture2D, bumps: bool) -> Texture2D:
-	if t == null:
-		return null
+	if t == null or (t is ImageTexture and t.get_format() >= Image.FORMAT_DXT1):		# that one has them already
+		return t
 	var image := t.get_image()
 	if image == null or image.has_mipmaps():
 		return t

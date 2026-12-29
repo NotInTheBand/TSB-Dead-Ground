@@ -11,6 +11,7 @@ const PRESSING := ["contact", "many", "down", "player_down", "last_rounds"]
 
 var w
 var lines := {}
+var kin := {}  ## who -> whose lines they use where they have none of their own
 var m := {"last": {}, "nods": {}, "free_at": 0.0, "again": {}}
 
 
@@ -23,7 +24,7 @@ func setup(world, data: Dictionary, saved := {}) -> void:
 
 ## how: "say", "whisper" or "shout". Gives back whether he spoke. `from` is where a call about somebody points to.
 func say(man: String, about: String, how := "say", more := {}) -> bool:
-	if w.time < float(m.free_at) and about not in PRESSING:
+	if is_busy() and about not in PRESSING:
 		return false
 	var key := "%s %s" % [man, about]
 	if w.time < float(m.again.get(key, 0.0)):
@@ -35,6 +36,11 @@ func say(man: String, about: String, how := "say", more := {}) -> bool:
 	m.again[key] = w.time + float(more.get("rest", 4.0))
 	w.say(man, str(line[0]), str(line[1]), how, PAUSE)
 	return true
+
+
+## Whether somebody else is speaking.
+func is_busy() -> bool:
+	return w.time < float(m.free_at)
 
 
 ## The answer to an order. The first time a man gets an order he always speaks, so that a player knows he has been heard.
@@ -50,6 +56,8 @@ func answer(man: String, about: String, how := "say") -> bool:
 
 func _pick(man: String, about: String) -> Array:
 	var all: Array = lines.get(man, {}).get(about, [])
+	if all.is_empty():
+		all = lines.get(kin.get(man, ""), {}).get(about, [])
 	if all.is_empty():
 		return []
 	var last := int(m.last.get(man + " " + about, -1))

@@ -26,6 +26,33 @@
 			"name": "@try.seat"
 		}
 	},
+	"unit_types": {
+		"clothes_1": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 1
+		},
+		"clothes_2": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 2
+		},
+		"clothes_3": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 3
+		},
+		"clothes_4": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 4
+		},
+		"clothes_5": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 5
+		}
+	},
 	"places": {
 		"yard": {
 			"at": [
@@ -62,8 +89,15 @@
 		"infected": {
 			"side": "east",
 			"units": [
-				"rifles:10",
-				"rifles:4"
+				"clothes_1:2",
+				"clothes_2:2",
+				"clothes_3:2",
+				"clothes_4:2",
+				"clothes_5:2",
+				"clothes_1:1",
+				"clothes_2:1",
+				"clothes_3:1",
+				"clothes_4:1"
 			],
 			"at": "elsewhere",
 			"owner": "story"

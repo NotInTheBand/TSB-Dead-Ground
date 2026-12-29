@@ -94,7 +94,7 @@ spot("garage_stove_1", "stove", 12.2, 241.8, "Stove", 6)
 spot("garage_shelf", "search", 22.5, 242, "Tins and rags", 4, [("parts", 1), ("bottle", 2)])
 prop("small_car", 30, 220.6, 3.8, 1.7, 1.5, blocks="both", state="damaged")
 prop("small_car", -47, 224.4, 3.8, 1.7, 1.5, blocks="both", state="whole")
-spot("mill_car", "search", 27.6, 220.6, "Boot of the car", 4, [("tin", 1), ("pistol_rounds", 6)], loud=5)
+spot("mill_car", "search", 27.6, 220.6, "Boot of the car", 4, [("tin", 1), ("pistol_rounds", 6)], loud=5, boot=6)
 for x, z in ((-20, 217.8), (12, 217.8), (40, 217.8), (-7.2, 250), (7.2, 280)):
     prop("lamp_post", x, z, 0.3, 0.3, 5.0)
 
@@ -144,7 +144,7 @@ scene = {
     "id": "the_van", "name": "The van", "size": [-62, 143, 62, SOUTH], "light": {"hour": 18.6, "dark": 0.55, "night": True},
     "lights": [{"id": "post_fire", "kind": "fire", "at": [-7.8, 198.6], "high": 0.8, "reach": 6}, {"id": "cellar_light", "kind": "lantern", "at": [-13.4, 157.7], "high": 1.0, "reach": 6, "from": "battery"},
                {"id": "garage_fire", "kind": "fire", "at": [12.2, 241.8], "high": 0.8, "reach": 6}],
-    "start": [[4.5, 202.5, S], [5.8, 203.5, S], [3.2, 202, S], [6.4, 202, S]], "kit": ["spade", "pistol", "torch"],
+    "start": [[4.5, 202.5, S], [5.8, 203.5, S], [3.2, 202, S], [6.4, 202, S]], "kit": ["spade", "pistol", "torch"], "their_car": "post_van",
     "ground": ground, "walls": walls, "windows": windows, "buildings": buildings, "doors": doors, "props": props, "spots": spots, "infected": infected, "people": [],
     "cars": [{"id": "post_van", "kind": "post_van", "at": [0, 206.5], "facing": S, "players": True, "needs": "battery", "cold": 20, "alarm": False}],
     "roads": {"points": {"yard": [0, 206], "cross": [0, 222.5], "west": [-60, 222.5], "east": [60, 222.5], "south": [0, 596]},

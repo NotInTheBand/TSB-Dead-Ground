@@ -1,0 +1,21 @@
+{
+ "note": "What soldiers do when they see an infected (rules/soldiers.gd). All numbers are first guesses. metres, seconds.",
+ "every": 0.5,
+ "sees": {"far": 60, "wide": 150, "near": 6, "night": 22, "lit": 42, "standing": 14},
+ "looks": 10, "sure": 1.2,
+ "within": 40,
+ "too_many": 2.0, "beside": 15,
+ "tells": 35, "remembers": 9,
+ "hears": {"scream": 45, "shot": 60, "grabbed": 25, "glass": 25},
+ "goes": 60, "near_enough": 14, "looks_round": 4,
+ "bounds": 3.0, "covers_from": 9, "covers_to": 30,
+ "points_past": 25,
+ "at_post": 5, "calm": 20, "turns_within": 4,
+ "speeds": {"walk": 1.7, "hunt": 3.0, "run": 4.4},
+ "health": 100, "held_hurts": 12, "tears_free": 0.3, "blow": 35, "loud": 60,
+ "gun": {"reach": 40, "every": 1.3, "hits": 0.55, "harm": 34, "clip": 30, "magazines": 6, "reload": 3.0},
+ "words": {
+  "west": {"sees": ["Contact! There!", "One of them. On me.", "Over there!"], "many": ["Too many! Back!", "Back to the post! Go!"], "clear": ["Clear.", "It's down."]},
+  "east": {"sees": ["Вон там!", "Один! За мной!", "Там, у дома!"], "many": ["Их слишком много! Назад!", "Отходим! Отходим!"], "clear": ["Чисто.", "Готов."]}
+ }
+}

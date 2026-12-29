@@ -5,6 +5,9 @@ extends RefCounted
 
 const ROUND := 1536		# directions all around. At 20 m two of them are 8 cm apart
 const KNOWN := 4.0		# points a metre on the map of what was seen
+const ROLL := 320.0		# on a large land the map covers only this many metres around the person. It has to hold whole STEPs
+const STEP := 16.0		# and goes along in steps of so many
+const COARSE := 1.0		# points a metre on a second map, of the whole land, from which a place comes back
 const MOST := 5			# pairs of eyes, as in the shader
 const CASTS := 3		# of them are looked through anew in one picture at the most, the own ones among them
 const AROUND := 6.0		# metres one may go before the walls near by are picked out anew
@@ -18,6 +21,8 @@ var near := 3.0
 var night				# night.gd, or null by day
 
 var _still: Array = []		# what never moves: [a, b]
+var _own: Array = []		# of it, what the scene itself has
+var _parts := {}			# block of a city -> [its walls, its doors]
 var _doors := {}			# id: [a, b, open]
 var _all: Array[Dictionary] = []	# for each pair: {at, facing, wide, far, near, rays, was, home, walls}, as they are drawn
 var _count := 1
@@ -29,7 +34,13 @@ var _texture: ImageTexture
 var _eyes_image: Image
 var _eyes_texture: ImageTexture
 var _view: SubViewport
-var _sheets: Array[ColorRect] = []	# one for each pair, over the part of the map that they can reach
+var _sheets := []			# for each pair [sheets, paint], over the part of the map that they can reach. On a map that rolls along a
+							# part can lie over the edge and go on at the other side, so there are four of each
+var _rolls := false
+var _here := Rect2()		# what the map covers now, if it rolls along
+var _all_view: SubViewport	# the coarse map
+var _all_sheets := []
+var _again := []			# [sheets, paint, picture in which it was shown]: the pieces that have just come onto the map
 var _size := Rect2()
 
 
@@ -43,10 +54,11 @@ func setup(scene: Dictionary, host: Node, haze: float) -> void:
 	for n in MOST:
 		var rays := PackedFloat32Array()
 		rays.resize(ROUND)
-		_all.append({"at": Vector2.ZERO, "facing": 0.0, "wide": wide, "far": 0.5, "most": 0.5, "near": 0.1, "rays": rays, "was": [], "home": Vector2.INF, "walls": []})
+		_all.append({"at": Vector2.ZERO, "facing": 0.0, "wide": wide, "far": 0.5, "most": 0.5, "near": 0.1, "rays": rays, "was": [], "home": Vector2.INF, "walls": [], "doors": []})
 	var s: Array = scene.size
 	_size = Rect2(s[0], s[1], s[2] - s[0], s[3] - s[1]).grow(4.0)
 	_find_still(scene)
+	_own = _still
 	_image = Image.create_empty(ROUND, MOST, false, Image.FORMAT_RF)
 	_texture = ImageTexture.create_from_image(_image)
 	_eyes_image = Image.create_empty(MOST, 2, false, Image.FORMAT_RGBAF)
@@ -55,22 +67,107 @@ func setup(scene: Dictionary, host: Node, haze: float) -> void:
 	RenderingServer.global_shader_parameter_set("sight_eyes", _eyes_texture)
 	RenderingServer.global_shader_parameter_set("sight_area", Vector4(_size.position.x, _size.position.y, _size.size.x, _size.size.y))
 	RenderingServer.global_shader_parameter_set("sight_how", Vector4(far, near, 1.0, haze))
-	_view = SubViewport.new()
-	_view.size = Vector2i((_size.size * KNOWN).ceil())
-	_view.disable_3d = true
-	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_view.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+	_rolls = scene.has("land") and maxf(_size.size.x, _size.size.y) > ROLL
+	_view = _map(Vector2(ROLL, ROLL) * KNOWN if _rolls else _size.size * KNOWN, host)
+	if _rolls:
+		_all_view = _map(_size.size * COARSE, host)
+		for i in 2:
+			var one := _sheet(_view, load("res://dead_ground/body_yard/shaders/known_again.gdshader"), 4)
+			one[1].set_shader_parameter("all", _all_view.get_texture())
+			one[1].set_shader_parameter("area", Vector4(_size.position.x, _size.position.y, _size.size.x, _size.size.y))
+			one.append(0)
+			_again.append(one)
+		RenderingServer.global_shader_parameter_set("sight_area", Vector4(0, 0, -ROLL, -ROLL))
 	for n in MOST:
+		_sheets.append(_sheet(_view, load("res://dead_ground/body_yard/shaders/known.gdshader"), 4 if _rolls else 1))
+		_sheets[n][1].set_shader_parameter("eyes", n)
+		if _rolls:
+			_all_sheets.append(_sheet(_all_view, _sheets[n][1].shader, 1))
+			_all_sheets[n][1].set_shader_parameter("eyes", n)
+	RenderingServer.global_shader_parameter_set("sight_known", _view.get_texture())
+
+
+func _map(size: Vector2, host: Node) -> SubViewport:
+	var v := SubViewport.new()
+	v.size = Vector2i(size.ceil())
+	v.disable_3d = true
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	v.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+	host.add_child(v)
+	return v
+
+
+func _sheet(on: SubViewport, shader: Shader, how_many: int) -> Array:
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	var list := []
+	for i in how_many:
 		var sheet := ColorRect.new()
-		var paint := ShaderMaterial.new()
-		paint.shader = load("res://dead_ground/body_yard/shaders/known.gdshader")
-		paint.set_shader_parameter("eyes", n)
 		sheet.material = paint
 		sheet.visible = false
-		_view.add_child(sheet)
-		_sheets.append(sheet)
-	host.add_child(_view)
-	RenderingServer.global_shader_parameter_set("sight_known", _view.get_texture())
+		on.add_child(sheet)
+		list.append(sheet)
+	return [list, paint]
+
+
+## Lays a sheet over a piece of the world, on the map that rolls along in up to four pieces.
+func _put(sheet: Array, part: Rect2) -> void:
+	sheet[1].set_shader_parameter("part", Vector4(part.position.x, part.position.y, part.size.x, part.size.y))
+	if not _rolls:
+		_put_one(sheet[0][0], part, _size, _view)
+		return
+	var from := part.position.posmod(ROLL)
+	for i in 4:
+		_put_one(sheet[0][i], Rect2(from - Vector2(i % 2, i / 2) * ROLL, part.size), Rect2(0, 0, ROLL, ROLL), _view)
+
+
+func _put_one(sheet: ColorRect, part: Rect2, area: Rect2, view: SubViewport) -> void:
+	sheet.position = (part.position - area.position) / area.size * Vector2(view.size)
+	sheet.size = part.size / area.size * Vector2(view.size)
+
+
+## The map goes along with the person. What comes onto it takes the place of what lies farthest behind.
+func _roll() -> void:
+	for a in _again:
+		if Engine.get_frames_drawn() > a[2]:
+			for s in a[0]:
+				s.visible = false
+	var to := Rect2((at / STEP).round() * STEP - Vector2(ROLL, ROLL) * 0.5, Vector2(ROLL, ROLL))
+	if to == _here:
+		return
+	for a in _again:		# the last ones aren't on the map yet: a moment more, there is room enough at the edge
+		if a[0][0].visible and _here.has_point(at) and _here.grow(-STEP * 3.0).has_point(at):
+			return
+	var by := to.position - _here.position
+	var fresh := [to]
+	if _here.size.x > 0.0 and absf(by.x) < ROLL and absf(by.y) < ROLL:
+		fresh = [
+			Rect2(_here.end.x if by.x > 0.0 else to.position.x, to.position.y, absf(by.x), ROLL),
+			Rect2(to.position.x, _here.end.y if by.y > 0.0 else to.position.y, ROLL, absf(by.y))]
+	for i in fresh.size():
+		if fresh[i].has_area():
+			_put(_again[i], fresh[i])
+			_again[i][2] = Engine.get_frames_drawn()
+			for s in _again[i][0]:
+				s.visible = true
+	_here = to
+
+
+## Other walls stand there now (body_yard/towns.gd).
+func land(scene: Dictionary) -> void:
+	var was := _doors
+	_still = []
+	_doors = {}
+	_find_still(scene)
+	_own = _still
+	for p in _parts.values():
+		_still = _still + p[0]
+		for id in p[1]:
+			_doors[id] = was[id]
+	for id in _doors:
+		if was.has(id):
+			_doors[id][2] = was[id][2]
+	_pick_anew()
 
 
 ## Switched off for pictures of the whole town.
@@ -108,7 +205,12 @@ func look(new_at: Vector2, new_facing: float, sight: Dictionary, haze: float, ot
 			if left == 0:
 				_next = n + 1
 	for n in MOST:
-		_sheets[n].visible = n < _count
+		for s in _sheets[n][0]:
+			s.visible = n < _count
+		if _rolls:
+			_all_sheets[n][0][0].visible = n < _count
+	if _rolls:
+		_roll()
 	if not fresh:
 		return
 	var rays := PackedByteArray()
@@ -139,9 +241,10 @@ func _take(n: int, from: Dictionary) -> bool:
 	cast(e)
 	var r := maxf(e.most, e.near * 1.05)
 	var part := Rect2(e.at - Vector2(r, r), Vector2(r, r) * 2.0)
-	_sheets[n].position = (part.position - _size.position) / _size.size * Vector2(_view.size)
-	_sheets[n].size = part.size / _size.size * Vector2(_view.size)
-	_sheets[n].material.set_shader_parameter("part", Vector4(part.position.x, part.position.y, part.size.x, part.size.y))
+	_put(_sheets[n], part)
+	if _rolls:
+		_all_sheets[n][1].set_shader_parameter("part", Vector4(part.position.x, part.position.y, part.size.x, part.size.y))
+		_put_one(_all_sheets[n][0][0], part, _size, _all_view)
 	return true
 
 
@@ -192,6 +295,32 @@ func _find_still(scene: Dictionary) -> void:
 		_doors[d.id] = [_v(d.from), _v(d.to), d.get("open", false)]
 
 
+## Blocks of a city come and go (streets.gd).
+func wake(id: String, part: Dictionary) -> void:
+	var before := _still
+	_still = []
+	_find_still(part)
+	_parts[id] = [_still, part.get("doors", []).map(func(d): return d.id)]
+	_still = before + _parts[id][0]
+	_pick_anew()
+
+
+func sleep(id: String) -> void:
+	for d in _parts[id][1]:
+		_doors.erase(d)
+	_parts.erase(id)
+	_still = _own
+	for p in _parts.values():
+		_still = _still + p[0]
+	_pick_anew()
+
+
+func _pick_anew() -> void:
+	for e in _all:
+		e.home = Vector2.INF
+		e.was = []
+
+
 func _box(r: Rect2) -> void:
 	var e := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
 	for i in 4:
@@ -210,13 +339,14 @@ func cast(e: Dictionary) -> void:
 		e.home = from
 		e.home_far = e.most + 2.0
 		e.walls = _still.filter(func(s): return Geometry2D.get_closest_point_to_segment(from, s[0], s[1]).distance_to(from) < e.home_far + AROUND)
+		e.doors = _doors.values().filter(func(d): return d[0].distance_to(from) < e.home_far + AROUND + 4.0)
 	var rays: PackedFloat32Array = e.rays
 	rays.fill(1.0 / 60.0)
 	for s in e.walls:
 		_lay(rays, e, s[0] - from, s[1] - from)
-	for id in _doors:
-		if not _doors[id][2]:
-			_lay(rays, e, _doors[id][0] - from, _doors[id][1] - from)
+	for d in e.doors:
+		if not d[2]:
+			_lay(rays, e, d[0] - from, d[1] - from)
 
 
 func _lay(rays: PackedFloat32Array, e: Dictionary, a: Vector2, b: Vector2) -> void:
@@ -266,5 +396,6 @@ func _lay(rays: PackedFloat32Array, e: Dictionary, a: Vector2, b: Vector2) -> vo
 
 
 func let_go() -> void:
-	if is_instance_valid(_view):
-		_view.queue_free()
+	for v in [_view, _all_view]:
+		if is_instance_valid(v):
+			v.queue_free()

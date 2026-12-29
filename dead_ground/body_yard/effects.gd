@@ -1,5 +1,5 @@
 extends Node3D
-## What happens for a moment: rings of a noise, a flash at the muzzle, stains, the spot one clicked on.
+## What happens for a moment: rings of a click, breath, stains, the spot one clicked on.
 
 const MOST_STAINS := 80
 const AIM_DOTS := 9
@@ -9,7 +9,6 @@ var K
 var on_click := Callable()	# (at): whatever lies there blinks
 var _click_paint: ShaderMaterial
 var _rings := []		# [node, age, seconds]
-var _flashes := []		# [node, age, seconds]
 var _bits := []			# [node, age, speed, seconds]
 var _stains := []
 var _puffs := []		# [node, age, way]
@@ -133,24 +132,6 @@ func stain(at: Vector2, big := 0.0) -> void:
 		_stains.pop_front().queue_free()
 
 
-func shot(from: Vector3, to: Vector3) -> void:
-	var l := OmniLight3D.new()
-	l.position = from + Vector3(0, 0.2, 0)
-	l.light_color = Color("#ffcf8a")
-	l.light_energy = 7.0
-	l.omni_range = 11.0
-	l.shadow_enabled = true
-	add_child(l)
-	_flashes.append([l, 0.0, 0.07])
-	var k = K.new()
-	var way := (to - from).normalized()
-	k.pole(K.GLOW, from, from + way * 0.55, 0.12, 0.01, Color("#ffd793"), 5)
-	k.pole(K.GLOW, from + way * minf(1.0, from.distance_to(to) * 0.3), to, 0.012, 0.012, Color("#c9a869"), 3)
-	var m = k.build(self, {"reach": -1.0, "glow": 3.0})
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flashes.append([m, 0.0, 0.05])
-
-
 func thrown(from: Vector2, to: Vector2, colour: Color) -> void:
 	var k = K.new()
 	k.pole(K.GLASS, Vector3(0, -0.15, 0), Vector3(0, 0.15, 0), 0.06, 0.03, colour, 6)
@@ -181,11 +162,6 @@ func frame(dt: float) -> void:
 			_rings.erase(r)
 		else:
 			K.put(r[0], "age", r[1] / r[2])
-	for f in _flashes.duplicate():
-		f[1] += dt
-		if f[1] >= f[2]:
-			f[0].queue_free()
-			_flashes.erase(f)
 	for p in _puffs.duplicate():
 		p[1] += dt
 		if p[1] >= 1.5:
@@ -208,7 +184,7 @@ func frame(dt: float) -> void:
 
 
 func wipe() -> void:
-	for list in [_rings, _flashes, _bits, _puffs]:
+	for list in [_rings, _bits, _puffs]:
 		for e in list:
 			e[0].queue_free()
 		list.clear()

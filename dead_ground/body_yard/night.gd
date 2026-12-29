@@ -8,14 +8,17 @@ const AREA := 112.0			# metres of the map, each way
 const FINE := 4.0			# points for each metre
 const MOST := 20			# lights on the map at a time, the nearest ones
 const CASTS := 2			# of them get their shadows anew in one picture, those in one's own hand not counted
+const FLASH := 11.0			# metres that a shot lights up
 const DIES := 1.1			# seconds until lamps are out once their current is gone
 const LOOK := {				# colour, how bright
 	"torch": [Color(1.0, 0.86, 0.6), 1.45], "beam": [Color(1.0, 0.86, 0.6), 1.5], "lamp": [Color(1.0, 0.77, 0.45), 1.3],
 	"flood": [Color(0.95, 0.95, 0.9), 1.1], "window": [Color(1.0, 0.72, 0.38), 0.85], "lantern": [Color(1.0, 0.7, 0.36), 0.9],
-	"candle": [Color(1.0, 0.65, 0.32), 0.7], "fire": [Color(1.0, 0.56, 0.24), 1.0]}
+	"candle": [Color(1.0, 0.65, 0.32), 0.7], "fire": [Color(1.0, 0.56, 0.24), 1.0], "flash": [Color(1.0, 0.84, 0.55), 1.5]}
 
+static var library			# lib.gd, which puts itself here
 var numbers := {}
 
+var share := Callable()		# (name, value): who gets the map of light, if not all surfaces at once
 var panes := {}				# id of a light -> its window's bright panes (town.gd)
 
 var _sight
@@ -28,6 +31,7 @@ var _image: Image
 var _texture: ImageTexture
 var _rays := []				# a row of bytes for each seat
 var _bulbs := {}			# id -> what shines there
+var _glows := {}			# colour -> its paint
 var _power := {}			# what lamps hang on -> 1 with current, 0 without, and a moment in between
 var _corner := Vector2.INF
 var _time := 0.0
@@ -55,7 +59,7 @@ func setup(host: Node3D, scene: Dictionary, sight, K, new_numbers: Dictionary) -
 	for i in MOST:
 		var sheet := ColorRect.new()
 		var paint := ShaderMaterial.new()
-		paint.shader = load("res://dead_ground/body_yard/shaders/light.gdshader")
+		paint.shader = library.of("body_yard/shaders").of("light")
 		paint.set_shader_parameter("rays", _texture)
 		paint.set_shader_parameter("row", (i + 0.5) / MOST)
 		sheet.material = paint
@@ -64,10 +68,34 @@ func setup(host: Node3D, scene: Dictionary, sight, K, new_numbers: Dictionary) -
 		_sheets.append(sheet)
 		_rays.append(empty)
 	host.add_child(_view)
-	RenderingServer.global_shader_parameter_set("night_map", _view.get_texture())
-	RenderingServer.global_shader_parameter_set("night_on", 1.0)
+	_tell("night_map", _view.get_texture())
+	_tell("night_on", 1.0)
 	for l in _still:
 		_bulb(host, l, K)
+
+
+## Other lights are there now (body_yard/towns.gd).
+func land(host: Node3D, scene: Dictionary, K) -> void:
+	_still = scene.get("lights", [])
+	var here := {}
+	for l in _still:
+		here[l.id] = true
+		if not _bulbs.has(l.id):
+			_bulb(host, l, K)
+	for id in _bulbs.keys():
+		if not here.has(id):
+			_bulbs[id].queue_free()
+			_bulbs.erase(id)
+	for l in _all.values():		# their shadows anew, there are other walls
+		l.home = Vector2.INF
+		l.was = Vector2.INF
+
+
+func _tell(what: String, value: Variant) -> void:
+	if share.is_valid():
+		share.call(what, value)
+	else:
+		RenderingServer.global_shader_parameter_set(what, value)
 
 
 ## What shines itself: a bulb, and a soft glow around it.
@@ -80,6 +108,20 @@ func _bulb(host: Node3D, l: Dictionary, K) -> void:
 		var k = K.new()
 		k.box(K.GLOW, Vector3.ZERO, Vector3(0.42, 0.12, 0.24) if l.kind != "lantern" else Vector3(0.14, 0.2, 0.14), c)
 		k.build(node, {"reach": -1.0, "glow": 1.5}).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * (3.4 if l.kind in ["lamp", "flood"] else 1.8)
+	var m := MeshInstance3D.new()
+	m.mesh = q
+	m.material_override = _glow(c)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(m)
+	_bulbs[l.id] = node
+
+
+## One for each colour, and kept: the last one that goes would take the engine's shader with it, and making that anew stops the picture.
+func _glow(c: Color) -> StandardMaterial3D:
+	if _glows.has(c):
+		return _glows[c]
 	var soft := Gradient.new()
 	soft.offsets = [0.0, 0.25, 1.0]
 	soft.colors = [Color(c, 0.55), Color(c, 0.16), Color(c, 0.0)]
@@ -94,14 +136,8 @@ func _bulb(host: Node3D, l: Dictionary, K) -> void:
 	paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	paint.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	paint.albedo_texture = round_it
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE * (3.4 if l.kind in ["lamp", "flood"] else 1.8)
-	var m := MeshInstance3D.new()
-	m.mesh = q
-	m.material_override = paint
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(m)
-	_bulbs[l.id] = node
+	_glows[c] = paint
+	return paint
 
 
 ## `view`: what this player gets. `carried`: torches and headlights where the picture shows them now: [{id, kind, at, look}].
@@ -110,7 +146,7 @@ func frame(dt: float, focus: Vector2, view: Dictionary, carried: Array) -> void:
 	var corner := (focus - Vector2.ONE * AREA * 0.5).snapped(Vector2.ONE * 2.0)
 	if corner != _corner:
 		_corner = corner
-		RenderingServer.global_shader_parameter_set("night_area", Vector4(corner.x, corner.y, AREA, AREA))
+		_tell("night_area", Vector4(corner.x, corner.y, AREA, AREA))
 	var dark: Array = view.get("dark", [])
 	var out: Array = view.me.get("lamps_out", [])
 	var now := []
@@ -133,6 +169,9 @@ func frame(dt: float, focus: Vector2, view: Dictionary, carried: Array) -> void:
 			if at.distance_to(focus) < AREA * 0.6 + float(l.reach):
 				now.append({"id": l.id, "kind": l.kind, "at": at, "reach": float(l.reach), "look": 0.0, "wide": 7.0, "power": power, "off": at.distance_to(focus)})
 	for c in carried:
+		if c.kind == "flash":		# gone before anybody could work out its shadows
+			now.append({"id": c.id, "kind": "flash", "at": c.at, "look": 0.0, "reach": FLASH, "wide": 7.0, "power": c.power, "off": c.at.distance_to(focus) - 40.0})
+			continue
 		var beam: bool = c.kind == "beam"
 		now.append({"id": c.id, "kind": c.kind, "at": c.at, "look": c.look, "reach": float(numbers.headlights if beam else numbers.torch),
 			"wide": deg_to_rad(numbers.headlights_wide if beam else numbers.torch_wide), "power": 1.0, "off": c.at.distance_to(focus) - 40.0})
@@ -173,6 +212,16 @@ func _draw() -> void:
 			_rays[_seats[id]] = _sight.own_rays().to_byte_array()
 			l.was = l.at
 			fresh = true
+		elif l.kind == "flash":
+			if l.was != l.at:
+				l.was = l.at
+				l.rays.fill(1.0 / FLASH)
+				_rays[_seats[id]] = l.rays.to_byte_array()
+				fresh = true
+		elif l.get("anew", false):		# the shadows come later, inside of a battle (lights.gd there)
+			l.anew = false
+			_rays[_seats[id]] = l.rays.to_byte_array()
+			fresh = true
 		elif l.was != l.at and (left > 0 or l.was == Vector2.INF):
 			left -= 1
 			l.was = l.at
@@ -198,7 +247,7 @@ func _draw() -> void:
 		if l.kind in ["fire", "candle"]:
 			var own := absi(hash(id)) % 10
 			strong *= 0.86 + 0.14 * sin(_time * 7.0 + own) * sin(_time * 3.1 + own * 2.0)
-		sheet.visible = true
+		sheet.visible = not l.get("waits", false)
 		sheet.position = (l.was - Vector2.ONE * l.reach - _corner) * FINE
 		sheet.size = Vector2.ONE * l.reach * 2.0 * FINE
 		var paint: ShaderMaterial = sheet.material
@@ -222,6 +271,11 @@ func is_lit(p: Vector2) -> bool:
 	return false
 
 
+## Is this light still on the map?
+func has(l: Dictionary) -> bool:
+	return is_same(_all.get(l.id), l)
+
+
 ## A door opened or closed there.
 func cast_anew(at: Vector2) -> void:
 	for l in _all.values():
@@ -230,6 +284,6 @@ func cast_anew(at: Vector2) -> void:
 
 
 func let_go() -> void:
-	RenderingServer.global_shader_parameter_set("night_on", 0.0)
+	_tell("night_on", 0.0)
 	if is_instance_valid(_view):
 		_view.queue_free()

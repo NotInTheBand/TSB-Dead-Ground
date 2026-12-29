@@ -22,6 +22,7 @@ func _init() -> void:
 	_other_body()
 	_copy()
 	_same()
+	_long_drives()
 	kit.done(self)
 
 
@@ -262,6 +263,7 @@ func _jam() -> void:
 
 
 func _flee() -> void:
+	var fled := 0
 	for sd in [1, 2, 3]:
 		var t = _town(Try.read("square_try"), sd)
 		t.run(15.0)
@@ -282,8 +284,10 @@ func _flee() -> void:
 		var left: int = t.traffic.moving()
 		print("seed %d: %d fled, %d crashes, %d left standing, %d struck, %d still on the way" % [sd, t.traffic.gone.fled, t.traffic.gone.crashes, t.traffic.gone.abandoned, t.traffic.gone.struck, left])
 		kit.ok("the road empties", left <= 4)
-		kit.ok("some get away", t.traffic.gone.fled >= 4)
+		fled += t.traffic.gone.fled
 		kit.ok("cars don't melt into each other (%d)" % most[0], most[0] == 0)
+	# one crash in the wrong place shuts the road, so a single town says little
+	kit.ok("some get away (%d from three towns)" % fled, fled >= 12)
 
 
 func _other_body() -> void:
@@ -320,3 +324,51 @@ func _same() -> void:
 		t.run(40.0)
 		prints.append(t.print_of())
 	kit.ok("same seed, same traffic", prints[0] == prints[1] and prints[0] != prints[2])
+
+
+# Over a large land cars are lines in a list, and real ones near a player. None comes or goes where somebody could see it.
+func _long_drives() -> void:
+	var points := {}
+	var ways := []
+	for k in 7:
+		points["a%d" % k] = [k * 300, 0]
+		if k > 0:
+			ways.append({"from": "a%d" % (k - 1), "to": "a%d" % k, "speed": 13, "wide": 3.2, "main": true})
+		if k in [2, 4]:
+			points["b%d" % k] = [k * 300, 300]
+			ways.append({"from": "a%d" % k, "to": "b%d" % k, "speed": 9, "wide": 2.8})
+	points["b0"] = [0, 300]
+	ways.append({"from": "a0", "to": "b0", "speed": 9, "wide": 2.8})
+	ways.append({"from": "b0", "to": "b2", "speed": 9, "wide": 2.8})
+	ways.append({"from": "b2", "to": "b4", "speed": 9, "wide": 2.8})
+	var trips := {"count": 6, "every": [5, 10], "ways": [["a0", "a6"], ["a6", "a0"], ["a0", "a3"], ["b4", "a0"]], "lost": [[1300, -50, 1800, 50, 6.0]]}
+	var scene: Dictionary = Try.bare({"size": [-50, -100, 1900, 400], "roads": {"points": points, "ways": ways, "trips": trips}, "buildings": [], "props": [], "walls": [], "doors": []})
+	var t = _town(scene, 3)
+	kit.ok("some are on their way from the beginning (%d)" % t.traffic.trips.size(), t.traffic.trips.size() >= 4)
+	t.heroes = [{"id": "p1", "at": Vector2(30, 12), "car": ""}]
+	var s := {"near": INF, "real": 0, "most": 0, "stranded": 0, "slow": 0, "last": {}}
+	t.run(500.0, func():
+		var now := {}
+		for c in t.traffic.all:
+			now[c.id] = c.at.distance_to(t.heroes[0].at)
+			if not s.last.has(c.id):
+				s.real += 1
+				s.near = minf(s.near, now[c.id])
+			if c.mode == "drive" and c.speed < 0.2 and now[c.id] < 140.0:
+				s.slow += 1
+		for id in s.last:
+			if not now.has(id):
+				s.near = minf(s.near, s.last[id])
+		s.last = now
+		s.most = maxi(s.most, now.size())
+		s.stranded = maxi(s.stranded, t.traffic.stranded.size()))
+	kit.ok("cars come by (%d)" % s.real, s.real >= 5)
+	kit.ok("none turns up or vanishes near the player (%.0f m)" % s.near, s.near > 95.0)
+	kit.ok("and they don't stand about (%d ticks)" % s.slow, s.slow < 200)
+	kit.ok("in lost land some never arrive (%d), and not without end (%d cars)" % [s.stranded, s.most], s.stranded > 0 and s.stranded <= 8 and s.most <= 16)
+	var kept: Dictionary = t.traffic.save(true)
+	kit.ok("a save fits", t.traffic.unfit(kept, true) == "")
+	for bad in [["lanes", [99999]], ["at", -1], ["kind", "tank"], ["goal", "moon"], ["s", INF]]:
+		var broken := kept.duplicate(true)
+		broken.trips[0][bad[0]] = bad[1]
+		kit.ok("a wrong %s doesn't" % bad[0], t.traffic.unfit(broken, true) != "")

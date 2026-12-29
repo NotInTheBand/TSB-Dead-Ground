@@ -2,11 +2,15 @@ extends RefCounted
 ## Fills a scene with what already stands on the map: houses near it and their doors. What the scene's own file says
 ## about the same place counts more.
 
-static func fill(names, scene: Dictionary, offset: Vector2) -> Dictionary:
+## `open_too`: a friend who comes later finds doors open that belong to the scene.
+static func fill(names, scene: Dictionary, offset: Vector2, open_too := false) -> Dictionary:
 	var out := scene.duplicate(true)
 	for list in ["buildings", "doors", "walls", "windows", "props", "spots", "infected", "course", "ground", "people", "cars"]:
 		if not out.has(list):
 			out[list] = []
+	for list in ["ground", "props"]:         # the map has it by itself, drawn in the scenario: trees, water
+		# a road of the map can hardly be told from its snow at night. So ours lies on it, with its ruts and what the plough left
+		out[list] = out[list].filter(func(x: Dictionary) -> bool: return x.get("land") != true or x.get("kind", "") == "road")
 	if not out.has("places"):
 		out.places = {}
 	var size: Array = out.size
@@ -26,7 +30,7 @@ static func fill(names, scene: Dictionary, offset: Vector2) -> Dictionary:
 		var all = names.script("world/village_doors.gd").current
 		if is_instance_valid(all):
 			for d in all.doors:
-				if d == null or not d.shown or not d.shut:
+				if d == null or not d.shown or not d.shut and not open_too:
 					continue
 				var at := Vector2(d.centre.x, d.centre.z) - offset
 				if not area.has_point(at):

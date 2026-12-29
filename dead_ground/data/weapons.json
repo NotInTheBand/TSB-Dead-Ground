@@ -4,5 +4,10 @@
 "crowbar": {"name": "Crowbar", "kind": "blow", "harm": 34, "reach": 1.45, "every": 0.85, "stagger": 0.5, "push": 0.35},
 "pistol": {"name": "Service pistol", "kind": "shot", "harm": 56, "every": 0.55, "clip": 8, "starts": 8, "reload": 2.2, "loud": 80, "sure": 9, "far": 28, "ways": ["pistol_quiet", "pistol_long"], "needs": "parts"},
 "pistol_quiet": {"name": "Muffled pistol", "kind": "shot", "harm": 46, "every": 0.65, "clip": 8, "reload": 2.2, "loud": 27, "sure": 8, "far": 24, "ways": []},
-"pistol_long": {"name": "Long pistol", "kind": "shot", "harm": 76, "every": 0.7, "clip": 8, "reload": 2.4, "loud": 95, "sure": 15, "far": 45, "ways": []}
+"pistol_long": {"name": "Long pistol", "kind": "shot", "harm": 76, "every": 0.7, "clip": 8, "reload": 2.4, "loud": 95, "sure": 15, "far": 45, "ways": []},
+"rifle": {"name": "Service rifle", "kind": "shot", "ammo": "rifle_rounds", "harm": 80, "every": 1.1, "clip": 10, "reload": 2.4, "loud": 90, "sure": 16, "far": 50, "ways": []},
+"rifle_sniper": {"name": "Scoped rifle", "kind": "shot", "ammo": "rifle_rounds", "harm": 120, "every": 2.4, "clip": 5, "reload": 2.8, "loud": 120, "sure": 24, "far": 60, "ways": []},
+"hunting_rifle": {"name": "Hunting rifle", "kind": "shot", "ammo": "rifle_rounds", "harm": 105, "every": 1.8, "clip": 5, "reload": 2.8, "loud": 90, "sure": 20, "far": 55, "ways": []},
+"carbine": {"name": "Old carbine", "kind": "shot", "ammo": "pistol_rounds", "harm": 58, "every": 0.9, "clip": 8, "reload": 2.4, "loud": 70, "sure": 11, "far": 34, "ways": []},
+"machine_gun": {"name": "Machine gun", "kind": "shot", "ammo": "belt", "harm": 60, "every": 0.5, "clip": 100, "reload": 5.0, "loud": 160, "sure": 12, "far": 48, "ways": []}
 }

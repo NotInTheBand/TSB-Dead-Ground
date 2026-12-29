@@ -278,7 +278,8 @@ func _ends() -> void:
 		# somebody whose way is shut tries it four times, 2.5 s each
 		kit.ok("nobody runs on the spot (%.1f s)" % s.stuck, s.stuck < 12.0)
 		kit.ok("nobody is lost outside the map", s.lost == 0)
-	kit.ok("mostly fear comes a good while after unease (%d of 5)" % good.slow, good.slow >= 3)
+	# 16 of 24 other runs do (29 December 2026), so three of these five would fail one time in five
+	kit.ok("fear often comes a good while after unease (%d of 5)" % good.slow, good.slow >= 2)
 	kit.ok("mostly the town breaks (%d of 5)" % good.breaks, good.breaks >= 3)
 	kit.ok("some are bitten (%d) and get up (%d)" % [bitten, risen], bitten > 1 and risen > 0)
 

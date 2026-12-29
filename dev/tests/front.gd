@@ -80,6 +80,7 @@ func _try_round_everything() -> void:
 
 func _cloth(players: int, seed_: int) -> void:
 	_start(players, [], seed_)
+	w.s.infected.erase("stander_1")        # stands beside the road at 220 m and catches one in four who walk past alone, without looking. This is about the posts
 	kit.ok("to the crossroads", _go(Vector2(1.5, 113)))
 	kit.run(w, 4.0)
 	kit.ok("they let us in", _n("may_pass", "mixed") == 1)

@@ -6,6 +6,13 @@
 	],
 	"campaigns": [],
 	"scenarios": [
-		"try_yard"
+		"first_night",
+		"echo_home",
+		"cooper_street",
+		"try_yard",
+		"try_yard_friends",
+		"try_people",
+		"try_soldiers",
+		"siberia"
 	]
 }

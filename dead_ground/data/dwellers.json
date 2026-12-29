@@ -1,0 +1,12 @@
+{
+	"note": "Who lives in the houses of the large land. homes: how many live in a house of that plan, from and to; every part of a block of flats is a home of its own. share: how many of the homes that were lived in an hour ago still have somebody, by how long the quarter is lost (0 hit yesterday, 1 lost the longest), as [lost, share]. quarters: another share there. inside: said once in a home as a player comes in and nobody hunts. keep_off: metres between a yard into which people still go and a line on which infected walk. Every number is a guess.",
+	"homes": {"cottage": [1, 2], "log_house": [2, 3], "house": [2, 4], "town_house": [2, 4], "flats": [2, 3]},
+	"share": [[0.0, 0.9], [0.15, 0.6], [0.25, 0.42], [0.35, 0.3], [0.5, 0.08], [0.6, 0.0]],
+	"quarters": {"new_blocks": 0.85, "lipki": 1.0, "lake_village": 0.7, "kamenka": 0.0, "zarechye": 0.0, "school": 0.0, "ledvino": 0.0, "graveyard": 0.0, "allotments": 0.0},
+	"yard": 0.35,
+	"keep_off": 28,
+	"says_from": 7,
+	"says_again": 90,
+	"inside": [["Сапоги снимите. ...Ладно, не надо.", "Boots off, please. ...Never mind."], ["Вы за нами или просто так?", "Have you come for us, or just like that?"]],
+	"most": 220
+}

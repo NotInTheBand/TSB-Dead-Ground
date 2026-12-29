@@ -5,6 +5,8 @@ extends Control
 const EDGE := Color(0.03, 0.045, 0.06, 0.75)
 const INK := Color("#e6dfb8")
 
+const ASKS := ["hand", "doing", "held"]		# only for these windows a place is looked for, so only they need to know what is in the way
+
 var _what := ""
 var _side := -1
 var _now := Vector2.INF
@@ -23,6 +25,38 @@ func rest() -> void:
 		_side = -1
 		_now = Vector2.INF
 		queue_redraw()
+
+
+## In each picture, for the screen's window (screen/window.gd). A task, and being held, belong to one's own person, whatever it
+## is done at. Outside of the picture they hang at its edge, on the side where the person is. `on`: id -> place in the window
+## or INF. `here`: where that person stands, for the camera.
+func follow(dt: float, screen, view: Dictionary, camera: Camera3D, on: Callable, busy: Array, bottom: float, here: Vector3) -> void:
+	var w = screen.window
+	var me: String = view.me.id if view.has("me") else ""
+	var id := ""
+	if w.kind == "hand" and view.get("at_hand") != null:
+		id = view.at_hand.target
+		if id in screen._lib.of("rules/guests").ALL:		# done where one stands, not at a thing
+			id = me
+	elif w.kind in ASKS:
+		id = me
+	var at: Vector2 = on.call(id) if id != "" else Vector2.INF
+	var room := Rect2(Vector2(8, 8), Vector2(size.x - 16, bottom - 24))
+	var beyond := false
+	if id == me and id != "" and (at == Vector2.INF or not room.has_point(at)):
+		var middle := room.get_center()
+		var to: Vector2 = screen.edge.toward(camera, Vector2(here.x, here.z), here.y)
+		var far := minf(room.size.x * 0.5 / maxf(absf(to.x), 0.001), room.size.y * 0.5 / maxf(absf(to.y), 0.001))
+		at = middle + to * far
+		beyond = true
+	if at == Vector2.INF:
+		rest()
+		w.stand_beside(at)
+		return
+	if w.beside == Vector2.INF:
+		w.stand_beside(at)
+		w.show(true)
+	w.stand_beside(place(dt, id, at, w.p.size, [] if beyond else busy, room))
 
 
 ## `at`: the thing in the window. `big`: size of the small window. `busy`: [Rect2, how bad it is to cover it]. Gives its place.

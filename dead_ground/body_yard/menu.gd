@@ -30,7 +30,7 @@ const LEVELS := [
 ## Whoever gives no name gets one, so that the radio has something to call.
 const NAMELESS := {"p1": "Tolley", "p2": "Rudd", "p3": "Keene", "p4": "Ansell"}
 
-var set := {"name": "", "role": "driver", "steer": "pointer", "text": 100, "full": false, "quality": 1, "shake": true, "leans": false, "edge": false, "orders": false, "level": "easy", "ears": true, "scene": ""}
+var set := {"name": "", "role": "driver", "text": 100, "full": false, "quality": 1, "shake": true, "edge": false, "orders": false, "less": false, "level": "easy", "ears": true, "lessons": true, "scene": ""}
 
 var guest := false		# somebody else hosts, and so chooses the level
 var others := false		# plays with others: the match doesn't wait for a break
@@ -96,7 +96,8 @@ func _begin(wide: float) -> void:
 
 
 func _t() -> float:
-	return set.text / 100.0
+	var high := get_viewport().get_visible_rect().size.y if is_inside_tree() else 720.0
+	return set.text / 100.0 * maxf(1.0, high / 1000.0)		# as large on a 1440p screen as on one with 1080
 
 
 func _say(text: String, big := 16, colour := INK, into: Control = null) -> Label:
@@ -181,7 +182,7 @@ func start_page() -> void:
 			_say(r[2], 15, INK)
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		_say("This PC draws the simple way (OpenGL). Nothing is missing. If it is slow, choose the picture for a weak PC under Settings.", 14, Color("#e0a060"))
-	_say("Your person looks where the pointer is, and you see only that. Right click: walk, hit, search, open. Right click twice: run. Left click chooses your person. F1 shows all keys.", 15, INK)
+	_say("Right click: walk, hit, search, open. Twice: run. F: whatever is beside you. Hold Alt and your person looks where you point: you see only what they look at. A break (Esc) has all keys.", 15, INK)
 	_first = _button("Begin", true, func():
 		save()
 		started.emit(), _in)
@@ -191,7 +192,7 @@ func start_page() -> void:
 	var more := HBoxContainer.new()
 	more.add_theme_constant_override("separation", int(8 * _t()))
 	_in.add_child(more)
-	_button("Keys (F1)", false, func(): keys_page(start_page), more)
+	_button("Keys", false, func(): keys_page(start_page), more)
 	_button("Settings", false, func(): settings_page(start_page), more)
 	_button("Close the program", false, func(): get_tree().quit(), more)
 	_first.grab_focus.call_deferred()
@@ -204,9 +205,9 @@ func settings_page(back: Callable) -> void:
 	_say("Settings", 28)
 	_row("Hear from your character", [[true, "yes"], [false, "no"]], set.ears, _switch.bind("ears"))
 	_say("Yes: a ring around your person shows from where a noise came that you can't see, and how far your own noises went. Later you hear from there, too. No: neither.", 13, SOFT)
-	_row("Your person looks", [["pointer", "to the pointer"], ["walk", "where they walk (hold Ctrl: to the pointer)"]], set.steer, _switch.bind("steer"))
-	_row("Camera", [[false, "stands still"], [true, "leans to where you look"]], set.leans, _switch.bind("leans"))
+	_row("Lines that teach", [[true, "yes"], [false, "no"]], set.lessons, _switch.bind("lessons"))
 	_row("Orders (K)", [[false, "what you need now"], [true, "all twelve"]], set.orders, _switch.bind("orders"))
+	_row("On the screen", [[false, "everything"], [true, "less"]], set.less, _switch.bind("less"))
 	_row("Edge of the window", [[false, "does nothing"], [true, "moves the camera"]], set.edge, _switch.bind("edge"))
 	_row("Shakes when hit", [[true, "yes"], [false, "no"]], set.shake, _switch.bind("shake"))
 	_row("Text", [[100, "100 %"], [150, "150 %"]], set.text, _switch.bind("text"))
@@ -221,27 +222,28 @@ func _switch(v, what: String) -> void:
 
 
 const KEYS := [
-	["Pointer", "your person looks there, and you see only that"],
-	["Right click", "walk, hit, shoot, search, open, take: whatever you click. Held: walk on"],
-	["Right click twice, or Shift", "run. It is loud"],
 	["Left click, a box", "choose who gets your orders: your person, or whoever you hired. Shift: one more, or one less. On bare ground: nobody"],
-	["Double left click", "on your person, or somebody you hired: the camera follows them"],
-	["W A S D", "move the camera. It stays where you leave it, whatever your person does"],
-	["Q, E, wheel", "turn the camera left or right, nearer or farther"],
-	["Space", "the camera follows whoever is chosen. Nobody chosen: your person is again"],
-	["F", "hit or shoot, then click whom. While something holds you: again and again"],
+	["Right click", "do it: walk, hit, shoot, search, open, take, whatever lights up. Held: walk on"],
+	["Right click twice, or Shift", "run, also at one of them to strike. Held: run after the pointer. It is loud"],
+	["Alt held", "your person looks where the pointer is. You see only what they look at"],
+	["R", "then click: they keep looking there, also while they walk"],
+	["F", "whatever is beside you: search, take, open, help up, get in and out. Held fast: again and again"],
+	["G", "heal, with the smallest thing that helps, also out of the backpack"],
+	["C", "throw, then click where. The ring is how far it is heard"],
+	["V", "hold fire, or shoot at whoever comes close"],
 	["Tab", "the other weapon"],
-	["C, T, X", "take or search, use, help up. A right click does the same"],
-	["Z", "quiet, and back: slow, and hardly anybody hears you"],
-	["L", "your torch, if you have one"],
-	["N", "what only your person can do"],
-	["K", "all twelve orders, and away with them"],
-	["V, for hired men only", "they may shoot, or not"],
+	["F1, F2 to F4", "your person, whoever you hired. Again: the camera follows them, like a double left click"],
+	["W A S D, middle button", "move the camera. It stays where you leave it"],
+	["Q, E, wheel", "turn the camera left or right, nearer or farther"],
+	["Space", "everything stands still, and you can look around and give orders. Only when you play alone"],
+	["Z, H", "quiet: slow, and hardly anybody hears you. Stay where you are"],
+	["L, N", "your torch, if you have one. What only your person can do"],
 	["1 to 6", "use what is in that pocket"],
-	["M, H, R", "move, stay, look: M and R wait for a click on the place. R: goes on looking there"],
+	["B", "your backpack. Left click uses a thing, right click moves it over, or drag it"],
+	["M", "the large map, where the land is large enough for one. The game goes on"],
 	["J, Enter", "call out, say something"],
-	["O, I", "what to do, and how good your person is at things"],
-	["Esc, F1, F11", "a break, this page, whole screen"],
+	["O, I, K", "what to do, how good your person is at things, and all orders"],
+	["Esc, F11", "a break, whole screen"],
 ]
 
 
@@ -299,7 +301,7 @@ func pause_page(go_on: Callable) -> void:
 			set.level = v
 			level_wanted.emit(v))
 	_button("Go on", true, go_on, _in).grab_focus.call_deferred()
-	_button("Keys (F1)", false, func(): keys_page(pause_page.bind(go_on)), _in)
+	_button("Keys", false, func(): keys_page(pause_page.bind(go_on)), _in)
 	_button("Settings", false, func(): settings_page(pause_page.bind(go_on)), _in)
 	_button("End it here", false, func(): left.emit(), _in)
 
@@ -320,7 +322,7 @@ func end_page(over: Dictionary, me: String, again := "Again", next := "") -> voi
 	var s: int = int(c.get("seconds", 0))
 	if next == "":
 		_say("That's all there is for now. It can go another way next time." if through else "It is over here.", 14, SOFT)
-	var lines := [["Time", "%d min %02d s" % [s / 60, s % 60]], ["Shots", _num(c, "shots")], ["Put to rest", _num(c, "ours")], ["Things found", _num(c, "found")], ["Rubles earned", _num(c, "earned")], ["Men hired", _num(c, "hired")]].filter(func(l): return l[1] != "0")
+	var lines := [["Time", "%d min %02d s" % [s / 60, s % 60]], ["Shots", _num(c, "shots")], ["Put to rest", _num(c, "ours")], ["Things found", _num(c, "found")], ["Rubles earned", _num(c, "earned")], ["Dollars earned", _num(c, "earned_usd")], ["Men hired", _num(c, "hired")]].filter(func(l): return l[1] != "0")
 	var down = c.get("down", {})
 	if down is Dictionary and int(down.get(me, 0)) > 0:
 		lines.append(["Went down", str(int(down[me]))])

@@ -7,10 +7,13 @@ render_mode diffuse_burley, specular_schlick_ggx;
 global uniform float clock;
 global uniform sampler2D rubble : filter_linear_mipmap, repeat_enable;
 
+uniform bool frays = false;	// lies straight on the game's land: its edge is ragged there (shaders.gd, RAGGED)
 uniform int kind = 0;	// 0 road, 1 pavement, 2 grass, 3 yard, 4 floor boards, 5 tiles, 6 waste land around the town
 uniform vec4 tint : source_color = vec4(0.29, 0.30, 0.295, 1.0);
+uniform vec2 shift = vec2(0.0);	// where the scene's 0, 0 is
 uniform bool inside = false;	// under a roof: no snow
 uniform vec4 box;		// x, z, width, depth: for what lies along the edge
+uniform vec4 slant = vec4(0.0, 0.0, 1.0, 0.0);	// a road at an angle: around which point, and cosine and sine. `box` and `roads` are as if it ran straight
 
 uniform sampler2D beyond : filter_linear, repeat_disable, hint_default_black;	// where nobody can get to, see beyond.gd
 uniform vec4 beyond_area = vec4(0.0, 0.0, 1.0, 1.0);
@@ -24,7 +27,8 @@ uniform int worn_n = 0;
 varying vec3 at;
 
 void vertex() {
-	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - vec3(shift.x, 0.0, shift.y);
+	// lift
 }
 
 float dice(vec2 p) {
@@ -65,8 +69,8 @@ float trail(vec2 p, float loose) {
 	vec2 m = p - box.xy - half_box;
 	vec4 n = textureLod(rubble, p * 0.012 + 0.4, 2.0);
 	m += (n.rg - 0.5) * 9.0;		// never quite straight
-	vec2 slant = normalize(half_box);
-	float off = min(min(abs(m.x + 1.5), abs(m.y - 2.0)), min(abs(m.x * slant.y - m.y * slant.x), abs(m.x * slant.y + m.y * slant.x)));
+	vec2 corner = normalize(half_box);
+	float off = min(min(abs(m.x + 1.5), abs(m.y - 2.0)), min(abs(m.x * corner.y - m.y * corner.x), abs(m.x * corner.y + m.y * corner.x)));
 	return smoothstep(1.5, 0.3, off + (loose - 0.5) * 1.2) * (0.6 + 0.8 * (n.b - 0.3));
 }
 
@@ -81,6 +85,12 @@ float steps(vec2 p, vec2 way, float lost, float often) {
 	return step(n, often) * smoothstep(1.25, 0.75, length(h * vec2(7.0, 14.5)));
 }
 
+// A place as the road's own box has it.
+vec2 straight(vec2 p) {
+	vec2 m = p - slant.xy;
+	return slant.xy + vec2(m.x * slant.z + m.y * slant.w, m.y * slant.z - m.x * slant.w);
+}
+
 void fragment() {
 	vec2 p = at.xz;
 	vec4 a = texture(rubble, p * 0.05);
@@ -88,7 +98,9 @@ void fragment() {
 	vec3 light = night_light(p);
 	vec3 c = from_given(tint.rgb);
 	float rough = 0.86;
-	float edge = min(min(p.x - box.x, box.x + box.z - p.x), min(p.y - box.y, box.y + box.w - p.y));
+	vec2 own = straight(p);
+	float edge = min(min(own.x - box.x, box.x + box.z - own.x), min(own.y - box.y, box.y + box.w - own.y));
+	// ragged
 	if (kind == 1) {
 		vec2 s = p / 0.75;
 		vec2 g = abs(fract(s) - 0.5);
@@ -130,10 +142,10 @@ void fragment() {
 			door = max(door, worn[i].w * smoothstep(worn[i].z, worn[i].z * 0.2, distance(p, worn[i].xy) + (a.g - 0.5) * 2.6 + (loose - 0.5) * 1.2));
 		}
 		if (kind == 0) {
-			vec2 w = wheels(p, box, loose, 0.0);
+			vec2 w = wheels(own, box, loose, 0.0);
 			float cross_over = 0.0;
 			for (int i = 0; i < roads_n; i++) {
-				vec2 o = wheels(p, roads[i], loose, 1.6);
+				vec2 o = wheels(own, roads[i], loose, 1.6);
 				cross_over = max(cross_over, smoothstep(0.0, 1.5, o.y));
 				w = max(w, o);
 			}
@@ -142,7 +154,7 @@ void fragment() {
 			float in_road = w.y + (drift.b - 0.5) * 0.9 + (loose - 0.5) * 0.35;
 			w.x *= 0.5 + 0.5 * smoothstep(0.38, 0.55, a.g * 0.6 + b.g * 0.4);		// snow blew into some of it
 			bool upright = box.z < box.w;
-			float side = upright ? sign(p.x - box.x - box.z * 0.5) : sign(p.y - box.y - box.w * 0.5);
+			float side = upright ? sign(own.x - box.x - box.z * 0.5) : sign(own.y - box.y - box.w * 0.5);
 			float falls = (smoothstep(0.55, 0.85, in_road) * smoothstep(1.3, 0.95, in_road) - 0.8 * smoothstep(0.0, 0.2, in_road) * smoothstep(0.6, 0.3, in_road)) * side;
 			slope = (upright ? vec2(falls, 0.0) : vec2(0.0, falls)) * 0.85;
 			float open = smoothstep(0.75, 1.5, in_road);
@@ -155,7 +167,7 @@ void fragment() {
 			float kerb = 90.0;
 			vec2 out_of = vec2(0.0);
 			for (int i = 0; i < roads_n; i++) {
-				vec2 m = p - roads[i].xy - roads[i].zw * 0.5;
+				vec2 m = own - roads[i].xy - roads[i].zw * 0.5;
 				vec2 q = abs(m) - roads[i].zw * 0.5;
 				float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
 				if (d < kerb) {
@@ -164,8 +176,8 @@ void fragment() {
 				}
 			}
 			bool upright = box.z < box.w;
-			float mid = upright ? p.x - box.x - box.z * 0.5 : p.y - box.y - box.w * 0.5;
-			float line = upright ? p.y : p.x;
+			float mid = upright ? own.x - box.x - box.z * 0.5 : own.y - box.y - box.w * 0.5;
+			float line = upright ? own.y : own.x;
 			float sway = 0.35 * sin(line * 0.13 + box.x) + 0.2 * sin(line * 0.37 + box.y);
 			// one path along the middle. On a wide place several, where people cross it
 			bool narrow = min(box.z, box.w) < 8.0;
@@ -212,6 +224,7 @@ void fragment() {
 			trod = bare * 0.2;
 			lie = 1.0 - bare;
 		}
+		slope = vec2(slope.x * slant.z - slope.y * slant.w, slope.y * slant.z + slope.x * slant.w);
 		trod = clamp(trod, 0.0, 1.0);
 		slope += (drift.rg - 0.5) * 1.1 * lie + (lump.rg - 0.5) * mix(0.4, 0.5, trod);
 		// clean snow, pressed snow, slush

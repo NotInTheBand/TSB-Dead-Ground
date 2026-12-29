@@ -13,6 +13,7 @@ instance uniform vec4 coat : source_color = vec4(0.0);	// for the yellow coat, w
 instance uniform float shade = 0.0;		// 1: drawn as last seen
 instance uniform float ghost = 1.0;		// fades in and out, by leaving out points
 instance uniform float snow = 0.0;
+instance uniform float found = 0.0;		// 1: a little light from above, so that one finds one's own people on dark ground
 
 varying float up;
 varying vec3 at;
@@ -44,6 +45,8 @@ void fragment() {
 	c = mix(c, vec3(0.4, 0.43, 0.47) * (1.0 - 0.55 * filthy), white);
 	vec3 light = night_light(at.xz) * (1.0 - 0.85 * smoothstep(2.6, 6.5, at.y));
 	light *= 1.0 - filthy * mix(0.55, 0.3, bright);	// or a torch makes them pale
+	float above = max(up, 0.0);
+	c = c * (1.0 + found * (0.45 + 0.75 * above)) + found * (1.0 - white) * above * vec3(0.115, 0.115, 0.115);
 	c *= 1.0 + 0.9 * shade;		// whoever was seen there stands out a little from the ground
 	ALBEDO = to_give(sight_shade(c, night_shade(c, light), 1.0 - shade, 1.0));
 	ROUGHNESS = 0.88;

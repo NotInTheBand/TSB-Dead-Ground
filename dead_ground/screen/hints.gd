@@ -1,104 +1,202 @@
 extends RefCounted
-## What can be done right now, large, right of the pockets: four places at most. Each key always stands in its own place, so
-## that the hand learns it, and a place without use stays empty.
-##   1 what is urgent or beside one   2 Quiet   3 Torch   4 the other weapon
-## If only hired men are chosen, these are their four orders. While all orders are open, the hints rest.
+## The keys, on a small paper at the right end of the bar: every one stands in its own place, always, so that the hand learns
+## it, and a click on its line does the same. What is on has a pencil line, what isn't there to be used is pale.
+## What is urgent or right beside one doesn't stand there, but on a label near the person, where one is looking (`near`).
 
 var s
 var p
-var all: Array = []         # what stands there: null or {"id", "key", "word", "on" (null: neither), "now"}
+var near                    # the label beside one's own person
+var k
+var kn
+var all: Array = []         # the lines: {"id", "key", "word", "on" (null: neither), "off"}
+var beside = null           # what the label says, or null
+var _words := {}
+var _known := []
 var _last := []
+var _near_last := []
 
 
 func setup(screen) -> void:
 	s = screen
 	p = s.new_sheet()
-	p.pressed.connect(func(id: String, button: int) -> void:
-		if button == MOUSE_BUTTON_LEFT:
-			s.press(id))
+	near = s.new_sheet()
+	k = s._lib.of("screen/kit").new(s)
+	kn = s._lib.of("screen/kit").new(s)
+	for q in [p, near]:
+		q.pressed.connect(func(id: String, button: int) -> void:
+			if button == MOUSE_BUTTON_LEFT:
+				s.press(id))
 
 
-static func _one(id: String, key: String, word: String, on = null, now := false) -> Dictionary:
-	return {"id": id, "key": key, "word": word, "on": on, "now": now}
+static func _one(id: String, key: String, word: String, on = null, off := false) -> Dictionary:
+	return {"id": id, "key": key, "word": word, "on": on, "off": off}
 
 
 ## `what` is an order, `word` a name under "hints" in words.json.
-func _order(what: String, word: String, on = null, now := false) -> Dictionary:
-	return _one("order." + what, s.key_name(what), s.look.say("hints." + word), on, now)
+func _order(what: String, word: String, on = null, off := false) -> Dictionary:
+	return _one("order." + what, s.key_name(what), _word(word), on, off)
 
 
-func now() -> Array:
+## These are asked for with every view, so each is looked up once.
+func _word(word: String) -> String:
+	if not _words.has(word):
+		_words[word] = s.look.say("hints." + word)
+	return _words[word]
+
+
+func _has(things: Array) -> bool:
+	for n in s.pack.POCKETS + s.pack.holds().size():
+		if s.pockets.thing(n) in things:
+			return true
+	return false
+
+
+## Everything the lines depend on, as it came: comparing is quick, working out what each means isn't.
+func _facts() -> Array:
+	var me: Dictionary = s.me
+	return [me.get("state"), me.get("stance"), s.look.dict(s.view, "at_hand").get("verbs") if not s.look.dict(me, "car").is_empty() else null, s.who_trades().is_empty(), _shoots(), s.look.dict(me, "car").is_empty(), me.get("holds_fire"), me.get("conditions"), me.get("bag"), me.get("pack"),
+		s.is_folded, s.view.get("orders"), s.map.scene.has("land"), s.men().is_empty(), s.chosen,
+		s.chosen_men().map(func(m) -> Array: return [m.get("is"), m.get("fire")])]
+
+
+## Whether there is anything to hold back: a weapon with rounds, in the hands or on the back.
+func _shoots() -> bool:
 	var look = s.look
-	var state: String = look.text(s.me, "state", "up")
-	if s.only_men():
-		var men: Array = s.chosen_men().filter(func(m) -> bool: return look.text(m, "is") != "down")
-		if men.is_empty():
-			return []
-		var fire: bool = men.all(func(m) -> bool: return m.get("fire") is bool and m.fire)
-		# Calling them has no key: J is one's own voice, which everybody near hears
-		return [_one("men.follow", "", look.say("hints.with_me")), _order("hold", "hold"), _order("look", "watch"),
-			_one("men.fire", s.key_name("ride"), look.say("hints.fire"), fire)]
-	if state == "dead":
+	return s.card._clip(look.text(look.dict(s.me, "weapon"), "id")) > 0 or s.card._clip(look.text(look.dict(s.me, "other"), "id")) > 0
+
+
+## The lines of the paper, the left column first.
+func lines() -> Array:
+	var look = s.look
+	if look.text(s.me, "state", "up") in ["down", "dead"]:
 		return []
-	if state == "down":
-		return [_order("call", "call", null, true)]
+	var men: Array = s.men()
+	var map_ := _one("key.map", s.key_name("large_map"), _word("map"), null, not s.map.scene.has("land"))
+	var people := _one("key.people", s.key_name("people"), _word("people"), null, men.is_empty())
+	var fold := _one("fold", s.key_name("all"), _word("all"), not s.is_folded)
+	if s.only_men():
+		var those: Array = s.chosen_men().filter(func(m) -> bool: return look.text(m, "is") != "down")
+		var fire: bool = not those.is_empty() and those.all(func(m) -> bool: return m.get("fire") is bool and m.fire)
+		# Calling them has no key: J is one's own voice, which everybody near hears
+		return [map_, _order("look", "watch"), _one("men.follow", "", _word("with_me")), people,
+			_order("hold", "hold"), _one("men.fire", s.key_name("fire"), _word("hold_fire"), not fire), _one("key.trade", s.key_name("take_all"), _word("trade"), null, s.who_trades().is_empty()), fold]
 	if not look.dict(s.me, "car").is_empty():
-		return [_order("ride", "leave"), _order("call", "horn"), _one("now.torch", s.key_name("torch"), look.say("hints.lights"), s.has_lights_on()), _order("hold", "stop")]
-	var torch = _one("now.torch", s.key_name("torch"), look.say("hints.torch"), s.is_torch_on()) if s.torch_at() >= 0 else null
-	var other: String = look.text(look.dict(s.me, "other"), "id")
-	var swap = _one("now.swap", look.say("keys.tab"), look.say("weapons.%s.short" % other)) if other != "" else null
-	if state == "grabbed":
-		return [_order("attack", "free", null, true), null, torch, swap]
-	return [_beside(), _order("quiet", "quiet", look.text(s.me, "stance") == "creep"), torch, swap]
+		var boot: int = s.verb_for(["boot"])
+		var moves: bool = boot >= 0 and not look.list(look.dict(s.view, "at_hand"), "verbs")[boot].get("can", true)
+		return [map_, _order("do", "leave"), _order("call", "horn"), people,
+			_order("hold", "stop"), _one("now.torch", s.key_name("torch"), _word("lights"), s.has_lights_on()), _one("key.pack", s.key_name("pack"), _word("boot"), null, boot < 0 or moves), fold]
+	var throws: bool = _has(s.THROWN)
+	return [map_, _order("look", "look"), _order("quiet", "quiet", look.text(s.me, "stance") == "creep"), _order("throw", "throw", null, not throws), people,
+		_order("hold", "stop"), _one("men.fire", s.key_name("fire"), _word("hold_fire"), not s.may_fire(), men.is_empty() and not _shoots()),
+		_one("now.torch", s.key_name("torch"), _word("torch"), s.is_torch_on(), s.torch_at() < 0), _one("key.trade", s.key_name("take_all"), _word("trade"), null, s.who_trades().is_empty()), fold]
 
 
-## A friend who is down comes first, then what one stands at.
+## What F does, or G, if it can't wait: out of a grip, a friend who is down, one's own wounds, then what one stands at.
 func _beside():
 	var look = s.look
+	var state: String = look.text(s.me, "state", "up")
+	if state in ["down", "dead"] or s.only_men() or not look.dict(s.me, "car").is_empty() or s.who_shows() == "":
+		return null
+	if state == "grabbed":                  # the window beside one says it already
+		return null
 	if s.friend_down:
-		return _order("help", "help", null, true)
+		return _order("do", "help", true)
+	if look.num(s.me, "health", 100.0) < s.HURT and s.can_heal() and look.dict(s.me, "doing").is_empty():
+		return _order("heal", "heal" if _has(["dressing"]) else "eat", true)
 	var verbs: Array = look.list(look.dict(s.view, "at_hand"), "verbs")
-	var keys: Array = s.window.keys_for(verbs)
-	for i in verbs.size():
-		if verbs[i] is Dictionary and keys[i] in ["take", "ride"] and not (verbs[i].get("can") is bool and not verbs[i].can):
-			return _order(keys[i], "ride" if keys[i] == "ride" else "search" if look.text(verbs[i], "how") == "search" else "take")
-	return null
+	var n: int = s.window.keys_for(verbs).find("do")
+	if n < 0:
+		var there: Dictionary = s.near_thing()
+		return _order("do", there.word) if not there.is_empty() else null
+	var kind: String = s.window.kind_of(verbs[n])
+	var word: String = look.tame(verbs[n].get("label"), 60).get_slice(":", 0)
+	return _one("order.do", s.key_name("do"), _word(("search" if look.text(verbs[n], "how") == "search" else kind)) if kind in ["take", "ride"] or word == "" else word)
 
 
 func show(fresh: bool) -> void:
-	all = now() if s.who_shows() != "" and s.is_folded else []
+	if fresh:
+		_words.clear()
+	var facts := _facts()
+	if fresh or facts != _known:
+		_known = facts.duplicate(true)
+		all = lines()
+	beside = _beside()
 	var state := [all, p.hovered, s.asking]
 	if not fresh and state == _last:
 		return
 	_last = state.duplicate(true)
-	if not all.any(func(h) -> bool: return h != null):
+	if all.is_empty():
 		p.close()
 		return
 	var look = s.look
-	var m: Dictionary = look.m
-	p.begin(Rect2(s.hx, s.top, 2 * m.hintw + m.g, 2 * m.hinth + m.g))
-	for i in mini(4, all.size()):
-		if all[i] == null:
-			continue
-		var h: Dictionary = all[i]
-		var w: int = m.hintw
-		var x: int = s.hx + (i % 2) * (w + m.g)
-		var y: int = s.top + (i / 2) * (m.hinth + m.g)
-		var id := "hint.%d" % (i + 1)
+	var g: Dictionary = s.bar
+	k.begin(p, s.b)
+	var x: float = g.keys
+	var w: float = g.keys_w
+	if g.less:                      # everything else is behind it
+		var h: Dictionary = all[-1]
+		var lit: bool = p.hovered == h.id
+		k.parts("fold.key", x, 1028, 36, [[h.key, true, look.CAN], [h.word, lit, look.CAN if lit else look.TEXT]], 18.0, {"most": w, "edge": true})
+		k.spot(h.id, x - 8, 1008, w + 16, 70)
+		k.done()
+		return
+	var mid := x + w / 2.0
+	k.turn(1.0, mid, 976)
+	k.dark(x, 882, w, 187)
+	k.turn(1.0, mid, 976)
+	# too narrow for two columns of words: one, without what has another place to click on (the map, the list of people)
+	var tight: bool = w * 0.455 - 40 < k.wide(_word("all"), k.px(18.0, 36.0), {"bold": true})
+	var shown := all.filter(func(h) -> bool: return not tight or not h.id in ["key.map", "key.people", "key.trade"])
+	var half := shown.size() if tight else 4 if all.size() == 7 else ceili(all.size() / 2.0)
+	var pitch := 181.0 / maxf(5.0, half)
+	var cols := [x + 16, x + w * 0.545]
+	for i in shown.size():
+		var h: Dictionary = shown[i]
+		var c: int = i / half
+		var cx: float = cols[c]
+		var y := 886.0 + (i % half) * pitch
+		var room: float = (w - 28 if tight else cols[1] - cols[0] if c == 0 else x + w - cols[1]) - 8
 		var lit: bool = p.hovered == h.id or "order." + s.asking == h.id
-		p.plate(x, y, w, m.hinth, look.CAN if h.now else look.CAN_FILL if lit else look.CARD, look.CAN if h.now or lit else look.CARD_EDGE, {"line": 2 if h.now else 1, "cut": roundi(m.cut * 0.6)})
-		var at := x + 8
+		var on: bool = h.on is bool and h.on
+		var tint: Color = look.CAN if lit else look.OFF if h.off else look.TEXT
+		var kw := 0.0
 		if h.key != "":
-			var ks: int = look.lh(m.hk) + 2
-			var kw: int = maxi(ks, look.wide(h.key, m.hk, true) + 12)
-			p.plate(at, y + roundi((m.hinth - ks) / 2.0), kw, ks, look.CAN_FILL, look.CAN_FILL if h.now else look.CAN, {"line": 1, "cut": 4, "open": true})
-			p.text(id + ".key", at, y + roundi((m.hinth - ks) / 2.0), kw, ks, h.key, m.hk, {"bold": true, "a": "center", "c": Color.WHITE if h.now else look.CAN})
-			at += kw + 9
-		else:
-			at += 6
-		var r := x + w - 8
-		if h.on != null:
-			r -= p.onoff(id + ".is", r, y, m.hinth, h.on, m.small, look.LAMP if h.id == "now.torch" else look.TEXT) + 4
-		p.text(id + ".word", at, y, r - at, m.hinth, h.word, m.hw, {"bold": true, "c": look.INK if h.now else look.TEXT})
-		p.spot(h.id, x, y, w, m.hinth)
-	p.done()
+			kw = maxf(24.0, k.wide(h.key, k.px(18.0, pitch), {"bold": true}) + 7)
+			k.text(h.id + ".key", cx, y, kw, pitch, h.key, 18.0, {"bold": true, "c": look.OFF if h.off else look.CAN})
+		var ww := minf(room - kw, k.wide(h.word, k.px(18.0, pitch), {"bold": on}) + 3)
+		k.text(h.id + ".word", cx + kw, y, ww, pitch, h.word, 18.0, {"bold": on, "c": tint})
+		if on:
+			k.stroke(cx + kw, y + pitch - 4, ww, look.GOAL if h.id == "now.torch" else look.RING_LIT, 2.4)
+		k.spot(h.id, cx - 6, y, room + 4, pitch)
+	k.turn(0)
+	k.done()
+
+
+## The label goes along with the person, so this is asked in every picture.
+func place() -> void:
+	var look = s.look
+	var off: bool = beside == null or not s.person_at.is_finite() or s.table() != null or s.window.p.visible and not beside.on
+	if off:
+		if near.visible:
+			near.close()
+		_near_last = []
+		return
+	var state := [beside, near.hovered, s.b]
+	if state != _near_last or not near.visible:
+		_near_last = state.duplicate(true)
+		kn.begin(near, s.b)
+		var n: int = kn.px(18.0, 34.0)
+		var key: float = maxf(32.0, kn.wide(beside.key, n, {"bold": true}) + 16)
+		var ww: float = kn.wide(beside.word, n, {"bold": true}) + 3
+		var up: float = kn.north()
+		kn.dark(0, up, 26 + key + ww, 42, {"shadow": 5.0, "slack": 1.0})
+		var lit: bool = near.hovered != ""
+		kn.patch(12, up + 6, key, 30, look.CAN if lit else look.TEXT, 5.0)
+		kn.patch(14, up + 8, key - 4, 26, Color("24261f"), 4.0)
+		kn.text("near.key", 12, up + 6, key, 30, beside.key, 18.0, {"bold": true, "a": "center", "c": look.CAN if lit else look.TEXT})
+		kn.text("near.word", 12 + key + 9, up, ww, 42, beside.word, 18.0, {"bold": true, "c": look.CAN if lit else look.TEXT})
+		kn.spot(beside.id, 0, up, 26 + key + ww, 42)
+		kn.done()
+		near.size = Vector2(26 + key + ww, 42) * s.b
+	var at: Vector2 = s.person_at + Vector2(44, 30) * s.b
+	near.position = at.min(Vector2(s.size.x - near.size.x - 4, s.fy - near.size.y - 8)).max(Vector2(4, 4)).round()

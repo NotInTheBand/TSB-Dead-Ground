@@ -4,7 +4,7 @@ extends RefCounted
 ##   lib.of("rules/guests").close(guests)                  # when the scene is over, or nobody is ever let go of
 ## Gives {"town", "crew", ...}, only those that are there. The body needs `wheels` before its setup if there are cars.
 
-const ALL := ["town", "crew", "refugees", "defence", "tied"]
+const ALL := ["town", "crew", "refugees", "defence", "tied", "soldiers", "crowd"]
 
 
 ## `kept`: what a safehouse remembers from the scene before.

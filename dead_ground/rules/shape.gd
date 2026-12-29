@@ -21,6 +21,15 @@ static func wrong(what, like: Dictionary, free := []) -> String:
 	return ""
 
 
+## The same, and none of the fields may be empty: for lists that are always there.
+static func full(what, like: Dictionary) -> String:
+	var no := wrong(what, like)
+	for key in like:
+		if no == "" and what[key] == null:
+			no = "%s is empty" % key
+	return no
+
+
 static func _pair(a, b) -> String:
 	if a == null or b == null:
 		return ""
@@ -52,6 +61,8 @@ static func sane(v, depth := 0) -> bool:
 			return not is_nan(v) and (is_inf(v) or absf(v) < FAR)
 		TYPE_VECTOR2:
 			return sane(v.x) and sane(v.y)
+		TYPE_RECT2:
+			return is_finite(v.position.x + v.position.y + v.size.x + v.size.y) and sane(v.position) and sane(v.size)
 		TYPE_STRING:
 			return v.length() < 4000
 		TYPE_ARRAY:

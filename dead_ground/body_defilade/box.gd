@@ -55,6 +55,11 @@ func leave() -> void:
 	_who = null
 
 
+## Whether the Box plays or prepares anything.
+func is_busy() -> bool:
+	return _there() and int(_battle.is_) != 0
+
+
 func is_open() -> bool:
 	return _there()
 

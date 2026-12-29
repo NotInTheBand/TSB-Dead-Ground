@@ -8,6 +8,15 @@ const MOMENTS := {  # name: [scene, seconds before, where, looks to, seconds the
 	"jam": ["day_before", 150, [122, -34], [140, -41], 4.0, 46],
 	"square": ["day_before", 60, [240, 2], [248, 10], 9.0, 44],
 	"man": ["day_before", 60, [240, 2], [248, 10], 32.0, 34],
+	"n1_road": ["first_night", 20, [-170, -477], [-150, -484], 4.0, 46],
+	"n1_bend": ["first_night", 6, [246, -372], [262, -350], 3.0, 46],
+	"n1_lake": ["first_night", 6, [290, -330], [330, -325], 3.0, 60],
+	"n1_ditch": ["first_night", 6, [168, -198], [171, -190], 3.0, 40],
+	"n1_street": ["first_night", 60, [-88, 60], [-90, 90], 4.0, 50],
+	"n1_square": ["first_night", 60, [156, 146], [150, 158], 6.0, 46],
+	"n1_turn": ["first_night", 10, [328, 230], [330, 268], 4.0, 50],
+	"n1_gate": ["first_night", 10, [440, 268], [420, 270], 60.0, 46],
+	"n1_echo": ["first_night", 10, [450, 274], [445, 262], 240.0, 60],
 	"home": ["echo_home", 20, [6, 6], [-4, -2], 6.0, 44],
 	"home_2": ["echo_home", 40, [-12, 4], [-2, 0], 6.0, 44],
 	"arms": ["echo_eve", 5, [-10, 3.2], [-9.4, 0], 4.0, 36],
@@ -59,6 +68,7 @@ func _go(only: Array) -> void:
 		yard.picture._first = true
 		yard.picture.zoom = m[5]
 		for i in int(m[4] / 0.05):
+			RenderingServer.render_loop_enabled = m[4] - i * 0.05 < 4.0		# a picture takes the longest here
 			yard._step()
 			yard.picture.bottom = yard._card_top()
 			yard.picture.frame(0.05, 1.0)

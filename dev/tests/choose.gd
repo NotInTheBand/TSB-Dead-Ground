@@ -43,24 +43,38 @@ func _go() -> void:
 	yard.plates.mark(p.camera, p.view, yard._card_top())
 	kit.ok("and not when they are in it", not yard.plates._signs.any(func(s): return s[1] == "You"))
 	var from := _at()
-	yard._right(p.camera.unproject_position(Vector3(from.x + 1.5, 0, from.y)), false)
+	yard.steer.right(p.camera.unproject_position(Vector3(from.x + 1.5, 0, from.y)), false)
 	await _run(1.5)
 	kit.ok("a right click walks", _at().distance_to(from) > 0.5)
 	kit.ok("and no order moves the free camera", p.focus.distance_to(was) < 0.3 and h.follows == "")
-	yard._left(Vector2(5, 60), false)
+	yard.steer.left(Vector2(5, 60), false)
 	kit.ok("a click on empty ground lets go", h.chosen == [] and yard.picture.rings.chosen == [])
 	await _run(1.0)
 	from = _at()
-	yard._right(p.camera.unproject_position(Vector3(from.x - 1.5, 0, from.y)), false)
+	yard.steer.right(p.camera.unproject_position(Vector3(from.x - 1.5, 0, from.y)), false)
 	kit.ok("the rings blink", p.rings._blink > 0.0)
 	await _run(1.0)
 	kit.ok("nobody goes when nobody is chosen", _at().distance_to(from) < 0.1)
 	kit.ok("the card says so", yard.screen.own.p.labels["strip.word"].text == "Nobody chosen")
-	yard._left(_on("p1"), false)
+	yard.steer.left(_on("p1"), false)
 	kit.ok("a click chooses again, the camera stays", h.chosen == ["p1"] and h.follows == "")
-	yard._left(_on("p1"), false)
+	yard.steer.left(_on("p1"), false)
 	await _run(1.5)
 	kit.ok("a double click follows", h.follows == "p1" and p.focus.distance_to(_at()) < 0.5)
+
+	# time to think: what was ordered stays to be seen until it goes on
+	var space := InputEventKey.new()
+	space.keycode = KEY_SPACE
+	space.pressed = true
+	yard._unhandled_input(space)
+	from = _at()
+	yard.steer.right(p.camera.unproject_position(Vector3(from.x + 1.5, 0, from.y)), false)
+	await _run(1.5)
+	kit.ok("in a pause nobody goes", yard.stands and _at().distance_to(from) < 0.05)
+	kit.ok("but the order is still to be seen", yard.steer._told.has("p1") and yard.steer._told.p1[0].distance_to(from + Vector2(1.5, 0)) < 0.2)
+	yard._unhandled_input(space)
+	await _run(1.5)
+	kit.ok("then they go, and the mark goes away", yard.steer._told.is_empty() and yard.steer._lines.is_empty() and _at().distance_to(from) > 0.5)
 
 	# turned
 	for turn in [0.0, PI / 2, PI, -PI / 2, 0.6]:
@@ -85,7 +99,7 @@ func _go() -> void:
 
 	# a right click walks to a thing or a door and does what there is to do, from anywhere
 	p.yaw = 0.0
-	var w = yard.world
+	var w = yard.truth()
 	for i in w.s.infected.values():
 		i.state = "dead"
 	var tried := 0
@@ -112,7 +126,7 @@ func _go() -> void:
 		hero.doing = {}
 		hero.state = "up"
 		hero.at = here
-		yard.ground.put("p1", "hero", here, 0.0, {"role": "driver"})
+		w.body.put("p1", "hero", here, 0.0, {"role": "driver"})
 		await _run(0.2)
 		var no: String = w.wish("p1", {"do": "use", "target": id, "how": ""})
 		if no != "":
@@ -131,7 +145,7 @@ func _go() -> void:
 	kit.ok("things and doors are reached and used from 4 m (%d of %d)" % [did, tried], tried > 5 and did >= tried - 1)
 
 	# several
-	yard.world.s.heroes.p1.state = "up"
+	yard.truth().s.heroes.p1.state = "up"
 	h.own(["p1", "timur"])
 	h.click("timur")
 	var got: Dictionary = h.order({"do": "go", "at": [1.0, 1.0]})
@@ -139,10 +153,11 @@ func _go() -> void:
 	h.begin("p1")
 
 	# the level reaches the rules, as soon as they know levels
-	if yard._takes(yard.world, "setup", 6):
-		kit.ok("the match has the level of the first page", yard.world.level == "easy")
+	if yard._takes(yard.truth(), "setup", 6):
+		kit.ok("the match has the level of the first page", yard.truth().level == "easy")
 		yard.menu.level_wanted.emit("hard")
-		kit.ok("and it changes in a match", yard.world.level == "hard")
+		await _run(0.2)
+		kit.ok("and it changes in a match", yard.truth().level == "hard")
 
 	# pages
 	yard._pause(true)
@@ -158,13 +173,15 @@ func _go() -> void:
 
 func _run(seconds: float) -> void:
 	for i in int(seconds / 0.05):
-		yard._step()
+		if not yard.stands:
+			yard._step()
+		yard.steer.frame(0.05)
 		yard.picture.frame(0.05, 1.0)
 	await process_frame
 
 
 func _at() -> Vector2:
-	var at = yard.world.view("p1").me.at
+	var at = yard.truth().view("p1").me.at
 	return at if at is Vector2 else Vector2(at[0], at[1])
 
 

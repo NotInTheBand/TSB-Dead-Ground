@@ -15,6 +15,7 @@ class Piece:
 	var against := {}              # turns that may not be used at the same time
 	var back := -1                 # the lane in the other direction
 	var wide := 3.2
+	var main := false
 
 const STEP := 2.0
 
@@ -23,6 +24,9 @@ var spots := {}                    # name -> Vector2
 var ways_at := {}                  # name -> how many roads meet there
 var starts := {}                   # name -> [lanes that begin there]
 var ends := {}                     # name -> [lanes that end there]
+
+var _led_to := {}                  # lanes that another one leads into
+var _fastest := 1.0
 
 
 func setup(roads: Dictionary) -> void:
@@ -75,6 +79,7 @@ func _lane(w: Dictionary, from: String, to: String, line: PackedVector2Array) ->
 	p.from = from
 	p.to = to
 	p.wide = wide
+	p.main = w.get("main", false)
 	starts[from].append(p.id)
 	ends[to].append(p.id)
 	return p
@@ -91,6 +96,7 @@ func _piece(points: PackedVector2Array, speed: float) -> Piece:
 	p.far = lengths(points)
 	p.length = p.far[-1]
 	p.speed = speed
+	_fastest = maxf(_fastest, speed)
 	pieces.append(p)
 	return p
 
@@ -116,6 +122,7 @@ func _turns(n: String) -> void:
 			p.to = n
 			p.turn = true
 			p.next = [b]
+			_led_to[b] = true
 			pieces[a].next.append(p.id)
 
 
@@ -159,6 +166,82 @@ func route(from: int, goal: String, lane := -1, roll: Callable = Callable()) -> 
 				cost[n] = c
 				came[n] = at
 	return []
+
+
+## The same for a player's car, which may want to go through a whole land of some thousand lanes: from one lane onto another, looking
+## first where the goal lies. `side`: how many times as long the lanes beside the main roads count.
+func way(from: int, lane: int, side := 1.0) -> Array:
+	if not _led_to.has(lane):
+		return []
+	var goal := pieces[lane].points[0]
+	var cost := {from: 0.0}
+	var came := {}
+	var done := {}
+	var open := [[0.0, from]]          # a heap: what is nearest lies in front
+	while not open.is_empty():
+		var at: int = open[0][1]
+		var last: Array = open.pop_back()
+		if not open.is_empty():
+			_sink(open, last)
+		if done.has(at):
+			continue
+		done[at] = true
+		if at == lane and came.has(at):
+			var out := [at]
+			at = came[at]
+			while at != from:
+				out.push_front(at)
+				at = came[at]
+			out.push_front(from)
+			return out
+		if at == from and came.has(at):
+			continue
+		for n in pieces[at].next:
+			var p := pieces[n]
+			var c: float = cost[at] + p.length / p.speed * (1.0 if p.main or p.turn else side)
+			if n == lane or not cost.has(n) or c < cost[n] - 0.0001:
+				if n == lane and came.has(n) and c >= cost[n]:
+					continue
+				cost[n] = c
+				came[n] = at
+				done.erase(n)
+				_rise(open, [c + (0.0 if n == lane else p.points[-1].distance_to(goal) / _fastest), n])
+	return []
+
+
+static func _rise(heap: Array, one: Array) -> void:
+	var i := heap.size()
+	heap.append(one)
+	while i > 0:
+		var up := (i - 1) >> 1
+		if heap[up][0] <= one[0]:
+			break
+		heap[i] = heap[up]
+		i = up
+	heap[i] = one
+
+
+static func _sink(heap: Array, one: Array) -> void:
+	var i := 0
+	var size := heap.size()
+	while true:
+		var k := 2 * i + 1
+		if k >= size:
+			break
+		if k + 1 < size and heap[k + 1][0] < heap[k][0]:
+			k += 1
+		if heap[k][0] >= one[0]:
+			break
+		heap[i] = heap[k]
+		i = k
+	heap[i] = one
+
+
+func long(lanes: Array) -> float:
+	var out := 0.0
+	for n in lanes:
+		out += pieces[n].length
+	return out
 
 
 ## The lane that passes nearest: {"piece", "s", "off"}. `along` (a direction) leaves out lanes that lead the other way.

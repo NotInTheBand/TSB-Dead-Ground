@@ -190,7 +190,7 @@ func _crew() -> void:
 	var w = made[0]
 	var crew = made[2]
 	kit.run(w, 5.0)
-	crew.jobs.found(1000)
+	crew.jobs.earn(1000)
 	var man: String = crew.hiring.men.keys()[0]
 	crew.hiring.pick("p1", man, true)
 	crew.hiring.give("p1", man, "p2")

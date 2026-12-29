@@ -1,0 +1,10 @@
+{
+ "note": "What the dead have on them. chance: of 100. count: from, to. lost: by how much the chance changes where everything has been lost for longest (0 to 1 of the scene). people: only where somebody leads people who could use it. Every number is a guess to be changed.",
+ "places": 4,
+ "seconds": 3.0,
+ "loud": 4.0,
+ "town": [{"thing": "rub", "chance": 45, "count": [5, 60], "lost": -15}, {"thing": "usd", "chance": 2, "count": [1, 5]}, {"thing": "tin", "chance": 4}],
+ "ru": [{"thing": "rub", "chance": 35, "count": [10, 80], "lost": -10}, {"thing": "usd", "chance": 1, "count": [1, 5]}, {"thing": "pistol_rounds", "chance": 14, "count": [2, 6], "lost": -8}, {"thing": "dressing", "chance": 8, "lost": -4}, {"thing": "rifle_rounds", "chance": 22, "count": [3, 10], "lost": -14, "people": true}, {"thing": "plate", "chance": 5, "lost": -2, "people": true}],
+ "west": [{"thing": "rub", "chance": 5, "count": [5, 20]}, {"thing": "usd", "chance": 30, "count": [2, 15], "lost": -10}, {"thing": "pistol_rounds", "chance": 18, "count": [2, 8], "lost": -12}, {"thing": "dressing", "chance": 10, "lost": -5}, {"thing": "rifle_rounds", "chance": 24, "count": [3, 10], "lost": -16, "people": true}, {"thing": "belt", "chance": 5, "count": [10, 40], "lost": -3, "people": true}, {"thing": "plate", "chance": 6, "lost": -2, "people": true}],
+ "trader": [{"thing": "rub", "chance": 80, "count": [50, 300]}, {"thing": "usd", "chance": 15, "count": [5, 40]}, {"thing": "tin", "chance": 20, "count": [1, 2]}]
+}

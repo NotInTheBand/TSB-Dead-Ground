@@ -1,0 +1,219 @@
+{
+ "id": "far_try",
+ "name": "Near and far",
+ "size": [
+  -1990,
+  -1990,
+  1990,
+  1990
+ ],
+ "light": {
+  "hour": 15.5,
+  "dark": 0.2,
+  "night": true
+ },
+ "kit": [
+  "pistol",
+  [
+   "pistol_rounds",
+   8
+  ]
+ ],
+ "start": [
+  [
+   197,
+   -634,
+   -1.571
+  ],
+  [
+   199,
+   -634,
+   -1.571
+  ],
+  [
+   201,
+   -634,
+   -1.571
+  ],
+  [
+   203,
+   -634,
+   -1.571
+  ]
+ ],
+ "land": {
+  "places": [
+   {
+    "id": "echo",
+    "scene": "echo_home",
+    "origin": [
+     200,
+     -640
+    ],
+    "turn": 0,
+    "size": [
+     -80,
+     -45,
+     90,
+     45
+    ],
+    "crew": true
+   },
+   {
+    "id": "street",
+    "scene": "cooper_street",
+    "origin": [
+     1350,
+     700
+    ],
+    "turn": 0,
+    "size": [
+     -46,
+     -22,
+     46,
+     216
+    ]
+   },
+   {
+    "id": "west",
+    "scene": "cooper_street",
+    "origin": [
+     -1500,
+     -1500
+    ],
+    "turn": 1,
+    "size": [
+     -46,
+     -22,
+     46,
+     216
+    ],
+    "as": "w_"
+   },
+   {
+    "id": "south",
+    "scene": "cooper_street",
+    "origin": [
+     -1400,
+     1400
+    ],
+    "turn": 2,
+    "size": [
+     -46,
+     -22,
+     46,
+     216
+    ],
+    "as": "s_"
+   }
+  ],
+  "water": [
+   [
+    -1990,
+    100,
+    2590,
+    30
+   ]
+  ]
+ },
+ "ground": [
+  {
+   "kind": "grass",
+   "rect": [
+    -1990,
+    -1990,
+    3980,
+    3980
+   ]
+  },
+  {
+   "kind": "road",
+   "rect": [
+    294.5,
+    -631.5,
+    409,
+    7
+   ]
+  },
+  {
+   "kind": "road",
+   "rect": [
+    696.5,
+    -631.5,
+    7,
+    1485
+   ]
+  },
+  {
+   "kind": "road",
+   "rect": [
+    696.5,
+    846.5,
+    601,
+    7
+   ]
+  }
+ ],
+ "roads": {
+  "players": 15,
+  "points": {
+   "echo": [
+    298,
+    -628
+   ],
+   "bend_north": [
+    700,
+    -628
+   ],
+   "bend_south": [
+    700,
+    850
+   ],
+   "street": [
+    1294,
+    850
+   ]
+  },
+  "ways": [
+   {
+    "from": "echo",
+    "to": "bend_north",
+    "speed": 15
+   },
+   {
+    "from": "bend_north",
+    "to": "bend_south",
+    "speed": 15
+   },
+   {
+    "from": "bend_south",
+    "to": "street",
+    "speed": 15
+   }
+  ]
+ },
+ "town": {},
+ "cars": [
+  {
+   "id": "patrol",
+   "kind": "estate",
+   "at": [
+    302,
+    -626.4
+   ],
+   "facing": 0,
+   "look": {
+    "paint": "#59604a"
+   },
+   "players": true,
+   "engine": true
+  }
+ ],
+ "places": {},
+ "tide": {
+  "budget": 0
+ },
+ "course": [],
+ "infected": [],
+ "people": []
+}

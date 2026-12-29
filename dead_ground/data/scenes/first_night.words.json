@@ -1,0 +1,646 @@
+{
+ "talks": {
+  "radio": [
+   [
+    "net_1",
+    "radio",
+    "...all stations, all stations, say again your last..."
+   ],
+   [
+    "net_2",
+    "radio",
+    "...did they cross the line? Did anybody see them cross..."
+   ],
+   [
+    "net_3",
+    "radio",
+    "...nobody crossed. It's a riot, they're saying, at the hospital..."
+   ],
+   [
+    "net_1",
+    "radio",
+    "...who is in charge of the bridge? Who is..."
+   ],
+   [
+    "net_4",
+    "radio",
+    "...they get up again, I'm telling you, they..."
+   ],
+   [
+    "net_3",
+    "radio",
+    "...get OFF this net..."
+   ]
+  ],
+  "decide": [
+   [
+    "me",
+    "near",
+    "Base will know. We just follow the road."
+   ]
+  ],
+  "decide_2": [
+   [
+    "p2",
+    "near",
+    "North's on the way. Ask them first."
+   ]
+  ],
+  "hollis": [
+   [
+    "hollis",
+    "near",
+    "If you've come for news, I was going to ask you."
+   ],
+   [
+    "hollis",
+    "near",
+    "If it's them, nobody told them either. Their post across the valley looks as lost as we do."
+   ],
+   [
+    "hollis",
+    "near",
+    "Phones went at nine. The radio's worse than nothing."
+   ],
+   [
+    "hollis",
+    "near",
+    "Echo's got the big mast. South-east, through the town. If anybody can raise the base, they can."
+   ],
+   [
+    "hollis",
+    "near",
+    "Tell Marsh he still owes me a generator."
+   ]
+  ],
+  "gate_book": [
+   [
+    "amory",
+    "near",
+    "Names, please. Everybody goes in the book."
+   ],
+   [
+    "amory",
+    "near",
+    "{p1}."
+   ]
+  ],
+  "gate_book_2": [
+   [
+    "amory",
+    "near",
+    "{p2}."
+   ]
+  ],
+  "gate_book_3": [
+   [
+    "amory",
+    "near",
+    "{p3}."
+   ]
+  ],
+  "gate_book_4": [
+   [
+    "amory",
+    "near",
+    "{p4}."
+   ]
+  ],
+  "gate_book_end": [
+   [
+    "amory",
+    "near",
+    "Right. You exist."
+   ]
+  ],
+  "man": [
+   [
+    "man",
+    "shout",
+    "Don't touch me. Please. Don't touch me."
+   ],
+   [
+    "man",
+    "near",
+    "They bit me. They bit me. Look."
+   ],
+   [
+    "crowd",
+    "near",
+    "Is he drunk?"
+   ],
+   [
+    "man",
+    "near",
+    "I had her by the hand."
+   ],
+   [
+    "man",
+    "near",
+    "They bit me, and I let go."
+   ],
+   [
+    "man",
+    "near",
+    "My daughter. I let go of her hand."
+   ],
+   [
+    "crowd",
+    "near",
+    "Somebody ring for somebody."
+   ],
+   [
+    "crowd",
+    "near",
+    "Ring how?"
+   ]
+  ],
+  "nina": [
+   [
+    "nina",
+    "near",
+    "Дай руку. Give me your hand. I'm here."
+   ]
+  ],
+  "marsh": [
+   [
+    "marsh",
+    "near",
+    "From North? Good. I can use anybody who shoots."
+   ],
+   [
+    "marsh",
+    "near",
+    "I had the base for ten seconds an hour ago. They said stay inside. Then they said it again."
+   ],
+   [
+    "marsh",
+    "near",
+    "Something's coming up the road. Pick a side."
+   ]
+  ],
+  "marsh_no_gun": [
+   [
+    "marsh",
+    "near",
+    "Where's your gun? ...Here. It's loaded. Stay close to somebody."
+   ]
+  ],
+  "marsh_calls": [
+   [
+    "marsh",
+    "shout",
+    "Стой! Stop there!"
+   ],
+   [
+    "marsh",
+    "shout",
+    "Stop. Please."
+   ]
+  ],
+  "inside": [
+   [
+    "marsh",
+    "shout",
+    "Behind you! Behind you, it's Doyle!"
+   ]
+  ],
+  "prep_arms": [
+   [
+    "marsh",
+    "near",
+    "Lieutenant Marsh. I've got eleven people and a fence."
+   ],
+   [
+    "marsh",
+    "near",
+    "Pistols, rounds and torches are on the table by the mast. Take what you're short of."
+   ]
+  ],
+  "prep": [
+   [
+    "marsh",
+    "near",
+    "Ammunition boxes go to the wire. The wire frames shut the gate. Or stand and catch your breath, you've earned that too."
+   ]
+  ],
+  "doyle_goes": [
+   [
+    "marsh",
+    "shout",
+    "Doyle! Get back in here!"
+   ],
+   [
+    "doyle",
+    "near",
+    "They're hurt. Look at them. Hey! Hey, sit down, I'm coming!"
+   ]
+  ],
+  "doyle_back": [
+   [
+    "doyle",
+    "near",
+    "It's nothing. He was out of his mind. It's nothing."
+   ]
+  ],
+  "tell_marsh": [
+   [
+    "marsh",
+    "near",
+    "His hand. Right. Doyle? Go and sit by the generator for me. Take your time."
+   ],
+   [
+    "doyle",
+    "near",
+    "Yes, sir."
+   ]
+  ],
+  "horn": [
+   [
+    "marsh",
+    "shout",
+    "That horn's calling the whole town. Can anybody reach it?"
+   ]
+  ],
+  "horn_off": [
+   [
+    "marsh",
+    "near",
+    "Good. God, that's good."
+   ]
+  ],
+  "base_once": [
+   [
+    "base",
+    "radio",
+    "Echo, stay inside."
+   ],
+   [
+    "base",
+    "radio",
+    "Echo, stay inside."
+   ]
+  ],
+  "car": [
+   [
+    "marsh",
+    "shout",
+    "Car! Off the wire! Off the wire!"
+   ]
+  ],
+  "russians": [
+   [
+    "belova",
+    "shout",
+    "Не стреляйте! Don't shoot! They are behind us!"
+   ],
+   [
+    "marsh",
+    "shout",
+    "Hold it! Hold your fire!"
+   ],
+   [
+    "marsh",
+    "shout",
+    "Open the gate. Open it!"
+   ]
+  ],
+  "town_dark": [
+   [
+    "marsh",
+    "near",
+    "There goes the town."
+   ]
+  ],
+  "lights_out": [
+   [
+    "marsh",
+    "shout",
+    "That's the generator! Torches!"
+   ]
+  ],
+  "held": [
+   [
+    "marsh",
+    "shout",
+    "That's it, that's the last box!"
+   ],
+   [
+    "marsh",
+    "near",
+    "It's quiet. Count your people."
+   ]
+  ],
+  "polina_asks": [
+   [
+    "polina",
+    "near",
+    "Автобус полный. Вы в город? To town?",
+    "The bus is full. Are you going to town?"
+   ],
+   [
+    "polina",
+    "near",
+    "My sister isn't answering. Three hours."
+   ]
+  ],
+  "only_snow": [
+   [
+    "text",
+    "",
+    "Only snow."
+   ]
+  ],
+  "tins": [
+   [
+    "west",
+    "near",
+    "Three tins, one each. Then I'd like my rounds back."
+   ]
+  ],
+  "other_weapon": [
+   [
+    "west",
+    "near",
+    "And when it's empty, you've still got a spade."
+   ]
+  ],
+  "hollis_last": [
+   [
+    "hollis",
+    "near",
+    "Dressings are in the box behind me. Put them where you'll find them in the dark."
+   ],
+   [
+    "hollis",
+    "near",
+    "If Echo can't raise the base either, send somebody back and tell me."
+   ]
+  ],
+  "pistols": [
+   [
+    "amory",
+    "near",
+    "And one of these each. Sergeant's orders, since the phones went."
+   ],
+   [
+    "amory",
+    "near",
+    "It's loaded. Sign here."
+   ]
+  ],
+  "pistols_shouted": [
+   [
+    "amory",
+    "shout",
+    "Hey! You haven't signed for your pistol! It's loaded!"
+   ]
+  ],
+  "pistol_polina": [
+   [
+    "polina",
+    "near",
+    "At the bus stop you didn't have that."
+   ],
+   [
+    "pause",
+    "",
+    "2"
+   ],
+   [
+    "polina",
+    "near",
+    "Is it because of us?"
+   ]
+  ],
+  "pistol_square": [
+   [
+    "crowd",
+    "near",
+    "Уберите это. Здесь люди.",
+    "Put that away. There are people here."
+   ]
+  ],
+  "names_polina": [
+   [
+    "polina",
+    "near",
+    "I'm Polina. You're {me}. He reads it like in school."
+   ]
+  ],
+  "flash_polina": [
+   [
+    "polina",
+    "near",
+    "That means police ahead."
+   ],
+   [
+    "pause",
+    "",
+    "3"
+   ],
+   [
+    "polina",
+    "near",
+    "There's no police here."
+   ]
+  ],
+  "flash_alone": [
+   [
+    "me",
+    "near",
+    "What was that for?"
+   ]
+  ],
+  "dark_post_polina": [
+   [
+    "polina",
+    "near",
+    "The Russian post. They always have light. And music, always the same song."
+   ]
+  ],
+  "dark_post_alone": [
+   [
+    "text",
+    "",
+    "Across the valley, the Russian post is dark."
+   ]
+  ],
+  "ditch_polina": [
+   [
+    "polina",
+    "near",
+    "Maybe he's ill."
+   ]
+  ],
+  "ditch_tracks": [
+   [
+    "text",
+    "",
+    "Two people walked in here. Further on it's one."
+   ]
+  ],
+  "bus_polina": [
+   [
+    "polina",
+    "near",
+    "Anatoly always stops. He stops for dogs."
+   ]
+  ],
+  "all_out_polina": [
+   [
+    "polina",
+    "near",
+    "Девять. Десять. They're all coming out. Only we go in.",
+    "Nine. Ten."
+   ]
+  ],
+  "all_out_alone": [
+   [
+    "me",
+    "near",
+    "Everybody's coming out. We're the only ones going in."
+   ]
+  ],
+  "jam_polina": [
+   [
+    "polina",
+    "near",
+    "I walk from here. It's two streets."
+   ],
+   [
+    "polina",
+    "near",
+    "Спасибо, {me}. I won't forget it.",
+    "Thank you."
+   ]
+  ],
+  "nina_after": [
+   [
+    "nina",
+    "near",
+    "It's a bite. From a person."
+   ],
+   [
+    "nina",
+    "near",
+    "Your post has a mast, hasn't it? Ask them what this is. I'll stay with him until somebody comes."
+   ]
+  ],
+  "shutters": [
+   [
+    "text",
+    "",
+    "Shutters come down, one after the other."
+   ],
+   [
+    "crowd",
+    "near",
+    "Не стучите.",
+    "Don't knock."
+   ]
+  ],
+  "dogs": [
+   [
+    "text",
+    "",
+    "Every dog in the town is barking. Then none of them."
+   ]
+  ],
+  "weekend_back": [
+   [
+    "crowd",
+    "shout",
+    "Из города не выехать!",
+    "There's no way out of town!"
+   ]
+  ],
+  "guard": [
+   [
+    "west",
+    "shout",
+    "That's close enough! Say something!"
+   ],
+   [
+    "west",
+    "near",
+    "Sorry. Everybody walks funny today."
+   ]
+  ],
+  "plates": [
+   [
+    "doyle",
+    "near",
+    "Take mine. It pinches. I'm only carrying boxes."
+   ]
+  ]
+ },
+ "goals": {
+  "radio": "Turn the radio off",
+  "north": "Ask at OP North",
+  "echo": "Get to OP Echo",
+  "hold": "Hold Echo",
+  "south": "Go south, to the base"
+ },
+ "names": {
+  "hollis": "Hollis",
+  "amory": "Amory",
+  "man": "",
+  "nina": "Nina",
+  "crowd": "",
+  "marsh": "Lt. Marsh",
+  "doyle": "Doyle",
+  "base": "",
+  "belova": "Belova",
+  "zakhar": "Захар",
+  "timur": "Тимур",
+  "lyosha": "Лёша",
+  "kostya": "Костя",
+  "lapin": "Lapin",
+  "polina": "Polina",
+  "west": ""
+ },
+ "defence": {
+  "goals": {
+   "horn": "If you dare: right click the horn at the bus and stop it",
+   "shut": "A gate stands open: right click it and shut it, that takes 12 s",
+   "rounds": "Out of rounds: fetch more",
+   "box": "Bring the box to one of the four places without one"
+  },
+  "do": {
+   "box": "Take a box",
+   "leave": "Leave the box here",
+   "rounds": "Take rounds",
+   "horn": "Pull the driver off the wheel",
+   "tell": "Tell him: Doyle was bitten in the hand",
+   "crank": "Turn the crank"
+  },
+  "at": {
+   "box": "Ammunition",
+   "leave": "Ammunition",
+   "rounds": "Ammunition",
+   "horn": "The horn of the bus",
+   "crank": "The generator",
+   "tell": "Marsh"
+  },
+  "sides": {
+   "gate": "The gate",
+   "corner": "The corner",
+   "wire": "The gap",
+   "south": "The south gate"
+  }
+ },
+ "end": {
+  "card": "OP Echo",
+  "sub": "It held.",
+  "lost": "Nobody is left who could hold it."
+ },
+ "loading": {
+  "place": "The road",
+  "clock": "11:20",
+  "lines": [
+   "The sun hasn't been up since November.",
+   "The radio has been bad since nine. Now everybody is talking at once."
+  ]
+ }
+}

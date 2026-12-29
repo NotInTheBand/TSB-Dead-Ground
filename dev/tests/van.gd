@@ -126,6 +126,7 @@ func _battery() -> void:
 	var w = made[0]
 	var h: Dictionary = w.s.heroes.p1
 	var car = made[1].traffic.cars.post_van
+	h.pack = {}                  # here it is about the pockets
 	_put(w, Vector2(1.9, 206.5), Vector2(0, 206.5))
 	var hand = w.view("p1").at_hand
 	kit.ok("the van says what it lacks", hand != null and hand.target == "post_van" and hand.verbs[0].how == "fit" and not hand.verbs[0].can and hand.verbs[0].why == "No battery.")
@@ -136,9 +137,10 @@ func _battery() -> void:
 	var second: int = h.bag.find_custom(func(b): return b.get("thing", "") == "battery" and b.count == 0)
 	kit.ok("dropped by either place", w.things.drop(w, h, second) == "" and h.bag.all(func(b): return b.get("thing", "") != "battery") and w.s.things.values().filter(func(t): return t.thing == "battery").size() == 1)
 	w.s.things = {}
-	for n in h.bag.size():
-		if h.bag[n].is_empty() and n != second:
-			h.bag[n] = {"thing": "tin", "count": 1}
+	for list in [h.bag, h.pack.get("holds", [])]:
+		for n in list.size():
+			if list[n].is_empty() and not (list == h.bag and n == second):
+				list[n] = {"thing": "tin", "count": 1}
 	kit.ok("with one place left it doesn't fit", w.things.give(w, h, "battery", 1) == 1)
 	for n in h.bag.size():
 		h.bag[n] = {}

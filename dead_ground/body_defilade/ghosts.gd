@@ -39,8 +39,14 @@ func setup(host_: Node3D, lib, names_, body_) -> void:
 # --- Our own people, with every view -------------------------------------------------------------
 
 func show_view(view: Dictionary, stale: Dictionary) -> void:
-	for id in body.men:
-		var m = body.men[id]
+	for m in body.with_soldiers():
+		var id: String = m.id
+		if m.body_of() == null and "wheels" in m:
+			m.show(view.seen.has(id))        # crowd.gd shows them, and remembers them, too
+			continue
+		if body.own_people and m.kind == "hero":
+			m.show(false)                    # the soldier is there for the game alone. crowd.gd shows our own person
+			continue
 		if id == view.me.id or view.seen.has(id):
 			m.show(true)
 			_drop(id)
@@ -86,6 +92,8 @@ func _look_around(sight) -> void:
 		for s in _around.keys():
 			if not is_instance_valid(s):
 				_around.erase(s)
+	if _list.is_empty():
+		return _let_copies_go(sight)
 	var ours := {}
 	for m in body.everybody():
 		ours[m] = true
@@ -108,6 +116,10 @@ func _look_around(sight) -> void:
 			_let_see(s, is_car, false)
 		elif _around.has(s) and _around[s] < 0.0:
 			_let_see(s, is_car, false)       # the game may have shown them again
+	_let_copies_go(sight)
+
+
+func _let_copies_go(sight) -> void:
 	for key in _copies:
 		if key is int and _copies[key].on and sight.has(_copies[key].at, 0.0):
 			_drop(key)

@@ -8,6 +8,7 @@ const FIRST := "cooper_street"
 ## [scene, what the button says, a line below it, the third line of the first minute or "", what ends that line (first_minute.gd)].
 ## Nothing here may tell the story.
 const ALL := [
+	["first_night", "The first night", "About 20 minutes. OP North, the drive, the town, and OP Echo, all in one.", "", 0.0],
 	["day_before", "OP North", "About 8 minutes. A drive, a town, and nobody to fight.",
 		"The car is beside you: right click it to drive, then right click along the road.", "car"],
 	["cooper_street", "The street", "About 7 minutes. Quiet, if you are.", "", 0.0],
@@ -57,13 +58,15 @@ func choose(id: String) -> bool:
 
 ## What the first minute says instead of "search something", where there is nothing to search.
 func third() -> Array:
-	return ALL.filter(func(x): return x[0] == playing)[0].slice(3)
+	var row: Array = ALL.filter(func(x): return x[0] == playing)
+	return ["", 0.0] if row.is_empty() else row[0].slice(3)		# a field for trying something stands in no list
 
 
 func fill(lib, world, seed_: int, kept := {}) -> void:
 	guests = lib.of("rules/guests").add(world, seed_, kept.get("crew", {}))
 	if not kept.is_empty():
 		lib.of("rules/onward").bring(world, kept)
+	lib.of("rules/important").begins(world, kept)
 
 
 func empty(lib) -> void:

@@ -63,7 +63,7 @@ class Look:
     def text(self, where, text):
         for what, sign in SIGNS.items():
             for m in re.finditer(sign, text):
-                if what == "a mail address" and NOREPLY.fullmatch(m[0]):
+                if what == "a mail address" and (NOREPLY.fullmatch(m[0]) or "-OFL.txt" in where):  # the maker's own, in the licence of a font
                     continue
                 self.say(where, text, m.start(), what)
         if self.words:
@@ -81,6 +81,10 @@ class Look:
         if name.lower().endswith(".glb.gz"):         # our vehicles: look at what is in it
             data = gzip.GzipFile(fileobj=io.BytesIO(data)).read(MOST + 1)
             kind = ".glb"
+        elif name.lower().endswith(".dxt.gz"):       # our pictures for the graphics card, see dev/pictures.gd
+            data = gzip.GzipFile(fileobj=io.BytesIO(data)).read(MOST + 1)
+            if data[:4] == b"DGS1":
+                kind = ".png"
         if self.words and self.words.search(name):
             self.bad.append(f"{where}: a private word in its name")
         if kind in KINDS:
@@ -88,7 +92,7 @@ class Look:
         elif len(data) > (MOST if kind in BINARY else TEXT_MOST):
             self.bad.append(f"{where}: too large, {len(data)} bytes")
         elif kind in BINARY:
-            if kind == ".png" and png_notes(data):
+            if kind == ".png" and data[:4] != b"DGS1" and png_notes(data):
                 self.bad.append(f"{where}: has notes in it, save it without")
             if self.words and self.words.search(data.decode("latin-1")):
                 self.bad.append(f"{where}: a private word in it")

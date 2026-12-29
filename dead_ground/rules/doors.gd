@@ -6,12 +6,17 @@ extends RefCounted
 static func setup(w) -> void:
 	w.s.doors = {}
 	for e in w.scene.get("doors", []):
-		var a: Vector2 = w.from_plain(e.from)
-		var b: Vector2 = w.from_plain(e.to)
-		w.s.doors[e.id] = {"open": e.get("open", false), "locked": e.get("locked", false), "barred": false, "broken": false, "key": e.get("key", ""),
-			"bar": e.get("bar", false), "kind": e.get("kind", "door"), "label": e.get("label", "Door"), "from": a, "to": b, "at": (a + b) / 2.0,
-			"wedged": e.get("kind", "") == "wedged", "harm": 0.0, "strength": float(e.get("strength", 0.0)), "swings": e.get("swings", []), "beat": 0.0, "noise": 0.0, "stays": e.get("stays", "")}
+		w.s.doors[e.id] = fresh(w, e)
 		w.body.door(e.id, e.get("open", false))
+
+
+## A door as nobody has touched it yet.
+static func fresh(w, e: Dictionary) -> Dictionary:
+	var a: Vector2 = w.from_plain(e.from)
+	var b: Vector2 = w.from_plain(e.to)
+	return {"open": e.get("open", false), "locked": e.get("locked", false), "barred": false, "broken": false, "key": e.get("key", ""),
+		"bar": e.get("bar", false), "kind": e.get("kind", "door"), "label": e.get("label", "Door"), "from": a, "to": b, "at": (a + b) / 2.0,
+		"wedged": e.get("kind", "") == "wedged", "harm": 0.0, "strength": float(e.get("strength", 0.0)), "swings": e.get("swings", []), "beat": 0.0, "noise": 0.0, "stays": e.get("stays", "")}
 
 
 ## A bar is only seen from the side where it lies.
@@ -32,6 +37,7 @@ static func swing(w, id: String, open: bool, by: String, quiet := false) -> void
 		d.barred = false
 		d.wedged = false
 	w.body.door(id, open)
+	w.light.forget(w)
 	for h in w.s.heroes.values():
 		if h.id == by:
 			h.doors[id] = as_seen(w, h, d)
@@ -67,7 +73,13 @@ static func in_the_way(w, from: Vector2, to: Vector2) -> String:
 		if d.open or d.stays != "":
 			continue
 		var far: float = from.distance_to(d.at) + d.at.distance_to(to)
-		if far < least and from.distance_to(d.at) < 40.0:
+		# where as many beat as have room, the next ones rather look for another
+		if from.distance_to(d.at) >= 40.0 or far >= least:
+			continue
+		var there: int = w.near_infected(d.at, 6.0).filter(func(i): return i.state == "beat" and i.door == id and i.at.distance_to(from) > 0.1).size()
+		if there >= int(w.numbers.doors.beaters_most) - 1:
+			far += 8.0
+		if far < least:
 			var way: float = w.body.way(from, d.at.move_toward(from, 0.9))
 			if way < INF:
 				least = far

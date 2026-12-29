@@ -24,12 +24,14 @@ const SNOWY_CLOTH := 16
 const LEAST := -0.15		# metres of snow that the colour's fourth number can say: this much too little ...
 const SPAN := 0.5			# ... to so much more
 
+static var library			# lib.gd, which puts itself here
 static var _paints := {}
 static var _plain := 0
 static var _shaders := {}
 static var _tools := {}
 static var _hulls := {}		# mesh -> its smooth copy
 
+var mute := false		# takes shapes and makes nothing of them, for whoever only wants the dice thrown as always
 var _parts := {}		# pattern: [points, normals, colours]
 var _sheets := {}		# pattern: [points, normals, colours, along and down, which three belong together]
 
@@ -38,8 +40,7 @@ static var _soft: FastNoiseLite
 
 static func paint(pattern: int) -> ShaderMaterial:
 	if not _paints.has(pattern):
-		var m := ShaderMaterial.new()
-		m.shader = load("res://dead_ground/body_yard/shaders/solid.gdshader")
+		var m: ShaderMaterial = library.of("body_yard/shaders").paint("solid")
 		m.set_shader_parameter("pattern", pattern)
 		_paints[pattern] = m
 	return _paints[pattern]
@@ -47,7 +48,7 @@ static func paint(pattern: int) -> ShaderMaterial:
 
 ## A value of one thing's own, for the shaders. OpenGL has room for only 256 things with such values, so there each
 ## thing gets a paint of its own instead.
-static func put(node: MeshInstance3D, what: String, value) -> void:
+static func put(node: GeometryInstance3D, what: String, value) -> void:
 	if _plain == 0:
 		_plain = 2 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1
 	if _plain == 1:
@@ -57,6 +58,9 @@ static func put(node: MeshInstance3D, what: String, value) -> void:
 		var own := []
 		if node.material_override != null:
 			node.material_override = _own_paint(node.material_override)
+			own.append(node.material_override)
+		elif node is MultiMeshInstance3D:
+			node.material_override = _own_paint(node.multimesh.mesh.surface_get_material(0))
 			own.append(node.material_override)
 		else:
 			for i in node.mesh.get_surface_count():
@@ -84,6 +88,8 @@ func is_empty() -> bool:
 
 
 func face(pattern: int, points: Array, colour: Color) -> void:
+	if mute:
+		return
 	if not _parts.has(pattern):
 		_parts[pattern] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
 	var into: Array = _parts[pattern]
@@ -98,6 +104,8 @@ func face(pattern: int, points: Array, colour: Color) -> void:
 
 ## A box around `middle`. `top` below 1 makes it narrower above.
 func box(pattern: int, middle: Vector3, size: Vector3, colour: Color, turn := Basis(), top := 1.0) -> void:
+	if mute:
+		return
 	var h := size * 0.5
 	var p := []
 	for y in [-1.0, 1.0]:
@@ -122,6 +130,8 @@ func wall(pattern: int, a: Vector2, b: Vector2, low: float, high: float, thick: 
 
 ## Round and upright, or along any direction.
 func pole(pattern: int, a: Vector3, b: Vector3, r0: float, r1: float, colour: Color, sides := 6) -> void:
+	if mute:
+		return
 	var up := (b - a).normalized()
 	var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD).normalized()
 	var other := up.cross(side)
@@ -140,6 +150,8 @@ func pole(pattern: int, a: Vector3, b: Vector3, r0: float, r1: float, colour: Co
 
 ## Round and soft: a squashed ball. `low` cuts it off below, for what lies on the ground.
 func blob(pattern: int, middle: Vector3, half: Vector3, colour: Color, turn := Basis(), low := -1.0, sides := 8, rows := 4) -> void:
+	if mute:
+		return
 	if not _parts.has(pattern):
 		_parts[pattern] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray()]
 	var into: Array = _parts[pattern]
@@ -163,12 +175,14 @@ func blob(pattern: int, middle: Vector3, half: Vector3, colour: Color, turn := B
 ## False if there is none of that name.
 func tool(id: String, turn := Transform3D()) -> bool:
 	if not _tools.has(id):
-		var path := "res://dead_ground/art/tools/%s.json" % id
+		var path: String = library.folder.path_join("art/tools/%s.json" % id)
 		var got = JSON.parse_string(FileAccess.get_file_as_string(path)) if id.is_valid_identifier() and FileAccess.file_exists(path) else null
 		_tools[id] = got if got is Dictionary else {}
 	var t: Dictionary = _tools[id]
 	if t.is_empty():
 		return false
+	if mute:
+		return true
 	var at := func(n: float) -> Vector3:
 		return turn * (Vector3(t.points[n * 3], t.points[n * 3 + 1], t.points[n * 3 + 2]) * 0.0001)
 	for i in range(0, t.faces.size(), 4):
@@ -178,6 +192,8 @@ func tool(id: String, turn := Transform3D()) -> bool:
 
 ## A roof with two slopes over a box, and its two gables.
 func gable(pattern: int, r: Rect2, low: float, rise: float, out: float, colour: Color, gable_pattern: int, gable_colour: Color) -> void:
+	if mute:
+		return
 	var along_x := r.size.x >= r.size.y
 	var c := r.get_center()
 	var hx := r.size.x * 0.5
@@ -251,6 +267,8 @@ func _weave(pattern: int, rows: Array, colour: Color) -> void:
 ## `half`: half as long as the lower edge. From `from` on (0 to 1 of the way up) both ends come in, by `less` in all:
 ## that makes the slopes of a hipped roof. `slid`: strips without snow, [where, half as wide, how far up].
 func sheet(pattern: int, edge: Vector3, along: Vector3, up: Vector3, run: float, rise: float, half: float, colour: Color, how := {}) -> void:
+	if mute:
+		return
 	var from: float = how.get("from", 0.0)
 	var less: float = how.get("less", 0.0)
 	var thick: float = how.get("thick", 0.2)
@@ -321,6 +339,8 @@ func sheet(pattern: int, edge: Vector3, along: Vector3, up: Vector3, run: float,
 
 ## A slope of snow along a wall, highest at it. `out`: the way from the wall.
 func bank(a: Vector2, b: Vector2, out: Vector2, wide: float, high: float, y := 0.0) -> void:
+	if mute:
+		return
 	var l := a.distance_to(b)
 	if l < 0.3:
 		return
@@ -343,6 +363,8 @@ func bank(a: Vector2, b: Vector2, out: Vector2, wide: float, high: float, y := 0
 
 ## A rounded cushion of snow on something long and narrow. `y` is where it lies.
 func cap(a: Vector2, b: Vector2, y: float, wide: float, high: float, step := 0.5) -> void:
+	if mute:
+		return
 	var l := a.distance_to(b)
 	if l < 0.05:
 		return
@@ -422,3 +444,9 @@ static func hull(of: Mesh) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_hulls[of] = m
 	return m
+
+
+## A line in the window that fades to both sides.
+static func soft_line(on: CanvasItem, points: PackedVector2Array, c: Color, wide: float) -> void:
+	for how in [[4.6, 0.07], [3.2, 0.1], [2.0, 0.2], [0.9, 0.6]]:
+		on.draw_polyline(points, Color(c, c.a * how[1]), wide * how[0], true)

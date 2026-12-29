@@ -6,13 +6,19 @@ static func data(w, h: Dictionary) -> Dictionary:
 	return w.weapons[h.weapon.get("id", "hands")]
 
 
+## The rounds that a gun takes.
+static func ammo_of(w, gun: String) -> String:
+	return w.weapons.get(gun, {}).get("ammo", "pistol_rounds")
+
+
 static func attack(w, h: Dictionary, dt: float) -> void:
 	var want: Dictionary = h.want
 	var d := data(w, h)
 	var i = null
+	var runs: bool = want.get("run", false)
 	var at: Vector2
 	if want.has("target"):
-		i = w.s.infected.get(want.target)
+		i = foe(w, want.target)
 		if i == null or i.state == "dead" and not i.doubt:
 			h.want = {}
 			return
@@ -28,14 +34,14 @@ static func attack(w, h: Dictionary, dt: float) -> void:
 	if i != null and not h.seen.has(i.id):
 		# goes to where it was last. There it either sees it again or gives up
 		want.face = null
-		if far < 1.2 or not w.hero.walk_to(w, h, at, false):
+		if far < 1.2 or not w.hero.walk_to(w, h, at, runs):
 			h.want = {}
 		return
 	want.face = at
 	var off := absf(angle_difference(h.facing, (at - h.at).angle())) if far > 0.2 else 0.0
 	if d.kind == "blow":
 		if i != null and far > d.reach - 0.1:
-			w.hero.walk_to(w, h, at, false)
+			w.hero.walk_to(w, h, at, runs)
 			return
 		_stand(w, h)
 		if h.cool <= 0.0 and off < 0.9:
@@ -46,7 +52,7 @@ static func attack(w, h: Dictionary, dt: float) -> void:
 	# whom only a friend sees for them, they look at first and then walk nearer: nobody shoots what they don't see
 	if i != null and (far > d.far * 0.85 or not w.body.shot(h.at, at) or h.by.has(i.id) and off <= 0.14):
 		h.aim = 0.0
-		if not w.hero.walk_to(w, h, at, false):
+		if not w.hero.walk_to(w, h, at, runs):
 			w.tell(h.id, {"kind": "no", "text": "No clear shot"})
 			h.want = {}
 		return
@@ -69,6 +75,29 @@ static func attack(w, h: Dictionary, dt: float) -> void:
 		h.want = {}
 
 
+## Whom one may aim at: the infected, and soldiers who turned against the players.
+static func foe(w, id: String):
+	var i = w.s.infected.get(id)
+	if i == null:
+		for g in w.guests:
+			if g.has_method("as_foe"):
+				return g.as_foe(id)
+	return i
+
+
+static func _is_awake(w, i: Dictionary) -> bool:
+	return i.kind == "soldier" or w.infected.is_awake(i)
+
+
+static func _hurt(w, i: Dictionary, harm: float, from: Vector2, by: String, stagger: float, push: float) -> void:
+	if i.kind != "soldier":
+		w.infected.hurt(w, i, harm, from, by, stagger, push)
+		return
+	for g in w.guests:
+		if g.has_method("as_foe"):
+			g.hurt(i.id, harm)
+
+
 static func _stand(w, h: Dictionary) -> void:
 	if h.want.get("going", false):
 		h.want.going = false
@@ -80,7 +109,7 @@ static func by_itself(w, h: Dictionary) -> void:
 	if h.cool > 0.0 or h.weapon.is_empty() or data(w, h).kind != "blow":
 		return
 	var i = _before(w, h, data(w, h).reach)
-	if i != null and w.infected.is_awake(i):
+	if i != null and _is_awake(w, i):
 		swing(w, h, i)
 
 
@@ -99,6 +128,8 @@ static func for_itself(w, h: Dictionary, dt: float) -> void:
 		return
 	var d := data(w, h)
 	var gun: bool = d.kind == "shot"
+	if gun and h.holds_fire:
+		return
 	if gun and h.reload <= 0.0 and int(h.weapon.get("rounds", 0)) <= 0 and not reload(w, h):
 		# empty: the other hand has something
 		if h.other.is_empty() or data(w, {"weapon": h.other}).kind == "shot" or _nearest(w, h, 4.0) == null:
@@ -109,7 +140,7 @@ static func for_itself(w, h: Dictionary, dt: float) -> void:
 		h.cool = maxf(h.cool, 0.4)
 		return
 	var i = _nearest(w, h, w.numbers.up_again.shoots_from if gun else d.reach)
-	if i == null or h.weapon.is_empty() and not w.infected.is_awake(i):
+	if i == null or h.weapon.is_empty() and not _is_awake(w, i):
 		if gun and h.want.is_empty():
 			h.aim = 0.0
 		return
@@ -133,11 +164,11 @@ static func _nearest(w, h: Dictionary, reach: float):
 	var best = null
 	var least := reach
 	for id in h.seen:
-		var i = w.s.infected.get(id)
+		var i = foe(w, id)
 		if i == null or h.by.has(id) or i.state in ["dead", "lying"] or i.kind == "tied":
 			continue
 		var far: float = h.at.distance_to(i.at)
-		if far < least and (w.infected.is_awake(i) or i.state == "rising" or reach < 3.0) and w.body.shot(h.at, i.at):
+		if far < least and (_is_awake(w, i) or i.state == "rising" or reach < 3.0) and w.body.shot(h.at, i.at):
 			least = far
 			best = i
 	return best
@@ -147,7 +178,7 @@ static func _before(w, h: Dictionary, reach: float):
 	var best = null
 	var least := reach
 	for id in h.seen:
-		var i = w.s.infected.get(id)
+		var i = foe(w, id)
 		if i == null or i.state == "dead":
 			continue
 		var far: float = h.at.distance_to(i.at)
@@ -178,7 +209,7 @@ static func swing(w, h: Dictionary, i) -> void:
 	elif w.rng.randf() < w.lv("miss"):
 		return      # a miss
 	var stagger: float = maxf(d.stagger * w.rng.randf_range(0.5, 1.25), 0.0 if h.weapon.is_empty() else w.lv("knock"))
-	w.infected.hurt(w, i, harm, h.at, h.id, stagger, d.push)
+	_hurt(w, i, harm, h.at, h.id, stagger, d.push)
 
 
 static func shoot(w, h: Dictionary, i, at: Vector2) -> void:
@@ -192,20 +223,28 @@ static func shoot(w, h: Dictionary, i, at: Vector2) -> void:
 		# at a place: whoever stands nearest to it, if anybody
 		var least := 1.2
 		for id in h.seen:
-			var o = w.s.infected.get(id)
+			var o = foe(w, id)
 			if o != null and o.state != "dead" and not h.by.has(id) and o.at.distance_to(at) < least and w.body.shot(h.at, o.at):
 				least = o.at.distance_to(at)
 				i = o
+	var tin = w.things.tin_at(w, at) if i == null else null
+	if tin != null:
+		w.s.flags["tin_shot"] = true
+		if h.at.distance_to(at) <= d.far and w.rng.randf() < 0.9:
+			tin.portions = 0
+			for o in w.s.heroes.values():		# it rings, whoever looks elsewhere hears that it fell
+				if o.spots.has(tin.id):
+					o.spots[tin.id] = true
+			w.noise.only_players(w, "ping", at, 30.0, "scene")
 	var to: Vector2 = i.at if i != null else at
 	var hits: bool = i != null and w.rng.randf() < chance(w, h, i, d)
-	if not hits:
+	if not hits and (tin == null or tin.portions > 0):
 		to += Vector2.from_angle(w.rng.randf() * TAU) * 0.8
-	var e := {"kind": "shot", "from": w.plain(h.at), "to": w.plain(to)}
-	w.tell_who_sees(h.at, e, h.id)
+	w.shot(h.id, h.at, i.id if i != null else "", to, true)       # a miss has its own way already
 	# the noise comes first: whoever is hit then goes for the shooter, not for a guess
 	w.noise.make(w, "shot", h.at, d.loud, h.id)
 	if hits:
-		w.infected.hurt(w, i, d.harm * w.rng.randf_range(0.9, 1.15), h.at, h.id, 0.45, 0.2)
+		_hurt(w, i, d.harm * w.rng.randf_range(0.9, 1.15), h.at, h.id, 0.45, 0.2)
 
 
 static func chance(w, h: Dictionary, i: Dictionary, d: Dictionary) -> float:
@@ -228,9 +267,10 @@ static func chance(w, h: Dictionary, i: Dictionary, d: Dictionary) -> float:
 
 static func reload(w, h: Dictionary) -> bool:
 	var d := data(w, h)
-	if d.kind != "shot" or h.reload > 0.0 or int(h.weapon.rounds) >= int(d.clip) or w.things.has(h, "pistol_rounds") <= 0:
+	if d.kind != "shot" or h.reload > 0.0 or int(h.weapon.rounds) >= int(d.clip) or w.things.has(h, ammo_of(w, h.weapon.id)) <= 0:
 		return false
-	h.reload = d.reload * (1.0 - w.numbers.search.each_hands * (h.traits.hands - 2))
+	# out of a pouch it is quicker than out of a pocket
+	h.reload = d.reload * (w.numbers.vest.reload if h.vest.get("holds", []).any(func(b): return b.get("thing", "") == ammo_of(w, h.weapon.id)) else 1.0) * (1.0 - w.numbers.search.each_hands * (h.traits.hands - 2))
 	return true
 
 
@@ -239,8 +279,8 @@ static func loaded(w, h: Dictionary) -> void:
 	var d := data(w, h)
 	if d.kind != "shot":
 		return
-	var need := mini(int(d.clip) - int(h.weapon.rounds), w.things.has(h, "pistol_rounds"))
-	w.things.spend(h, "pistol_rounds", need)
+	var need := mini(int(d.clip) - int(h.weapon.rounds), w.things.has(h, ammo_of(w, h.weapon.id)))
+	w.things.spend(h, ammo_of(w, h.weapon.id), need)
 	h.weapon.rounds = int(h.weapon.rounds) + need
 
 

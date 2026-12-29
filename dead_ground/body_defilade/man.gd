@@ -25,6 +25,7 @@ var act := "stand"
 var act_left := 0.0
 var act_long := 0.0
 var speed := 0.0
+var sits_in := ""            # a car of ours
 
 var _path := PackedVector3Array()
 var _plan_due := false
@@ -107,6 +108,13 @@ func go(to: Vector2, fast: float) -> void:
 	_plan_due = true
 
 
+## Sets off now, not with the next step.
+func at_once() -> void:
+	var s = body_of()
+	if going and _plan_due and s != null and not s.dead and not s.downed:
+		_walk(s, at, 0.0)
+
+
 func stop() -> void:
 	going = false
 	_plan_due = false
@@ -150,6 +158,10 @@ func tick(dt: float) -> void:
 		return
 	var before := at
 	at = body.flat(s.global_position)
+	if sits_in != "" and body.men.has(sits_in) and not s.dead:
+		at = body.men[sits_in].at        # he isn't shown meanwhile (ghosts.gd), but the game has to have him there
+		facing = body.men[sits_in].facing
+		s.global_position = body.ground(at)
 	act_left = maxf(0.0, act_left - dt)
 	if s.dead:
 		going = false

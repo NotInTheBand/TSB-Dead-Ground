@@ -1,0 +1,29 @@
+{
+ "note": "What people think of whoever leads them, 0 to 100. felt: by how much it moves for each side, `all` for those not named. rest: s in which the same thing by the same player counts once. Whoever goes with another player feels half of it. begins: when they join. bands: from this number on. Every number is a guess to be changed.",
+ "begins": 60,
+ "half": 0.5,
+ "most_down": 15,
+ "bands": {"high": 75, "fine": 40, "low": 20, "gone": 0},
+ "stays_after": 90,
+ "sees": 25,
+ "felt": {
+  "looted_town": {"all": -4, "ru": -7, "town": -10, "rest": 20},
+  "looted_infected": {"all": 0, "ru": -1, "town": -2, "rest": 90},
+  "looted_soldier": {"all": -1, "rest": 90},
+  "recruit_died": {"all": -3, "own": -6, "rest": 0},
+  "left_behind": {"all": -7, "own": -12, "rest": 0},
+  "brought_back": {"all": 4, "own": 6, "rest": 0},
+  "saved_me": {"all": 15, "rest": 0},
+  "job_ru": {"all": 0, "ru": 3, "town": 1, "rest": 0},
+  "job_west": {"all": 0, "west": 3, "rest": 0},
+  "job_town": {"all": 1, "town": 4, "ru": 2, "rest": 0},
+  "held_on": {"all": 2, "rest": 300},
+  "took_from_ours": {"all": -6, "own": -8, "rest": 0},
+  "mourned": {"all": 2, "own": 3, "rest": 0},
+  "fed": {"all": 4, "rest": 600},
+  "spoke_for_us": {"all": 2, "rest": 600},
+  "shot_at_a_camp": {"all": -4, "rest": 120},
+  "rested": {"all": 3, "rest": 600},
+  "paid": {"all": 5, "rest": 0}
+ }
+}
