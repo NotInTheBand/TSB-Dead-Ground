@@ -255,6 +255,28 @@ func foes_near(p: Vector2, reach: float) -> Array:
 	return who.keys().filter(func(id): return is_foe(id) and who[id].at.distance_to(p) <= reach)
 
 
+func foes_seen(id: String, look_: float, reach: float, wide: float, ear: float) -> Array:
+	return foes_near(at(id), reach).filter(func(foe): return sees(id, look_, foe, reach, wide) or sees(id, look_, foe, ear, 360.0))
+
+
+func is_one_within(ids: Dictionary, p: Vector2, reach: float) -> bool:
+	return ids.keys().any(func(id): return is_foe(id) and at(id).distance_to(p) < reach)
+
+
+func worst_foe(ids: Array, from: Vector2, leader: String, target: String) -> String:
+	var best := ""
+	var best_worth := -INF
+	for foe in ids:
+		if not is_foe(foe):
+			continue
+		var worth := -from.distance_to(at(foe)) + (15.0 if is_after(foe) else 0.0) + (20.0 if leader != "" and at(foe).distance_to(at(leader)) < 6.0 else 0.0)
+		worth += 200.0 if foe == target else 0.0
+		if worth > best_worth:
+			best = foe
+			best_worth = worth
+	return best
+
+
 func friends_near(p: Vector2, reach: float) -> Array:
 	return who.keys().filter(func(id): return who[id].side != "foe" and who[id].at.distance_to(p) <= reach)
 
