@@ -38,7 +38,7 @@ def run(name):
 subprocess.run([a.godot, "--headless", "--path", str(HERE), "--import"], capture_output=True, timeout=300)
 failed = []
 # What measures time runs alone at the end.
-alone = [n for n in names if n.split()[0] in {"speed", "people", "pages", "map"}]
+alone = [n for n in names if n.split()[0] in {"speed", "people", "pages", "map", "camps", "crowd", "large_map"}]
 with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as pool:
     results = list(pool.map(run, [n for n in names if n not in alone])) + [run(n) for n in alone]
 for name, bad, seconds, out in results:
