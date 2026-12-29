@@ -5,12 +5,14 @@ extends SceneTree
 
 var kit
 var keeping
+var course
 var tell := false
 
 
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
 	keeping = kit.lib.of("rules/keeping")
+	course = kit.lib.of("rules/course")
 	tell = OS.get_cmdline_user_args().has("tell")
 	for level in ["easy", "normal"]:
 		for players in [1, 4]:
@@ -71,6 +73,8 @@ func _watch(w, seconds: float, ids: Array) -> Dictionary:
 ## The goal about the pistol goes from the list at the crossroads. Whoever had met it keeps it for the closing screen, also
 ## after a save.
 func _pistol_goal() -> void:
+	# what the closing screen asks, word by word as it stands in the mission
+	var counts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dead_ground_missions/scenarios/cooper_street.json")).with_mods.dead_ground.counts
 	for took in [true, false]:
 		var w = _street("easy", 1, Vector2(0, 5), Vector2(0, 20))
 		var h: Dictionary = w.s.heroes.p1
@@ -87,6 +91,13 @@ func _pistol_goal() -> void:
 		kit.ok("saved at the crossroads", keeping.load_state(fresh, keeping.from_text(keeping.to_text(keeping.save(w)))) == "")
 		kit.ok("the goal is off the list", not fresh.s.goals.any(func(g): return g.id == "gun"))
 		kit.ok("the end knows about the pistol, taken: %s" % took, fresh.s.flags.has("goal gun") == took)
+		kit.ok("and the closing screen, too: %s" % took, course.told(fresh, counts.took_pistol) == took)
+		for n in counts:
+			kit.ok("the closing screen gets an answer for " + n, course.told(fresh, counts[n]) != null)
+		if not took:		# found only after the crossroads, when the goal is off the list
+			fresh.things.arm(fresh, fresh.s.heroes.p1, "pistol")
+			kit.run(fresh, 1.0)
+			kit.ok("found late, it counts all the same", course.told(fresh, counts.took_pistol) == true)
 
 
 func _alley(level: String, players: int) -> void:

@@ -11,6 +11,8 @@ const CALM := ["stand", "lying"]		# as rules/infected.gd shows them
 const FOE_CALM := Color("#d8896c")
 const FOE_AWAKE := Color("#ff6a4a")
 const THROUGH := 0.34			# how strong somebody shines through a wall
+const HIGHEST := 9.0			# metres of a house that can hide somebody
+const ASKS := 0.2				# seconds until the walls are asked again about somebody
 const BLINKS := 0.9			# seconds
 const HOW := {				# what the shader gets for each
 	"rest": {"strength": 0.55, "round_at": 0.62, "soft": 0.05, "point": 0.0, "within": 0.0, "dark": 0.25},
@@ -21,6 +23,8 @@ const HOW := {				# what the shader gets for each
 var own: Array = []
 var chosen: Array = []
 var lib						# only to find our shaders; set before the first picture
+
+var sees := Callable()			# (from, to) -> bool: is there no wall between these two places? In the figures' own metres
 
 var _all := {}				# id: {node, paint, how}
 var _blink := 0.0
@@ -50,7 +54,8 @@ func blink() -> void:
 	_blink = BLINKS
 
 
-## Gives {id: colour} for those who shine through walls (`behind` in figure.gd): everybody led by this player, nobody else.
+## Gives {id: colour} for those who shine through walls (`behind` in figure.gd): only who is led by this player, and only
+## while a wall stands between them and the camera. In the open nothing is drawn for it.
 func frame(dt: float, figures: Dictionary, me: String, facing: float) -> Dictionary:
 	var out := {}
 	_blink = maxf(0.0, _blink - dt)
@@ -63,6 +68,7 @@ func frame(dt: float, figures: Dictionary, me: String, facing: float) -> Diction
 			continue
 		if not _all.has(id):
 			_all[id] = _make(1)
+			_all[id].merge({"covered": false, "next": 0.0})
 		var r: Dictionary = _all[id]
 		var f: Dictionary = figures[id]
 		var is_chosen: bool = id in chosen
@@ -72,9 +78,27 @@ func frame(dt: float, figures: Dictionary, me: String, facing: float) -> Diction
 		r.node.rotation.y = -(facing if id == me else float(f.fb))
 		_as(r, "chosen" if is_chosen or calls else "rest")
 		r.paint.set_shader_parameter("tint", CALLS if calls else CHOSEN if is_chosen else REST)
-		if f.live and f.state != "dead":
+		r.next -= dt
+		if r.next <= 0.0:
+			r.next = ASKS * randf_range(0.8, 1.2)		# not all of them in the same picture
+			r.covered = _is_covered(f.fig.position)
+		if f.live and f.state != "dead" and r.covered:
 			out[id] = Color(CHOSEN, THROUGH) if is_chosen else Color(REST, THROUGH * 0.7)
 	return out
+
+
+## May a wall hide this place from the camera? Asked generously, on the flat map: how much is hidden the shader sees itself.
+func _is_covered(at: Vector3) -> bool:
+	if not sees.is_valid():
+		return true
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return false
+	var to := camera.global_position - at if camera.projection == Camera3D.PROJECTION_PERSPECTIVE else camera.global_basis.z
+	var there := Vector2(to.x, to.z)
+	var far := clampf(HIGHEST * there.length() / maxf(to.y, 0.01), 2.0, 14.0)
+	var from := Vector2(at.x, at.z)
+	return not sees.call(from, from + there.normalized() * far)
 
 
 ## Under every infected in sight, so that nobody takes them for a bush from above: faint while they stand, clearer once they

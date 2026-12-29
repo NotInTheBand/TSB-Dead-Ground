@@ -20,6 +20,18 @@ static func did(w, id: String, h: Dictionary) -> void:
 	w.s.did[id] = h.id
 
 
+## For whoever tells the end: was a goal reached ("goal ilka"), did an entry of the course come ("course gun"), or one of the numbers
+## that are counted ("killed", "down"). Both stay known once the goal is off the list. Null if there is no such thing.
+static func told(w, what: String):
+	if what.begins_with("goal "):
+		return w.s.flags.has(what)
+	if what.begins_with("course "):
+		return w.s.course.has(what.trim_prefix("course "))
+	if what == "down":
+		return w.count.down.values().reduce(func(a, b): return a + b, 0)
+	return w.count[what] if w.count.get(what) is int else null
+
+
 static func tick(w, dt: float) -> void:
 	w.s.clock += dt
 	_pass_by(w)

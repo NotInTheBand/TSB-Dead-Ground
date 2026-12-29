@@ -66,6 +66,21 @@ func _go() -> void:
 	rings.show_own(["me", "mine", "fallen", "gone"], ["me"])
 	var led: Dictionary = rings.frame(0.1, figures, "me", 0.0)
 	_is("only those the player leads, alive and in the picture", led.keys() == ["me", "mine"])
+	var asked := [0]
+	rings.sees = func(_a: Vector2, b: Vector2) -> bool:
+		asked[0] += 1
+		return b.y < 3.0			# a wall, 3 m to the south
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	var there := {}
+	for south in [20.0, -20.0]:
+		camera.position = Vector3(0, 25, south)
+		asked[0] = 0
+		for i in 60:
+			there[south] = rings.frame(1.0 / 60.0, figures, "me", 0.0).keys()
+		_is("asked a few times a second, not in every picture: %d" % asked[0], asked[0] >= 6 and asked[0] <= 24)
+	_is("only with the wall between them and the camera", there[20.0] == ["me", "mine"] and there[-20.0] == [])
 	_is("the chosen one is clearer", led.me.a > led.mine.a and led.mine.a > 0.0)
 	print("all %d ok" % all if bad == 0 else "%d of %d NOT ok" % [bad, all])
 	quit(1 if bad > 0 else 0)

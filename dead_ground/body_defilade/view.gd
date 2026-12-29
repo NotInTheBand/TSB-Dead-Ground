@@ -74,6 +74,7 @@ func setup(lib_, names_, body_, scene_: Dictionary, voices_, host: Node3D) -> vo
 	rings = lib.of("body_yard/rings").new()
 	rings.lib = lib
 	host.add_child(rings)
+	rings.sees = func(a: Vector2, b: Vector2) -> bool: return body.sees(a - body.offset, b - body.offset)
 	way = lib.of("body_yard/way").new()
 	add_child(way)
 	way.setup(lib)

@@ -10,7 +10,7 @@ Every one of these files in `dead_ground/art/people/` rests on that CC0 body and
 
 The shapes of the bodies, clothes, hair, movements and pictures on them were made for this mod by our own programs in Blender. So were all vehicles (`dead_ground/art/vehicles/`), body and picture, and the things that stand about (`dead_ground/art/things_3d/`).
 
-The cloth, wood and paper (`dead_ground/art/grounds/`), the notes (`money/`), rounds (`rounds/`), weapons (`weapons/`) and some of the things were drawn for this mod by our own programs. The photographs in `photos/` are the faces below, printed in grey.
+The cloth, wood and paper (`dead_ground/art/grounds/`), the notes (`money/`), rounds (`rounds/`), weapons (`weapons/`) and some of the things were drawn for this mod by our own programs. The pictures for the service books in `photos/` are the faces below, in grey.
 
 # Made for this mod with an image model
 The faces in `dead_ground/art/faces/` and the things in `dead_ground/art/things/` were painted for this mod with an image model (OpenAI Codex and its picture tool, December 2026), from briefs we wrote ourselves. Most faces followed another portrait that was made for us the same way. No photo, no picture of a game and nothing by anybody else was handed over. The people are invented. All other drawings, signs and models are our own.

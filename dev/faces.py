@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts a set of painted faces in everywhere at once: the bar, the sheet, talks, lists, the worn photos and the black eyes.
+"""Puts a set of painted faces in everywhere at once: the bar, the sheet, talks, lists, the pictures in the service books and the black eyes.
 
     python3 dev/faces.py <folder with <who>.png> [--ending _ink] [--page look.jpg]
     python3 dev/faces.py --page look.jpg        only the page to look through what is there
@@ -38,7 +38,7 @@ def ready(f: pathlib.Path) -> Image.Image:
 
 
 def photo(i: Image.Image, who: str) -> Image.Image:
-    """A worn photo out of it: grey, a white edge, a bent corner and scratches. The same one each time."""
+    """The face for a service book out of it: the drawing in a few warm greys on rough paper, with a pale edge and a bent corner. The same each time."""
     r = np.random.default_rng(zlib.crc32(who.encode()))
     y, x = np.mgrid[0:H, 0:W].astype(float)
 
@@ -46,7 +46,7 @@ def photo(i: Image.Image, who: str) -> Image.Image:
         g = r.normal(size=(max(3, H // scale), max(3, W // scale)))
         z = np.asarray(Image.fromarray(((g - g.min()) / np.ptp(g) * 255).astype("uint8")).resize((W, H), Image.BICUBIC)).astype(float) / 255
         return z - z.mean()
-    b = Image.new("RGBA", i.size, (112, 118, 114, 255))
+    b = Image.new("RGBA", i.size, (176, 180, 176, 255))
     b.alpha_composite(i)
     w, h = i.size
     ph = min(h, w * 1.24)
@@ -55,22 +55,18 @@ def photo(i: Image.Image, who: str) -> Image.Image:
     p = b.crop((round((w - pw) / 2), round(top), round((w + pw) / 2), round(top + ph))).resize((W - 2 * E, H - 2 * E - 4), Image.LANCZOS)
     g = np.asarray(p.convert("L")).astype(float) / 255
     lo, hi = np.percentile(g, 1), np.percentile(g, 99)
-    g = .10 + .74 * np.clip((g - lo) / max(hi - lo, .01), 0, 1) ** .92
-    page = np.full((H, W), .76) + soft(200) * .05 + soft(8) * .03
+    g = np.clip((g - lo) / max(hi - lo, .01), 0, 1) ** .85
+    steps = g * 7
+    k = np.floor(steps)
+    g = .17 + .64 * (k + np.clip((steps - k - .5) * 5 + .5, 0, 1)) / 7          # flat greys with an edge, the lines stay
+    page = np.full((H, W), .80)
     page[E:E + g.shape[0], E:E + g.shape[1]] = g
-    inside = np.zeros((H, W))
-    inside[E:E + g.shape[0], E:E + g.shape[1]] = 1
-    page *= 1 - .13 * (((x - W / 2) / (W / 2)) ** 2 + ((y - H / 2) / (H / 2)) ** 2) * inside
-    page += soft(90) * .07 + r.normal(0, .018, (H, W))
-    k = r.integers(0, 4)
-    d = abs(x - (0, W)[k % 2]) + abs(y - (0, H)[k // 2]) * r.uniform(.7, 1.3) - r.uniform(70, 120)
-    page += .22 * np.exp(-(d / 2) ** 2) - .06 * (d < 0)
-    for _ in range(5):
-        a, x0, y0, long = r.uniform(0, 3.14), r.uniform(0, W), r.uniform(0, H), r.uniform(40, 170)
-        t = (x - x0) * np.cos(a) + (y - y0) * np.sin(a)
-        n = -(x - x0) * np.sin(a) + (y - y0) * np.cos(a) + t * t * r.uniform(-.0006, .0006)
-        page += .16 * np.exp(-(n / 1.1) ** 2) * (abs(t) < long) * r.uniform(.4, 1)
-    c = np.clip(page, 0, 1)[..., None] * np.array([1.0, .985, .94])
+    fibre = np.asarray(Image.fromarray((r.random((H // 2, W // 2)) * 255).astype("uint8")).resize((W, H), Image.BICUBIC)).astype(float) / 255 - .5
+    page += fibre * .07 + soft(7) * .05 + soft(110) * .05
+    c_ = r.integers(0, 4)
+    d = abs(x - (0, W)[c_ % 2]) + abs(y - (0, H)[c_ // 2]) * r.uniform(.7, 1.3) - r.uniform(70, 110)
+    page += .16 * np.exp(-(d / 2) ** 2) - .05 * (d < 0)
+    c = np.clip(page, 0, 1)[..., None] * np.array([1.0, .975, .915])
     edge = np.minimum.reduce([x, W - 1 - x, y, H - 1 - y])
     m = np.clip((edge - 1.5 - soft(24) * 5) / 2 + .5, 0, 1)
     return Image.fromarray((np.concatenate([c, m[..., None]], -1) * 255).clip(0, 255).astype("uint8")).resize((300, 360), Image.LANCZOS)

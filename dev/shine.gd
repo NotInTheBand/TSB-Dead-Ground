@@ -15,6 +15,7 @@ func _go(_only: Array) -> void:
 	yard.voices.wipe()
 	var town = yard.picture.town
 	var n := 0
+	yard.picture.rings.sees = Callable()		# the rules know nothing of the walls put up here
 	var all: Array = town.houses.keys()
 	all.sort_custom(func(a, b): return town.houses[a].top > town.houses[b].top)
 	for id in all:
