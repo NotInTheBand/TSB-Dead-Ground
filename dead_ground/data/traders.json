@@ -1,0 +1,35 @@
+{
+ "note": "People who trade. goods: in lots, `most` at a time, one more each `back` seconds. price: only in the kinds of money they take, each one a price of its own and never worked out from the other. buys: what they give for ours. purse: what they have to pay with. Every number is a guess to be changed.",
+ "lapin": {
+  "name": "Lapin", "line": "Dollars? What would I do with those here?", "purse": {"rub": 600},
+  "goods": [
+   {"thing": "pistol_rounds", "lot": 8, "most": 4, "back": 240, "price": {"rub": 80}},
+   {"thing": "dressing", "most": 3, "back": 300, "price": {"rub": 60}},
+   {"thing": "bottle", "most": 4, "back": 200, "price": {"rub": 5}},
+   {"thing": "rifle_rounds", "lot": 10, "most": 6, "back": 240, "price": {"rub": 110}},
+   {"thing": "belt", "lot": 50, "most": 2, "back": 600, "price": {"rub": 220}},
+   {"thing": "overshoes", "most": 1, "back": 900, "price": {"rub": 90}},
+   {"thing": "rucksack", "most": 1, "back": 1800, "price": {"rub": 350}}],
+  "buys": [
+   {"thing": "tin", "price": {"rub": 25}},
+   {"thing": "torch", "price": {"rub": 40}},
+   {"thing": "parts", "price": {"rub": 60}},
+   {"thing": "dressing", "price": {"rub": 35}},
+   {"thing": "crowbar", "price": {"rub": 30}}]
+ },
+ "cook": {
+  "name": "The cook", "line": "I get paid in dollars, so I sell in dollars.", "purse": {"usd": 60},
+  "goods": [
+   {"thing": "tin", "most": 6, "back": 180, "price": {"usd": 2}},
+   {"thing": "triage_kit", "most": 1, "back": 900, "price": {"usd": 18}},
+   {"thing": "pistol_rounds", "lot": 8, "most": 3, "back": 300, "price": {"usd": 7}},
+   {"thing": "rifle_rounds", "lot": 10, "most": 4, "back": 300, "price": {"usd": 9}},
+   {"thing": "plate", "most": 2, "back": 900, "price": {"usd": 15}},
+   {"thing": "torch", "most": 1, "back": 900, "price": {"usd": 9}}],
+  "buys": [
+   {"thing": "bottle", "price": {"usd": 1}},
+   {"thing": "parts", "price": {"usd": 5}},
+   {"thing": "overshoes", "price": {"usd": 6}},
+   {"thing": "crowbar", "price": {"usd": 4}}]
+ }
+}

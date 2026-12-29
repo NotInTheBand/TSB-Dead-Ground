@@ -1,0 +1,212 @@
+{
+	"format": 1,
+	"version": "0.1",
+	"difficulty": "none",
+	"title": "@soldiers.title",
+	"about": "@soldiers.about",
+	"minutes": 3,
+	"tried_with": [],
+	"needs": [],
+	"note": "For trying soldiers who fight Dead Ground's infected with the game's own AI. Those of the east are never seen: they are what the others aim at.",
+	"map": {
+		"code": "W3-0C7T-R0H0W2-F-3PWJI",
+		"game": "0.1.261",
+		"props": {
+			"wall_1": {
+				"kind": "stone_wall",
+				"tall": 1.1,
+				"points": [
+					[
+						18,
+						-375
+					],
+					[
+						18,
+						-370.5
+					]
+				]
+			},
+			"wall_2": {
+				"kind": "stone_wall",
+				"tall": 1.1,
+				"points": [
+					[
+						18,
+						-365.5
+					],
+					[
+						18,
+						-361
+					]
+				]
+			},
+			"wall_3": {
+				"kind": "stone_wall",
+				"tall": 1.1,
+				"points": [
+					[
+						16,
+						-377
+					],
+					[
+						11,
+						-377
+					]
+				]
+			}
+		}
+	},
+	"sides": {
+		"west": {
+			"led_by": "players"
+		},
+		"east": {
+			"led_by": "story"
+		}
+	},
+	"seats": {
+		"first": {
+			"side": "west",
+			"name": "@try.seat"
+		}
+	},
+	"places": {
+		"yard": {
+			"at": [
+				42,
+				-368
+			],
+			"radius": 40
+		},
+		"start": {
+			"at": [
+				6,
+				-334
+			],
+			"radius": 2
+		},
+		"post": {
+			"at": [
+				14,
+				-368
+			],
+			"radius": 5
+		},
+		"elsewhere": {
+			"at": [
+				42,
+				-560
+			],
+			"radius": 20
+		}
+	},
+	"groups": {
+		"hero": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start",
+			"seat": "first",
+			"owner": "player"
+		},
+		"guards": {
+			"side": "west",
+			"units": [
+				"rifles:8",
+				"rifles:8",
+				"rifles:4"
+			],
+			"at": "post",
+			"owner": "frozen"
+		},
+		"targets": {
+			"side": "east",
+			"units": [
+				"clothes_1:8",
+				"clothes_1:8",
+				"clothes_1:8",
+				"clothes_1:8"
+			],
+			"at": "elsewhere",
+			"owner": "frozen"
+		},
+		"enemies": {
+			"side": "east",
+			"units": [
+				"rifles:4"
+			],
+			"at": "elsewhere",
+			"owner": "frozen"
+		}
+	},
+	"values": {
+		"dead_ground_done": {
+			"type": "switch",
+			"start": false
+		},
+		"dead_ground_runs": {
+			"type": "switch",
+			"start": false
+		}
+	},
+	"ends_by": "events",
+	"wiped_out": "goes_on",
+	"events": {
+		"through": {
+			"when": {
+				"value": "dead_ground_done",
+				"equals": true
+			},
+			"do": [
+				{
+					"end": "won",
+					"why": "@try.done"
+				}
+			]
+		},
+		"missing": {
+			"when": {
+				"all": [
+					{
+						"after": "0:05"
+					},
+					{
+						"value": "dead_ground_runs",
+						"equals": false
+					}
+				]
+			},
+			"do": [
+				{
+					"end": "lost",
+					"why": "@try.missing"
+				}
+			]
+		}
+	},
+	"with_mods": {
+		"dead_ground": {
+			"scene": "try_soldiers",
+			"at": "yard",
+			"heroes": {
+				"first": "hero"
+			},
+			"level": "easy",
+			"models": true,
+			"soldiers": {
+				"west": "guards",
+				"against": "enemies"
+			},
+			"targets": "targets"
+		}
+	},
+	"saved_as": "notes",
+	"unit_types": {
+		"clothes_1": {
+			"from": "rifles",
+			"name": "@try.infected",
+			"uniform": 1
+		}
+	}
+}

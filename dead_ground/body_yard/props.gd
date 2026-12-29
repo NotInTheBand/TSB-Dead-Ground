@@ -14,6 +14,7 @@ const CARS := [Color("#4f4039"), Color("#3f4a57"), Color("#7f7965"), Color("#475
 
 var K	# kit.gd
 var camp	# camp.gd, for what soldiers bring along
+var yonder	# yonder.gd, for the places beside the road
 var vehicles	# vehicles.gd, our models. Null: everything is drawn from shapes
 var things	# things.gd, the same for everything else
 
@@ -41,7 +42,7 @@ func vehicle(p: Dictionary, dice: RandomNumberGenerator, outside := true) -> Mes
 	if p.has("paint"):
 		coat = coat_of(p.paint)
 	var size: Array = p.get("size", [1.7, 4.0])
-	var out: MeshInstance3D = vehicles.standing(m, state, minf(size[0], size[1]), maxf(size[0], size[1]), size[0] > size[1], open, outside, coat)
+	var out: MeshInstance3D = vehicles.standing(m, state, minf(size[0], size[1]), maxf(size[0], size[1]), size[0] > size[1], open, outside, coat, p.get("boot", false))
 	if out == null:
 		dice.state = before
 	return out
@@ -52,7 +53,9 @@ func vehicle(p: Dictionary, dice: RandomNumberGenerator, outside := true) -> Mes
 func thing(p: Dictionary, dice: RandomNumberGenerator, front: Vector2, lamp: Vector3, how: Dictionary) -> MeshInstance3D:
 	var out: MeshInstance3D = things.standing(p, front, lamp) if things != null else null
 	if out != null:
-		how.merge(make(K.new(), p, dice))
+		var k = K.new()
+		k.mute = true
+		how.merge(make(k, p, dice))
 	return out
 
 
@@ -70,6 +73,9 @@ func make(k, p: Dictionary, dice: RandomNumberGenerator) -> Dictionary:
 	var kind: String = p.kind
 	if camp != null and kind in camp.MADE:
 		camp.make(k, p, dice)
+		return {}
+	if yonder != null and kind in yonder.MADE:
+		yonder.make(k, p, dice)
 		return {}
 	if p.get("state", "whole") == "burnt":
 		kind += "_burnt"

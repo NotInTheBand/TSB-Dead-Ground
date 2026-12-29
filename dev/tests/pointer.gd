@@ -63,7 +63,7 @@ func _go() -> void:
 	kit.ok("there was something to try", tried > 0)
 	pic.focus = Vector2(0, 15)
 	pic._move_camera(0.0, pic.focus)
-	var w = yard.world
+	var w = yard.truth()
 
 	# somebody infected: generous, and the verb follows the weapon
 	var i_at := Vector2(0, 5)
@@ -77,8 +77,8 @@ func _go() -> void:
 	kit.ok("shoot with a pistol", pic.pick(foot).verb == "shoot")
 	pic.view.me.weapon = {"id": "pistol", "rounds": 0}
 	kit.ok("an empty pistol strikes", pic.pick(foot).verb == "hit")
-	kit.ok("44 points beside is still meant for it", pic.pick(foot + Vector2(44, 0) * s).type == "infected")
-	kit.ok("60 points beside isn't", pic.pick(foot + Vector2(60, 0) * s).get("type") != "infected")
+	kit.ok("20 points beside is still meant for it", pic.pick(foot + Vector2(20, 0) * s).type == "infected")
+	kit.ok("44 points beside isn't, whoever flees walks on", pic.pick(foot + Vector2(44, 0) * s).get("type") != "infected")
 	pic.over = pic.pick(foot)
 	pic._find_grips()
 	kit.ok("it has an edge under the pointer", pic._figures.dead_1.fig._edge.a > 0.0)

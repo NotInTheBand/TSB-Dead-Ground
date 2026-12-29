@@ -48,8 +48,8 @@ func _play(kit, seed_: int, tell: bool) -> Dictionary:
 		next = w.time + rng.randf_range(0.6, 1.1)
 		var v: Dictionary = w.view("p1")
 		var me: Dictionary = v.me
-		if int(me.get("rubles", 0)) != paid:
-			paid = int(me.get("rubles", 0))
+		if int(me.get("money", {}).get("rub", 0)) != paid:
+			paid = int(me.get("money", {}).get("rub", 0))
 			first = w.time if first < 0.0 else first
 			log.append("%d s: %d rubles" % [w.time, paid])
 		if not me.get("men", []).is_empty():

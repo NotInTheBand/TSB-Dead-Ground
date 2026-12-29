@@ -1,0 +1,16 @@
+{
+"about": "What lies in a house of the large map. Each table: how many things (least, most), then for each thing its weight in places lost for 0, 0.33, 0.67 and 1. Most rounds lie at the front (0.33), hardly one at the bottom (1); weapons and plates get more to the south. What neither things.json nor weapons.json has is left out. All numbers are guesses, tried by nobody yet.",
+"empty": [0.35, 0.45, 0.5, 0.55],
+"tables": {
+"kitchen": {"most": 2, "things": {"tin": [5, 4, 3, 2], "bottle": [4, 4, 4, 4], "white_cloth": [1, 1, 1, 1], "dressing": [1, 1, 1, 1]}},
+"bedroom": {"most": 2, "things": {"white_cloth": [3, 3, 3, 3], "overshoes": [1, 1, 1, 1], "satchel": [1, 1, 0.5, 0.5], "pistol_rounds": [2, 1.2, 0.5, 0.1], "pistol": [0.3, 0.3, 0.3, 0.2], "pistol_long": [0, 0.1, 0.4, 0.8]}},
+"parlour": {"most": 2, "things": {"bottle": [4, 4, 4, 4], "battery": [2, 2, 1.5, 1.5], "torch": [1, 1, 1, 1], "pistol_rounds": [1.5, 1, 0.4, 0.1], "dressing": [1, 1, 1, 1]}},
+"shop": {"most": 3, "things": {"tin": [4, 3, 2, 1], "bottle": [4, 4, 3, 3], "battery": [3, 2, 1.5, 1.5], "torch": [1, 1, 1, 1], "rucksack": [0.4, 0.4, 0.4, 0.4], "dressing": [2, 1.5, 1, 1]}},
+"workshop": {"most": 2, "things": {"parts": [5, 5, 5, 5], "battery": [2, 2, 2, 2], "spade": [1, 1, 1, 1], "crowbar": [1, 1.2, 1.5, 2]}},
+"barn": {"most": 1, "things": {"spade": [2, 2, 2, 2], "parts": [3, 3, 3, 3], "bottle": [2, 2, 2, 2], "rifle_rounds": [0.4, 0.6, 0.3, 0.12]}},
+"office": {"most": 2, "things": {"pistol_rounds": [4, 2.5, 1, 0.2], "dressing": [2, 2, 1.5, 1.5], "battery": [2, 2, 2, 2], "triage_kit": [0.5, 0.5, 0.5, 0.5], "pistol_quiet": [0.1, 0.3, 0.7, 1.2], "pistol_long": [0.1, 0.3, 0.7, 1.2], "plate": [0.2, 0.4, 0.8, 1], "rifle_rounds": [0.6, 2, 0.4, 0.05], "belt": [0.1, 0.5, 0.08, 0]}},
+"medicine": {"most": 3, "things": {"dressing": [5, 5, 4, 4], "triage_kit": [2, 2, 2, 2], "stim": [1.5, 1.5, 1.5, 1.5], "white_cloth": [2, 2, 2, 2]}},
+"armoury": {"most": 2, "things": {"pistol_long": [1, 1, 2, 2.5], "pistol_quiet": [0.5, 1, 1.5, 2], "plate": [1, 1, 1.5, 2], "pistol_rounds": [4, 2, 0.6, 0.2], "battery": [2, 2, 2, 2], "crowbar": [1, 1, 1, 1], "rifle_rounds": [2, 4, 0.7, 0.1], "belt": [0.6, 1.5, 0.25, 0.03]}}
+},
+"counts": {"pistol_rounds": [[6, 14], [4, 9], [2, 6], [1, 3]], "rifle_rounds": [[5, 15], [10, 30], [3, 8], [1, 3]], "belt": [[40, 100], [60, 100], [20, 50], [10, 25]]}
+}

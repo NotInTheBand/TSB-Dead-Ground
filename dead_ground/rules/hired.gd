@@ -21,6 +21,10 @@ var kinds := {}  ## data: sniper, gunner, rifleman
 var men := {}  ## data: id -> {kind, ...}
 ## man -> {order, at, run: null (as he likes), true or false, target, look, fire, health, is: "up" | "down" | "dead", left, rounds, next, seen, called, still, lost}
 var m := {}
+var _lines := {}  ## see _lined_up
+var taken := Callable()  ## (man) -> bool: somebody else leads his steps at the moment (morale.gd)
+var gear = null  ## gear.gd: what they carry. Without it a man has so many rounds and nothing else
+var bruised_aim := 1.0  ## times how well he aims with a black eye
 ## Whom a man's eyes serve, as the scene says: "owner" (only the player he belongs to), "everyone", or for single men {man: ...}.
 var sight: Variant = "owner"
 
@@ -36,7 +40,7 @@ func setup(world, barks_, hiring_, kinds_: Dictionary, men_: Dictionary, saved :
 
 
 func kind(man: String) -> Dictionary:
-	return kinds[men[man].kind]
+	return gear.kind(man) if gear != null and gear.m.has(man) else kinds[men[man].kind]
 
 
 func leader(man: String) -> String:
@@ -46,12 +50,14 @@ func leader(man: String) -> String:
 ## He has been paid and goes with his player.
 func join(man: String) -> void:
 	m[man] = fresh(man)
+	if gear != null:
+		gear.begin(man)
 	barks.say(man, "hired")
 
 
 func fresh(man: String) -> Dictionary:
 	return {"order": "come", "at": w.at(man), "run": null, "target": "", "helps": 0.0, "look": 0.0, "fire": true, "health": 100.0, "is": "up", "left": 0.0,
-		"rounds": int(kind(man).rounds), "next": 0.0, "seen": {}, "called": {}, "still": 0.0, "lost": 0.0, "quiet": w.time, "react": 0.0}
+		"rounds": int(kinds[men[man].kind].rounds), "next": 0.0, "seen": {}, "called": {}, "still": 0.0, "lost": 0.0, "quiet": w.time, "react": 0.0}
 
 
 ## A new leader. He stays with what he was told until he hears something else, except that he comes along.
@@ -59,6 +65,15 @@ func handed(man: String) -> void:
 	if m.has(man) and m[man].order == "come":
 		m[man].at = w.at(man)
 		barks.answer(man, "come")
+
+
+## Whoever leads them is far away or gone: they stay where they are until somebody comes for them.
+func wait(man: String) -> void:
+	if m.has(man) and m[man].is == "up" and not w.rides(man):
+		m[man].order = "hold"
+		m[man].at = w.at(man)
+		m[man].target = ""
+		m[man].run = null
 
 
 ## A place for each of these who are sent to one spot: the first one gets the spot, the others stand beside and behind, and
@@ -107,6 +122,12 @@ func _free_place(to: Vector2, wished: Vector2, taken: Array) -> Vector2:
 ## Gives an order to some of one's own men. Gives back who heard it. `to`: a place, or {man: place}. `target`: whom to attack or to
 ## help. `run`: null leaves it to them.
 func order(hero: String, who: Array, what: String, to: Variant = Vector2.INF, target := "", run: Variant = null) -> Array:
+	if what == "eyes":		# shown with a hand, again and again while it is held: no word, and what they do goes on
+		var see := who.filter(func(id): return m.has(id) and leader(id) == hero and m[id].is == "up")
+		for id in see:
+			m[id].eyes = (to - w.at(id)).angle()
+			m[id].eyes_until = w.time + 0.6
+		return see
 	if what not in ORDERS or not w.can_speak(hero) or (what == "watch" and not to.is_finite()):
 		return []
 	var heard := []
@@ -192,7 +213,7 @@ func triage(hero: String, man: String, has: bool, dt: float) -> String:
 	if not has:
 		return "no_material"
 	var now: Dictionary = m[man]
-	now.treated += dt
+	now.treated += dt * (2.0 if _has_medic(hero, man) else 1.0)
 	now.at_it = w.time
 	if now.treated < float(kind(man).triage):
 		return "treating"
@@ -205,12 +226,14 @@ func triage(hero: String, man: String, has: bool, dt: float) -> String:
 	return "up"
 
 
-func rounds(man: String, more: int) -> int:
-	if not m.has(man) or m[man].is == "dead":
-		return 0
-	var takes := mini(more, int(kind(man).rounds) - int(m[man].rounds))
-	m[man].rounds += takes
-	return takes
+## A medic among one's own people who stands by makes it half as long.
+func _has_medic(hero: String, man: String) -> bool:
+	return hiring.men_of(hero).any(func(id): return id != man and men[id].get("skill", "") == "medic" and m.has(id) and m[id].is == "up" and w.at(id).distance_to(w.at(man)) < 8.0)
+
+
+## What he can shoot right now.
+func loaded(man: String) -> int:
+	return gear.loaded(man) if gear != null else int(m[man].rounds)
 
 
 func tick(dt: float) -> void:
@@ -233,7 +256,9 @@ func tick(dt: float) -> void:
 			if now.order == "come" and w.sits_with(man, leader(man)) or not w.alight(man):
 				continue
 		_look_about(man, now)
-		if w.time >= float(now.react):
+		if taken.is_valid() and taken.call(man):
+			continue
+		if w.time >= float(now.react) and not (gear != null and gear.leads(man)):
 			_walk(man, now, dt)
 		_fight(man, now, dt)
 		if now.fire and w.time - float(now.quiet) > 60.0 and not w.alarmed():
@@ -400,7 +425,7 @@ func _go_to(man: String, now: Dictionary, to: Vector2, near: float, dt: float) -
 ## long as he has somebody in sight. Afterwards he stays where he is.
 func _attack(man: String, now: Dictionary, dt: float) -> void:
 	var at: Vector2 = w.at(man)
-	var reach: float = float(kind(man).reach) * 0.7 if now.fire and int(now.rounds) > 0 else 1.5
+	var reach: float = float(kind(man).reach) * 0.7 if now.fire and (loaded(man) > 0 or gear != null and gear.spare(man) > 0) else 1.5
 	if now.target == "":
 		if now.seen.keys().any(func(f): return w.is_foe(f) and w.at(f).distance_to(at) < maxf(reach, 2.0)):
 			w.stop(man)
@@ -425,10 +450,32 @@ func _attack(man: String, now: Dictionary, dt: float) -> void:
 		w.stop(man)
 		_stay(now, at)
 	elif now.seen.has(now.target) and at.distance_to(now.at) < reach:
+		if reach > 1.5 and at.distance_to(now.at) > 3.0 and not _clear_of_friends(man, at, now.at) and _step_aside(man, now, at):
+			return
 		w.stop(man)
 		now.still += dt
 	elif _go_to(man, now, now.at, 1.0, dt):
 		_stay(now, at)
+
+
+## A friend stands in the way of somebody who was sent to shoot: a few steps to one side, away from the nearer friend first.
+func _step_aside(man: String, now: Dictionary, at: Vector2) -> bool:
+	var across: Vector2 = (now.at - at).normalized().orthogonal()
+	var least := INF
+	for other in w.friends_near(at, at.distance_to(now.at)):
+		var off: float = (w.at(other) - at).dot(across)
+		if other != man and absf(off) < absf(least):
+			least = off
+	if least > 0.0:
+		across = -across
+	for far in [1.5, 3.0, 4.5]:
+		for side in [1.0, -1.0]:
+			var to: Vector2 = at + across * far * side
+			if _clear_of_friends(man, to, now.at) and not w.wall_between(to, now.at) and w.way_free(at, to):
+				now.still = 0.0
+				w.walk(man, to, float(kind(man).walks))
+				return true
+	return false
 
 
 func _stay(now: Dictionary, at: Vector2) -> void:
@@ -460,19 +507,31 @@ func _help(man: String, now: Dictionary, whom: String, dt: float) -> void:
 
 ## Men follow in a row of their own, not on the player's heels: two abreast in the open, one after the other where it is narrow.
 func _place_behind(man: String, hero: String) -> Vector2:
-	var mine: Array = hiring.men_of(hero).filter(func(id): return m.has(id) and m[id].is == "up" and m[id].order == "come")
+	var mine: Array = _lined_up(hero).come
 	var i := maxi(mine.find(man), 0)
 	var back: float = w.heading(hero)
 	var step := Vector2(-2.2 - 1.8 * (i / 2), (-1.3 if i % 2 == 0 else 1.3) if mine.size() > 1 else 0.0)
+	if mine.size() > 6:		# four abreast, or the last ones would be half a street behind
+		step = Vector2(-2.2 - 1.8 * (i / 4), [-1.2, 1.2, -3.4, 3.4][i % 4])
 	var place: Vector2 = w.at(hero) + step.rotated(back)
 	if not w.way_free(w.at(hero), place):
-		place = w.trail(hero, 2.2 + 1.6 * i)
+		place = w.trail(hero, 2.2 + (1.6 if mine.size() <= 6 else 0.9) * i)
 	return place
+
+
+## Who is on their feet with this player, and who of them comes along. Worked out once in a tick.
+func _lined_up(hero: String) -> Dictionary:
+	if _lines.get("at", -1.0) != w.time:
+		_lines = {"at": w.time}
+	if not _lines.has(hero):
+		var up: Array = hiring.men_of(hero).filter(func(id): return m.has(id) and m[id].is == "up")
+		_lines[hero] = {"up": up, "come": up.filter(func(id): return m[id].order == "come")}
+	return _lines[hero]
 
 
 ## Men without a direction of their own look where the player doesn't, each to another side.
 func _spread(man: String) -> float:
-	var mine: Array = hiring.men_of(leader(man)).filter(func(id): return m.has(id) and m[id].is == "up")
+	var mine: Array = _lined_up(leader(man)).up
 	var sides: Array = [[180], [110, -110], [90, 180, -90], [75, 145, -145, -75]][clampi(mine.size(), 1, 4) - 1]
 	return w.look(leader(man)) + deg_to_rad(sides[maxi(mine.find(man), 0) % sides.size()])
 
@@ -516,7 +575,9 @@ func _fight(man: String, now: Dictionary, dt: float) -> void:
 			best = foe
 			best_worth = worth
 	if best == "":
-		if now.get("watch", false):
+		if w.time < float(now.get("eyes_until", -1.0)):
+			w.turn(man, now.eyes, dt)
+		elif now.get("watch", false):
 			w.turn(man, now.look, dt)
 		elif now.order == "come" and float(now.still) > 1.0 and leader(man) != "":
 			w.turn(man, _spread(man), dt)
@@ -530,21 +591,30 @@ func _fight(man: String, now: Dictionary, dt: float) -> void:
 		_butt(man, now, best, dt)
 		return
 	if not now.fire or far > float(own.reach):
-		if now.get("watch", false):
+		if w.time < float(now.get("eyes_until", -1.0)):
+			w.turn(man, now.eyes, dt)
+		elif now.get("watch", false):
 			w.turn(man, now.look, dt)
 		return
 	w.turn(man, (to - at).angle(), dt)
-	if int(now.rounds) <= 0 or w.time < float(now.next) or float(now.still) < float(own.settles):
+	if loaded(man) <= 0 or gear != null and gear.is_busy(man) or w.time < float(now.next) or float(now.still) < float(own.settles):
 		return
 	if absf(angle_difference(w.look(man), (to - at).angle())) > deg_to_rad(6.0) or not _clear_of_friends(man, at, to):
 		return
-	now.rounds -= int(own.burst)
+	var burst := mini(int(own.burst), loaded(man))
+	if gear != null:
+		gear.fired(man, burst)
+	else:
+		now.rounds -= burst
 	now.next = w.time + float(own.every)
 	now.quiet = w.time
 	w.noise(at, float(own.loud), "shot", man)
-	for i in int(own.burst):
-		if w.roll() < clampf(1.0 - far / (float(own.reach) * 1.25), 0.15, 0.95) * float(own.aim):
+	var hits := 0
+	for i in burst:
+		if w.roll() < clampf(1.0 - far / (float(own.reach) * 1.25), 0.15, 0.95) * float(own.aim) * (bruised_aim if now.get("bruised", false) else 1.0):
+			hits += 1
 			w.hit(best, float(own.damage), man)
+	w.shows(man, best, to, hits > 0, burst)
 	if now.rounds <= int(own.rounds) / 6 and not now.get("told_low", false):
 		now.told_low = true
 		barks.say(man, "last_rounds")

@@ -9,6 +9,8 @@ Metres around the stove, x to the east, z to the south, after the story's sketch
 import json
 import os
 
+import posts
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 P, H = 3.142, 1.571
 
@@ -59,13 +61,14 @@ for i, line in enumerate(wire):
                           turn=round(__import__("math").atan2(z1 - z0, x1 - x0), 3), blocks="walk"))
 
 scene = dict(
-    id="echo_home", name="OP Echo", size=[-80, -45, 90, 45], light=dict(hour=15.5, dark=0.2, night=True),
+    id="echo_home", name="OP Echo", size=[-80, -45, 90, 45], light=dict(hour=15.5, dark=0.2, night=True), kit=[], important=True,
     start=[[-3, 6, -H], [-1, 6, -H], [1, 6, -H], [3, 6, -H]],
     ground=[dict(kind="grass", rect=[-80, -45, 170, 90]), dict(kind="yard", rect=[-32, -22.5, 64, 46.5]), dict(kind="road", rect=[-80, -8.5, 48, 7]),
             dict(kind="road", rect=[32, 8.5, 58, 7])],
     walls=[], windows=[], buildings=[], props=props,
     doors=[{"id": "wire_gap", "from": [-29.8, 9.5], "to": [-28.8, 14.5], "open": True, "kind": "wire", "label": "The wire", "hides": False, "strength": 80}],
-    spots=[dict(id="stove", kind="stove", at=[0, 0], label="The stove", seconds=3)],
+    spots=[dict(id="stove", kind="stove", at=[0, 0], label="The stove", seconds=3), dict(id="store", kind="search", boot=48, store=True, at=[8.2, -10.6], label="The store", seconds=0.5)],
+    things=[dict(thing="rucksack", at=[30.2, -14.5])],         # behind the last tent, for somebody who looks everywhere
     infected=[], people=[], cars=[],
     places=dict(yard=dict(rect=[-32, -22.5, 64, 46.5], name="OP Echo"), south_gate=dict(at=[36, 12], radius=5, name="The south gate"), belova=dict(at=[14, -7], radius=5)),
     tide=dict(budget=0), next="cooper_street",
@@ -108,6 +111,7 @@ def course():
         dict(id="begin", when=dict(after=1), do=[dict(talk="prep_arms", **AT_MARSH), dict(talk="marsh", **AT_MARSH), dict(talk="prep", **AT_MARSH), dict(goal="hold", text="A box of rounds to each side: gate, corner, gap, south gate"), dict(goal="arms", text="Take a pistol and a torch", at=[-9.6, 1.9]),
                                                  dict(gives=[["spade", 1], ["dressing", 1]])]),
         dict(id="armed", when=dict(done="arms_table"), do=[dict(goal_done="arms")]),
+        dict(id="no_gun", when=dict(gun="none", **after(19, "town_dark")), do=[dict(talk="marsh_no_gun", **AT_MARSH)]),
         dict(id="ready", when=after(19, "town_dark"), do=[dict(goal_done="arms"), dict(goal_gone="arms"), dict(gives=[["pistol", 1], ["pistol_rounds", 16]], lacking=True), dict(gives=[["torch", 1]], lacking=True), dict(keep=True)]),
         # the town goes dark first
         dict(id="all_brought", when=dict(boxes_out=True, after=75), do=[dict(flag="dusk")]),
@@ -173,11 +177,13 @@ scene["course"].insert(1, dict(id="light_again", when=dict(job=["generator", "do
 
 # what one needs lies on a table by the mast, for each player. Whoever leaves it there is handed it before the first ones come
 eve_props = props + [prop("mast", "mast", -8.4, -0.6, 0.4, 0.4, 7, "walk"), prop("arms", "table", -9.6, 1.2, 1.8, 0.8, 0.8, "walk")]
-eve_spots = scene["spots"] + [dict(id="arms_table", kind="search", at=[-9.6, 1.9], label="Pistols and torches", sign="Pistols and torches", seconds=1.5, for_each=True,
+eve_spots = [x for x in scene["spots"] if x["id"] != "store"] + [dict(id="arms_table", kind="search", at=[-9.6, 1.9], label="Pistols and torches", sign="Pistols and torches", seconds=1.5, for_each=True, in_hand=True,
                                    holds=[dict(thing="pistol", count=1), dict(thing="pistol_rounds", count=16), dict(thing="torch", count=1)])]
 
 eve = dict(scene)
+scene["traders"] = dict(lapin="lapin", cook="cook")   # who: which of data/traders.json
 eve["next"] = "echo_home"
+eve.pop("important")               # whoever begins here has yet to find it all
 eve.update(
     id="echo_eve", name="OP Echo, the first evening", size=[-230, -60, 90, 60], light=dict(hour=16.5, dark=0.35, night=True),
     start=[[-10, 2, P], [-10, 4, P], [-10, 6, P], [-10, 0, P]],
@@ -189,7 +195,7 @@ eve.update(
            {"id": "wire_corner", "from": [-32, -8], "to": [-27.5, -22.5], "kind": "wire", "label": "The wire", "hides": False, "strength": 80},
            {"id": "wire_gap", "from": [-29.8, 9.5], "to": [-28.8, 14.5], "kind": "wire", "label": "The wire", "hides": False, "strength": 80},
            {"id": "gate_south", "from": [31.8, 8.5], "to": [23.6, 20], "kind": "gate", "label": "The south gate", "hides": False, "strength": 160, "swings": [3, 3]}],
-    spots=eve_spots, props=[x for x in eve_props if x["id"] not in ("bus", "wire_0_0")] + [prop("boxes", "crates", 0, 9.8, 2.2, 1.2, 0.9, "walk", counted=True)],
+    kit=[], things=[], spots=eve_spots, props=[x for x in eve_props if x["id"] not in ("bus", "wire_0_0")] + [prop("boxes", "crates", 0, 9.8, 2.2, 1.2, 0.9, "walk", counted=True)],
     cars=[dict(id="empty_1", kind="small_car", at=[-104, -1.2], facing=0.3, state="damaged", doors=True)],
     roads=dict(points=dict(town=[-230, -4.5], bend=[-120, -4.5], gate=[-42, -4.5]), ways=[dict(**{"from": "town", "to": "bend"}, speed=10), dict(**{"from": "bend", "to": "gate"}, speed=8)],
                **{"in": ["town"], "out": ["town"]}, flee="town", dead_ends=["gate"], stays_running=0, moving=0, every=[9999, 9999], stops=[], parking=[], lines=[]),
@@ -209,6 +215,10 @@ eve.update(
         medic=dict(who="doyle", gate="gate_town", stands=[-20, -1], sits=[-17, 20.2], turns=[-17, -7.8], tells="marsh")),
     lights=lamps(True), course=course())
 
+posts.put(eve, posts.echo())
+posts.put(scene, posts.echo(truck=False))
+posts.put(scene, posts.home())
+
 
 def dump(o, ind=0):
     pad = " " * (ind + 1)
@@ -219,6 +229,7 @@ def dump(o, ind=0):
     return json.dumps(o, ensure_ascii=False)
 
 
-for one_scene in (scene, eve):
-    with open(os.path.join(HERE, "..", "dead_ground", "data", "scenes", one_scene["id"] + ".json"), "w", encoding="utf-8") as f:
-        f.write(dump(one_scene) + "\n")
+if __name__ == "__main__":         # make_first_night.py takes the yard from here, too
+    for one_scene in (scene, eve):
+        with open(os.path.join(HERE, "..", "dead_ground", "data", "scenes", one_scene["id"] + ".json"), "w", encoding="utf-8") as f:
+            f.write(dump(one_scene) + "\n")

@@ -1,0 +1,34 @@
+{
+ "note": "The mood of everybody who goes with one player, 0 to 100, shown as one word. felt: by how much something moves it, rest: s in which the same thing counts once, after: which words two of them find for it before the fists come (data/quarrels.json). bands: from this number on. fight: chance for each quiet stretch of `every` s, by band; doubtful: times that if one of the two doubts their player; again: s until the next one. Every number is a guess to be changed.",
+ "begins": 70,
+ "bands": {"good": 60, "tired": 40, "on_edge": 20, "blows": 0},
+ "felt": {
+  "left_behind": {"by": -18, "rest": 0, "after": "recruit_left_behind"},
+  "recruit_died": {"by": -12, "rest": 0, "after": "recruit_died"},
+  "shot_at_a_camp": {"by": -8, "rest": 120, "after": "shot_at_a_camp"},
+  "looted_town": {"by": -5, "rest": 60, "after": "looted_townsperson"},
+  "took_from_ours": {"by": -6, "rest": 60},
+  "mourned": {"by": 4, "rest": 60},
+  "hungry": {"by": -4, "rest": 0, "after": "hungry"},
+  "long_awake": {"by": -4, "rest": 0, "after": "long_without_sleep"},
+  "no_rounds": {"by": -4, "rest": 420},
+  "quarrel_left": {"by": -9, "rest": 0},
+  "quarrel_ended": {"by": 4, "rest": 0},
+  "brought_back": {"by": 7, "rest": 0},
+  "held_on": {"by": 6, "rest": 300},
+  "fed": {"by": 10, "rest": 300},
+  "rested": {"by": 20, "rest": 600}
+ },
+ "hungry_after": 1500,
+ "awake_after": 2100,
+ "each": 420,
+ "low_rounds": 0.17,
+ "warm_near": 8.0,
+ "warm_for": 40.0,
+ "fight": {
+  "every": 300, "on_edge": 0.1, "blows": 0.25, "doubtful": 1.5, "again": 900, "near": 14.0, "quiet_round": 25.0,
+  "healthy": 40, "line": 3.8, "gives_up": 25.0, "lasts": 20.0, "blow": 1.25, "harm": [2.0, 4.5], "most_harm": 33.0, "never_below": 15.0,
+  "loud": 24.0, "apart": 2.0, "words_apart": 0.8, "helper": 0.5, "reach": 2.6, "at_once": 8.0, "afterwards": 80.0, "remembers": 1800.0
+ },
+ "bruised_aim": 0.85
+}

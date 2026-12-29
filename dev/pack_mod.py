@@ -6,6 +6,8 @@ at main.gd and follows every name of a file of ours. A name that leads nowhere s
 show that something is missing once somebody plays."""
 import pathlib, re, sys, zipfile
 
+from lean import lean
+
 HERE = pathlib.Path(__file__).resolve().parent.parent
 MOD = HERE / "dead_ground"
 NEVER = {".import", ".uid", ".tscn"}
@@ -45,10 +47,12 @@ def main():
             part = f.relative_to(HERE / top).as_posix()
             if f.is_file() and f.suffix not in NEVER and (not part.startswith(ONLY_IF_USED) or part in need):
                 files.append((f, f"{top}/{part}"))
+    whole = {name: f.read_bytes() for f, name in files}
+    lean(whole)
     to.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as z:
-        for f, name in files:
-            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), f.read_bytes(), zipfile.ZIP_DEFLATED)
+        for name, b in whole.items():
+            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), b, zipfile.ZIP_DEFLATED)
     print(f"{to}: {len(files)} files, {to.stat().st_size // 1024} KB")
 
 

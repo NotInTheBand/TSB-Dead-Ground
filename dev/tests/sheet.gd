@@ -1,0 +1,45 @@
+extends SceneTree
+## The large paper map: its data, what was seen, and places found again. godot --headless --script dev/tests/sheet.gd
+
+func _init() -> void:
+	var kit = load("res://dev/tests/kit.gd").new()
+	var data = kit.lib.json("data/land/sheet")
+	var scene = kit.lib.json("data/scenes/map_2")
+	kit.ok("it is as large as the land", data.size == scene.size)
+	kit.ok("five numbers for each house", data.houses.size() % 5 == 0 and data.houses.size() > 5000)
+	var area := Rect2(data.size[0], data.size[1], data.size[2] - data.size[0], data.size[3] - data.size[1])
+	kit.ok("every name lies on the land", data.names.all(func(n): return area.has_point(Vector2(n.at[0], n.at[1])) and n.text != ""))
+	var plots := 0
+	for c in scene.land.cities:
+		plots += kit.lib.json("data/land/" + c.id).plots.size()
+	kit.ok("no plot is missing (else run dev/make_sheet.py)", data.houses.size() / 5 >= plots)
+	var look = kit.lib.of("screen/look").new()
+	look.setup(kit.lib)
+	look.measure(Vector2(1280, 720), 100.0)
+	var sheet = kit.lib.of("screen/land_sheet").new()
+	sheet.setup(look, data)
+	root.add_child(sheet.box)
+	var at := Vector2(200, 1260)
+	kit.ok("nothing is known at first", not sheet.knows(at))
+	sheet.saw(at, 0.0, 1.0, 60.0, 20.0)
+	kit.ok("what lies ahead is known, what lies behind only close by", sheet.knows(at + Vector2(50, 0)) and not sheet.knows(at - Vector2(50, 0)) and sheet.knows(at - Vector2(12, 0)))
+	sheet.told(Vector2(-900, 1500), 80.0)
+	kit.ok("a place somebody told about is known all around", sheet.knows(Vector2(-900, 1565)) and sheet.knows(Vector2(-965, 1500)))
+	for bad in [Vector2(NAN, 0), Vector2(99999, 5), Vector2(-1200, 0), Vector2(1200, 3800)]:
+		sheet.saw(bad)
+		sheet.knows(bad)
+	var kept: PackedByteArray = sheet.seen()
+	sheet.forget()
+	kit.ok("forgotten", not sheet.knows(at))
+	sheet.take_seen(PackedByteArray([1, 2, 3]))
+	kit.ok("a damaged save changes nothing", not sheet.knows(at))
+	sheet.take_seen(kept)
+	kit.ok("and back from a save", sheet.knows(at) and kept.size() < 20000)
+	var window := Rect2(40, 40, 1000, 600)
+	for times in [sheet.whole(window.size), 0.5, 2.0]:
+		sheet.show(window, at, times, [{"kind": "me", "at": at}, {"kind": "pin", "at": null}, {}])
+		kit.ok("a point of the window is the same place both ways", sheet.place_of(sheet.point_of(at)).distance_to(at) < 0.01)
+	kit.ok("the sheet stops at its edge", sheet.show(window, Vector2(-5000, -5000), 1.0).distance_to(Vector2(-1200, 0) + window.size / 2.0) < 90.0)
+	kit.ok("squares have names", sheet.square(Vector2(-1199, 1)) == "A 1" and sheet.square(at) == "D 4")
+	sheet.close()
+	kit.done(self)

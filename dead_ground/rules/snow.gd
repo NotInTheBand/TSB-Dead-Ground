@@ -37,6 +37,16 @@ static func on(w, id: String) -> float:
 static func tick(w, _dt: float) -> void:
 	if w.s.snow.falls <= 0.0:
 		return
+	var from: Dictionary = w.s.tracks.from
+	var each: int = 4 * (1 + w.s.infected.size() / 150)      # a crowd treads no better a track than some of it
+	var all: Array = w.s.infected.values()
+	for k in range(posmod(-1 - w.turn, each), all.size(), each):      # some of them each time, because there can be hundreds
+		var i: Dictionary = all[k]
+		if not i.state in ["dead", "lying"]:
+			_step(w, from, i.id, i.at, DRAG if i.kind == "liar" else LIMPS if i.look.get("limps", false) else STEPS)
+	for k in range(posmod(-1 - w.turn, 20), all.size(), 20):
+		var i: Dictionary = all[k]
+		_settle_on(w, i.id, i.at, i.inside, true)
 	if w.turn % 4 == 0:
 		_tread(w)
 	if w.turn % 20 == 0:
@@ -46,8 +56,6 @@ static func tick(w, _dt: float) -> void:
 # ---------------------------------------------------------------- on head and shoulders
 
 static func _settle(w) -> void:
-	for i in w.s.infected.values():
-		_settle_on(w, i.id, i.at, i.inside, true)
 	for h in w.s.heroes.values():
 		_settle_on(w, h.id, h.at, w.body.is_inside(h.at), h.state == "dead")
 	for g in w.guests:
@@ -90,9 +98,6 @@ static func _tread(w) -> void:
 			_step(w, from, h.id, h.at, DRAG if h.state == "down" else STEPS)
 		else:
 			from.erase(h.id)
-	for i in w.s.infected.values():
-		if not i.state in ["dead", "lying"]:
-			_step(w, from, i.id, i.at, DRAG if i.kind == "liar" else LIMPS if i.look.get("limps", false) else STEPS)
 	for g in w.guests:
 		if g.has_method("ids"):
 			for id in g.ids():
@@ -164,25 +169,35 @@ static func look(w, h: Dictionary, eyes: Array) -> void:
 	var most := int(n.most)
 	var older: int = maxi(0, t.n - most)
 	var far2: float = n.seen * n.seen
-	var cones := []
+	var from := PackedVector2Array()
+	var ahead := PackedVector2Array()
+	var edge := PackedFloat64Array()
+	var most2 := PackedFloat64Array()
 	for e in eyes:
-		cones.append([e, Vector2.from_angle(e.look), cos(minf(e.width / 2.0, PI)), minf(far2, e.far * e.far)])
+		from.append(e.at)
+		ahead.append(Vector2.from_angle(e.look))
+		edge.append(cos(minf(e.width / 2.0, PI)))
+		most2.append(minf(far2, e.far * e.far))
+	var places: PackedVector2Array = t.at
+	var each := range(from.size())
+	var enough := int(n.age_after)
+	var read2: float = n.read * n.read
 	for k in range(w.turn / 2 % SLICES, size, SLICES):
-		var at: Vector2 = t.at[k]
-		for c in cones:
-			var d: Vector2 = at - c[0].at
+		var at := places[k]
+		for c: int in each:
+			var d := at - from[c]
 			var len2 := d.length_squared()
-			if len2 > c[3] or c[1].dot(d) < c[2] * sqrt(len2):
+			if len2 > most2[c] or ahead[c].dot(d) < edge[c] * sqrt(len2):
 				continue
 			var serial: int = older + posmod(k - older, most)
 			var times: int = h.tracks.get(serial, 0)
-			if times >= int(n.age_after) or times > 0 and len2 > n.read * n.read or w.time - t.born[k] >= t.lasts[k]:
+			if times >= enough or times > 0 and len2 > read2 or w.time - t.born[k] >= t.lasts[k]:
 				break
-			if not w.body.sees(c[0].at, at):
+			if not w.body.sees(from[c], at):
 				continue
 			times += 1
 			h.tracks[serial] = times
-			if times == 1 or times == int(n.gait_after) and t.what[k] < CAR or times == int(n.age_after):
+			if times == 1 or times == int(n.gait_after) and t.what[k] < CAR or times == enough:
 				points.append(_told(w, serial, times))
 			break
 	if all:

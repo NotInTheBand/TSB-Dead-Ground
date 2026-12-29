@@ -27,7 +27,7 @@ func _errands_from(_at: Vector2) -> Array:
 
 
 func _has_battery(me: Dictionary) -> bool:
-	return _in_bag(me, "battery") >= 0
+	return _in_bag(me, "battery") >= 0 or me.get("pack", {}).get("holds", []).any(func(x): return x is Dictionary and x.get("thing", "") == "battery")
 
 
 func _defend(w, v: Dictionary, me: Dictionary, at: Vector2, close: Array) -> bool:

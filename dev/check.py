@@ -4,10 +4,10 @@ import argparse, concurrent.futures, os, re, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-TOOLS = {"small_world", "newcomer_player", "saving", "plays", "bot", "holder", "driver", "kit", "other_body", "try_out", "duels", "line", "group"}   # lie among the tests, but are none
+TOOLS = {"small_world", "newcomer_player", "first_hour", "saving", "plays", "bot", "holder", "driver", "kit", "other_body", "try_out", "duels", "line", "group"}   # lie among the tests, but are none
 # Long ones, in parts of their own that run side by side.
-PARTS = {"onward": ["quick", "play"], "curious": ["hires", "all"], "waves": ["play", "medic"], "van": ["play", "parts"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "the_van", "front", "forgetful"], "together": ["_scenes", "rest"], "damaged": ["_harm_street", "_harm_town"]}
-PARTS["whole"] += [n + "_damaged" for n in PARTS["whole"][:6]]
+PARTS = {"map": ["town", "south", "road"], "first_night": ["places", "alone", "four"], "onward": ["quick", "play"], "curious": ["hires", "all"], "waves": ["play", "medic"], "van": ["play", "parts"], "whole": ["cooper_street", "day_before", "echo_home", "echo_eve", "first_night", "the_van", "front", "forgetful"], "together": ["_scenes", "rest"], "city_homes": ["host", "lived"], "damaged": ["_harm_street", "_harm_town"]}
+PARTS["whole"] += [n + "_damaged" for n in PARTS["whole"][:7]]
 SLOW = {"bots", "newcomer", "together_bots", "programs", "leak", "speed"}
 
 p = argparse.ArgumentParser()
@@ -38,7 +38,7 @@ def run(name):
 subprocess.run([a.godot, "--headless", "--path", str(HERE), "--import"], capture_output=True, timeout=300)
 failed = []
 # What measures time runs alone at the end.
-alone = [n for n in names if n in {"speed", "people", "pages"}]
+alone = [n for n in names if n.split()[0] in {"speed", "people", "pages", "map"}]
 with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as pool:
     results = list(pool.map(run, [n for n in names if n not in alone])) + [run(n) for n in alone]
 for name, bad, seconds, out in results:

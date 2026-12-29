@@ -50,6 +50,11 @@ static func _without_names(s: Dictionary) -> Dictionary:
 ## A fingerprint of the land and of what lies where. The course and the words may change: they only say what comes next.
 static func print_of(scene: Dictionary) -> String:
 	var kept := {}
+	if scene.has("land"):
+		# as in its file: a world that runs has the blocks of its cities among the places (rules/places.gd)
+		var land: Dictionary = scene.land.duplicate()
+		land.places = land.places.filter(func(e): return not e.has("city"))
+		return JSON.stringify([scene.size, land, scene.get("roads")], "", true).sha256_text().left(16)
 	for n in ["size", "walls", "windows", "buildings", "doors", "props", "roads"]:
 		kept[n] = scene.get(n)
 	kept["spots"] = scene.get("spots", []).map(func(x): return [x.id, x.at])
@@ -89,13 +94,15 @@ static func load_state(w, d: Dictionary) -> String:
 		if not d.get(n) is Dictionary:
 			return why + "a part is missing."
 	var pattern := _pattern(w)
-	var now = _whole(w, d.now, pattern)
-	var stove = _whole(w, d.stove, pattern)
+	var now = _whole(w, d.now, pattern) if not w.places else w.places.whole(w, d.now, pattern, _whole)
+	var stove = _whole(w, d.stove, pattern) if not w.places else w.places.whole(w, d.stove, pattern, _whole)
 	var count = _like(d.count, w.count)
 	if now == null or stove == null or count == null or now.heroes.is_empty() or stove.heroes.is_empty():
 		return why + "somebody or something in it can't be."
 	if not d.acts.keys().all(func(id): return id is String and d.acts[id] is String):
 		return why + "nobody moves like that."
+	if w.places:
+		w.places.settle(w, now)
 	# everybody looks through their own part before anything is changed
 	var whole: bool = w.body.has_method("load")
 	for g in w.guests:
@@ -173,11 +180,22 @@ static func _put_all(w, s: Dictionary, acts: Dictionary) -> void:
 
 # ---------------------------------------------------------------- looking through it
 
+## A body in which nobody stands.
+class Nobody:
+	var real
+	func put(_id, _kind, _at, _facing, _look) -> void: pass
+	func is_inside(at): return real.is_inside(at)
+	func act(_id, _what, _at := 0.0) -> void: pass
+
+
 ## A fresh state, and one of each kind that may be missing in it.
 static func _pattern(w) -> Dictionary:
 	var out: Dictionary = w.s.duplicate(true)
 	var id := "a pattern"
 	var kept := [w.s.next, w.rng.state]
+	var body = w.body
+	w.body = Nobody.new()         # nobody has to stand anywhere for this
+	w.body.real = body
 	w.infected.add(w, {"id": id, "kind": "stander", "at": w.scene.start[0].slice(0, 2)})
 	out["_infected"] = w.s.infected[id].duplicate(true)
 	w.s.infected.erase(id)
@@ -187,11 +205,16 @@ static func _pattern(w) -> Dictionary:
 	w.s.heroes.erase(id)
 	for all in [w.s.snow.on, w.s.snow.was, w.s.tracks.from]:
 		all.erase(id)
-	w.body.take(id)
+	w.body = body
 	w._acts.erase(id)
 	w.s.next = kept[0]
 	w.rng.state = kept[1]
 	return out
+
+
+## An infected as a pattern, for places that sleep (rules/places.gd).
+static func somebody(w) -> Dictionary:
+	return _pattern(w)._infected
 
 
 ## The state in `from` if it can be played, or null.
@@ -205,7 +228,7 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 	for n in MOST_EACH:
 		if (from.get(n) is Dictionary or from.get(n) is Array) and from[n].size() > MOST_EACH[n]:
 			return null
-	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "lit", "dark", "snow", "tracks"])
+	var s = _like(from, plain, ["heroes", "infected", "things", "spots", "doors", "course", "crew", "refugees", "defence", "tied", "soldiers", "crowd", "lit", "dark", "snow", "tracks"])
 	if s == null or not s.get("course") is Dictionary or not s.course.keys().all(func(id): return id is String):
 		return null
 	if not s.goals.all(func(g): return g is Dictionary and g.get("id") is String and g.get("text") is String and g.get("done") is bool):
@@ -215,7 +238,8 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 	s.dark = {}
 	if from.get("dark") is Dictionary:
 		for id in from.dark:
-			if w.scene.get("lights", []).any(func(l): return l.get("from", "") is String and l.get("from", "") == str(id)):
+			var of_house: bool = id is String and w.scene.has("land") and w.lib.json_kept("data/tales").houses.get(id.trim_suffix("_lamp"), {}).has("lamp")      # its block may be asleep
+			if of_house or w.scene.get("lights", []).any(func(l): return l.get("from", "") is String and l.get("from", "") == str(id)):
 				s.dark[str(id)] = true
 	# snow and tracks: a save from before there were any begins with those of the scene
 	for n in ["snow", "tracks"]:
@@ -223,12 +247,14 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 		if s[n] == null:
 			return null
 	# what guests keep in the state they look through themselves (`unfit`). A part that is newer than the save begins as in a new match
-	for n in ["crew", "refugees", "defence", "tied"]:
+	for n in ["crew", "refugees", "defence", "tied", "soldiers", "crowd"]:
 		if pattern.has(n):
 			if not from.get(n, {}) is Dictionary:
 				return null
 			s[n] = from.get(n, {}).duplicate(true)
 			s[n].merge(pattern[n].duplicate(true))
+			if n == "crew" and not from.get(n, {}).has("gear"):		# nobody carries what somebody has in the match that runs now
+				s[n].gear = {}
 	for list in ["heroes", "away"]:
 		if not from.get(list, {}) is Dictionary or from.get(list, {}).size() > (4 if list == "heroes" else 8):
 			return null
@@ -247,6 +273,18 @@ static func _whole(w, from: Dictionary, pattern: Dictionary):
 			all[id] = h
 		if list == "heroes" or from.has(list):
 			s[list] = all
+	if not w.boots.is_sane(w, s.get("boots", {}), _is_thing):
+		return null
+	s.boots = s.get("boots", {}).duplicate(true)
+	s.erase("sounding")
+	var sounding: Array = w.noise.whole(from.get("sounding"))
+	if not sounding.is_empty():
+		s.sounding = sounding
+	if s.has("stored"):
+		s.stored = w.boots.whole(w, s.stored, _is_thing)
+	s.stock = w.trade.whole(w, from.get("stock"))
+	if s.has("plates") and not (s.plates is Dictionary and s.plates.keys().all(func(id): return id is String and w.vest.is_plates(s.plates[id]))):
+		s.erase("plates")
 	s.infected = {}
 	for id in from.infected:
 		var i = _like(from.infected[id], pattern._infected)
@@ -296,8 +334,18 @@ static func _is_table(x, kind: int) -> bool:
 	return x is Dictionary and x.size() < 5000 and x.keys().all(func(k): return k is String and typeof(x[k]) == kind)
 
 
+## Somebody of this world without what can't be, or null if they can't be at all. For what comes along from the scene
+## before (rules/onward.gd).
+static func is_thing(w, t: Dictionary) -> bool:
+	return _is_thing(w, t)
+
+
+static func hero(w, h: Dictionary):
+	return _hero(w, h, _pattern(w)._hero)
+
+
 static func _hero(w, from, pattern: Dictionary):
-	var h = _like(from, pattern, ["weapon", "other", "bag", "seen", "spots", "things", "doors", "heard", "tracks", "told"])
+	var h = _like(from, pattern, ["weapon", "other", "bag", "purse", "trade", "pack", "vest", "seen", "spots", "things", "doors", "heard", "tracks", "told"])
 	if h == null or not h.get("car", "") is String or not w.roles.has(h.role) or not h.state in ["up", "grabbed", "down", "dead"]:
 		return null
 	for n in ["weapon", "other"]:
@@ -311,6 +359,21 @@ static func _hero(w, from, pattern: Dictionary):
 		if not b is Dictionary or not b.is_empty() and not _is_thing(w, b):
 			return null
 		h.bag.append(b.duplicate(true))
+	h.glance = {}
+	h.purse = w.purse.whole(from.purse) if from.has("purse") else w.purse.fresh()
+	if h.purse == null:
+		return null
+	h.trade = {}			# whoever was trading asks again
+	h.pack = {}				# a save from before there were any has none
+	if from.get("pack") is Dictionary and not from.pack.is_empty():
+		if int(w.things_data.get(from.pack.get("thing"), {}).get("pack", 0)) == 0 or not _holds(w, from.pack):
+			return null
+		h.pack = {"thing": from.pack.thing, "holds": from.pack.holds.duplicate(true)}
+	h.vest = {}
+	if from.get("vest") is Dictionary and not from.vest.is_empty():
+		if not w.vest.is_sane(w, from.vest, _is_thing):
+			return null
+		h.vest = {"thing": from.vest.thing, "plates": from.vest.plates.duplicate(), "holds": from.vest.holds.duplicate(true)}
 	for n in ["seen", "spots", "things", "doors", "heard"]:
 		if not from.get(n) is Dictionary:
 			return null
@@ -325,7 +388,15 @@ static func _hero(w, from, pattern: Dictionary):
 			h[n] = {}
 		elif not h[n].is_empty() and not NEEDS.get(h[n].get("kind", "doing"), []).all(func(k): return h[n].has(k)):
 			h[n] = {}
+	if not _is_number(h.get("quiet_for", 0.0)):
+		h.quiet_for = 0.0
+	if not _is_number(h.get("dead_for", 0.0)):
+		h.dead_for = 0.0
+	if not _is_number(h.get("look_round", 0.0)):
+		h.erase("look_round")
 	h.held = h.held.filter(func(id): return id is String)
+	if not h.get("before", h.at) is Vector2:
+		h.erase("before")
 	# what was seen is only for the eyes: whatever isn't there any more is left out, never a reason to refuse
 	for id in h.seen.keys():
 		if not id is String or not _is_number(h.seen[id]):
@@ -359,8 +430,16 @@ static func _is_number(x) -> bool:
 	return x is int or x is float and is_finite(x)
 
 
+## What is in a backpack: as many places as it has, and no other backpack.
+static func _holds(w, t: Dictionary) -> bool:
+	if w.vest.pouches_of(w, t.thing) > 0:
+		return w.vest.is_sane(w, t, _is_thing)
+	var places := int(w.things_data.get(t.thing, {}).get("pack", 0))
+	return t.get("holds") is Array and t.holds.size() == places and t.holds.all(func(b): return b is Dictionary and (b.is_empty() or _is_thing(w, b) and not b.has("holds") and int(w.things_data.get(b.thing, {}).get("pack", 0)) == 0))
+
+
 static func _is_thing(w, t: Dictionary) -> bool:
-	return t.get("thing") is String and (w.things_data.has(t.thing) or w.weapons.has(t.thing)) and t.get("count") is int and (t.count > 0 or t.count == 0 and int(w.things_data.get(t.thing, {}).get("places", 1)) > 1) and t.count < 1000
+	return (not t.has("holds") or t.get("thing") is String and _holds(w, t)) and (not t.has("owner") or t.owner is String) and t.get("thing") is String and (w.things_data.has(t.thing) or w.weapons.has(t.thing)) and t.get("count") is int and (t.count > 0 or t.count == 0 and int(w.things_data.get(t.thing, {}).get("places", 1)) > 1) and t.count < 1000
 
 
 ## A copy of `x` in which everything that the pattern has is there and of the same kind. null if something is of another kind.
@@ -415,6 +494,10 @@ static func _count(x, deep: int) -> int:
 		TYPE_VECTOR2:
 			if x != Vector2.INF and not (absf(x.x) < HUGE and absf(x.y) < HUGE):
 				return MOST + 1
+		TYPE_RECT2:
+			for v in [x.position.x, x.position.y, x.size.x, x.size.y]:
+				if not absf(v) < HUGE:
+					return MOST + 1
 		TYPE_PACKED_VECTOR2_ARRAY:
 			n += x.size()
 			for v in x:
@@ -425,6 +508,8 @@ static func _count(x, deep: int) -> int:
 			for v in x:
 				if not absf(v) < HUGE:
 					return MOST + 1
+		TYPE_PACKED_BYTE_ARRAY:
+			n += x.size() / 64      # only looked at by the window it belongs to
 		TYPE_PACKED_INT32_ARRAY:
 			n += x.size()
 		TYPE_NIL, TYPE_BOOL, TYPE_STRING, TYPE_STRING_NAME:

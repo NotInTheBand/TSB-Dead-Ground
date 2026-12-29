@@ -12,7 +12,7 @@ play without knowing anything. The program runs in a window that nobody sees. Be
     wait seconds                    look
     stop
 
-Every command writes one picture, 1280x720 with the pointer in it, and prints only where it is. `--every 0.5` with any
+Every command writes one picture, 1280x720 (BY_HAND_SIZE=1920x1080 for another size) with the pointer in it, and prints only where it is. `--every 0.5` with any
 command also takes pictures on the way, one each half second. `--then 2` lets 2 more seconds go by before the picture.
 Needs Linux, Xvfb, xdotool and ffmpeg. For whoever tests: private.jsonl beside the pictures holds what was true.
 """
@@ -21,7 +21,7 @@ import argparse, json, os, pathlib, re, shutil, signal, subprocess, sys, time
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = pathlib.Path(os.environ.get("BY_HAND", HERE.parent.parent / "w/hand"))
 FPS = 40            # frames in a game second
-WIDE, HIGH = 1280, 720
+WIDE, HIGH = map(int, os.environ.get("BY_HAND_SIZE", "1280x720").split("x"))
 BUTTONS = {"left": "1", "middle": "2", "right": "3", "double": "1"}
 KEYS = {"enter": "Return", "return": "Return", "esc": "Escape", "escape": "Escape", "space": "space", "tab": "Tab", "shift": "Shift_L",
         "ctrl": "Control_L", "control": "Control_L", "alt": "Alt_L", "up": "Up", "down": "Down", "left": "Left", "right": "Right",

@@ -8,68 +8,79 @@ extends RefCounted
 ##     dead_ground/art/*, dead_ground/data/*
 
 const INK := Color("0e1213")
-const CARD := Color("171c1b")
-const CARD_EDGE := Color("59605a")
-const CARD_LIT := Color("7c857d")
+const CARD := Color("393b34")
+const CARD_EDGE := Color("55574c")
+const CARD_LIT := Color("6b6d60")
 const CANVAS := Color("3a3c2f")
 const WELL := Color("121716")
 const WELL_EDGE := Color("6c6e55")
 const EMPTY := Color("25271f")
 const EMPTY_EDGE := Color("55573f")
-const LAM := Color("1c2422")
-const LAM_EDGE := Color("77827d")
-const CELL := Color("28312f")
-const CELL_EDGE := Color("3f4a47")
-const TEXT := Color("e9e7dc")
-const SOFT := Color("b4b9ae")
-const OFF := Color("8b948e")
+const LAM := Color("33352e")
+const LAM_EDGE := Color("77786a")
+const CELL := Color("2b2d27")
+const CELL_EDGE := Color("5b5d51")
+const TEXT := Color("f2ede1")
+const SOFT := Color("cfcbbc")
+const OFF := Color("a19f92")
 const TAPE := Color("aca985")
 const TAPE_INK := Color("14181a")
-const CAN := Color("6fb0ff")
-const CAN_FILL := Color("1b3048")
-const HEALTH := Color("a3b783")
-const HEALTH_OFF := Color("2c332e")
-const BREATH := Color("a9c6d2")
+const CAN := Color("b4d2f8")
+const CAN_FILL := Color("36475d")
+const HEALTH := Color("d8d2bd")
+const HEALTH_OFF := Color("24261f")
+const BREATH := Color("b9c6cb")
 const STEP_OFF := Color("4e5751")
 const OLD := Color("9aa39d")              # what was last known of somebody
 const OLD_BAR := Color("7f8984")
-const DOWN := Color("f2a48c")
-const DOWN_FILL := Color("3a221d")
-const WARN := Color("e7be7c")
+const DOWN := Color("ffc0a0")
+const DOWN_FILL := Color("4c352b")
+const WARN := Color("ffc0a0")
 const PHOTO := Color("c6c0ae")
 const SEAM := Color("4a514c")
 const LAMP := Color("ffe3b0")               # a light is on
 const RING := Color("fff7e0")               # the camera follows this one
 const RING_DARK := Color("0a0e11")
 const GOAL := Color("f2c75c")               # the goal, and nothing else
+const RED_LINE := Color("f08a68")           # the pencil under what runs low
+const RING_LIT := Color("8fb6ee")           # the pencil round chosen names, on dark paper
+const GREY_FRAME := Color("8d8c80")         # of photos on the street
+const LOW := 40.0                           # health below this is low
+
+# "Kit and papers": cloth, wood and paper, as the user picked it. screen/kit.gd draws with these.
+const ON_PAPER := Color("191e22")
+const PENCIL := Color("0c2752")            # what a person wrote, and the dots of trust
+const RING_PENCIL := Color("16407c")       # round the one thing that Enter does, and round whoever is chosen
+const RED_INK := Color("520c06")           # wrong, or it can't be undone. Always in words, too
+const ON_LABEL := Color("1d1b16")
+const ON_CLOTH := Color("f3eee3")
+const LESS_ON_CLOTH := Color("cfcbbc")
+const BAD_ON_CLOTH := Color("ffc58a")
+const LABEL := Color("b9b096")
+const FRAME := Color("cfcabb")             # the white edge of a photo
+const THREAD := Color("b8b08a")
 
 const PATCHES := ["a", "b", "c"]
-const PATCH_COLOURS := {"a": Color("e09a62"), "b": Color("86bdb4"), "c": Color("c5b2dc")}
+const PATCH_COLOURS := {"a": Color("f0a468"), "b": Color("8fd0c5"), "c": Color("cdbcf2")}
 
 ## Things are drawn as `thing-<id>` and painted as things/<id>.png. Whatever has neither gets a plain box.
 ## The part of each weapon's picture that has something in it: x, y, width, height. All have the same scale.
 const WEAPON_PART := {"pistol": Rect2(18, 7, 80, 46), "pistol_quiet": Rect2(18, 7, 96, 46), "pistol_long": Rect2(0, 6, 146, 46),
 	"spade": Rect2(0, 11, 120, 30), "crowbar": Rect2(0, 11, 120, 38),
-	"rifle_sniper": Rect2(0, 8, 120, 32), "rifle": Rect2(0, 13, 120, 32), "machine_gun": Rect2(0, 12, 120, 34)}
-const WEAPONS := ["pistol", "pistol_quiet", "pistol_long", "spade", "crowbar"]
-## The painted portraits, 300 x 360: the middle of the head from the left, then where the part for the card begins above,
-## then the same for a small square face, and how large that is. Whoever plays without one of these gets the first.
-const FACES := {"driver": [148, -10, 152, 2, 216], "signaller": [156, -6, 152, 6, 222], "medic": [150, 2, 150, 14, 216], "scout": [166, 4, 166, 14, 222],
-	"aska": [150, 4, 150, 12, 222], "ilka": [150, 4, 150, 12, 222], "man": [150, 4, 150, 8, 222], "zakhar": [150, 4, 150, 8, 222], "timur": [150, 4, 150, 8, 222],
-	"lyosha": [150, 4, 150, 8, 222], "kostya": [150, 4, 150, 8, 222], "hollis": [150, 4, 150, 8, 222], "amory": [150, 4, 150, 8, 222], "marsh": [150, 4, 150, 8, 222],
-	"doyle": [150, 4, 150, 8, 222], "belova": [150, 4, 150, 8, 222], "lapin": [150, 4, 150, 8, 222], "mother": [150, 4, 150, 8, 222], "nance": [150, 4, 150, 8, 222]}
+	"rifle_sniper": Rect2(0, 8, 120, 32), "rifle": Rect2(0, 13, 120, 32), "hunting_rifle": Rect2(0, 13, 120, 32), "carbine": Rect2(0, 13, 120, 32), "machine_gun": Rect2(0, 12, 120, 34)}
+const WEAPONS := ["pistol", "pistol_quiet", "pistol_long", "spade", "crowbar", "rifle", "rifle_sniper", "hunting_rifle", "carbine", "machine_gun"]
 const TRAITS := ["eyes", "hands", "legs", "nerve"]
-const CONDITIONS := {"wounded": "wound", "bandaged": "bandaged", "tired": "winded", "bleeding": "wound", "grabbed": "held", "slow": "stop"}
+const CONDITIONS := {"wounded": "wound", "bandaged": "bandaged", "tired": "winded", "bleeding": "wound", "grabbed": "held", "slow": "stop", "laden": "stop"}
 ## Not ills, only what one wears: quieter, and with the picture of the thing. The torch has a place of its own.
 const WORN := {"overshoes": "overshoes"}
 
 ## Height 1080 or 720, letters 100 or 150 %. h: the card, faceh: the face on it, oh: all orders, hk and hw: key and word of a hint.
 const _AT := {
-	"1080": {"pad": 12, "gap": 12, "map": 212, "h": 160, "faceh": 196, "face": 156, "c1": 252, "c2": 204, "tape": 32, "big": 24, "name": 19, "body": 15,
-		"small": 14, "num": 30, "sign": 18, "cellw": 76, "cellh": 52, "oh": 184, "g": 4, "pocket": 64, "cut": 12, "bar": 12, "frw": 192, "frh": 56, "fgap": 8, "fy": 96,
+	"1080": {"pad": 12, "gap": 12, "map": 212, "h": 160, "faceh": 196, "face": 156, "c1": 252, "c2": 204, "tape": 32, "big": 24, "name": 20, "body": 18,
+		"small": 18, "num": 30, "sign": 18, "cellw": 76, "cellh": 52, "oh": 184, "g": 4, "pocket": 64, "cut": 12, "bar": 12, "frw": 192, "frh": 56, "fgap": 8, "fy": 96,
 		"ownw": 140, "ownh": 52, "hintw": 166, "hinth": 52, "hk": 22, "hw": 19, "goal": 44},
-	"720": {"pad": 10, "gap": 8, "map": 156, "h": 132, "faceh": 150, "face": 112, "c1": 188, "c2": 160, "tape": 26, "big": 19, "name": 15, "body": 13,
-		"small": 12, "num": 23, "sign": 14, "cellw": 58, "cellh": 40, "oh": 148, "g": 4, "pocket": 48, "cut": 10, "bar": 10, "frw": 152, "frh": 44, "fgap": 6, "fy": 72,
+	"720": {"pad": 10, "gap": 8, "map": 156, "h": 132, "faceh": 150, "face": 112, "c1": 188, "c2": 160, "tape": 26, "big": 19, "name": 17, "body": 16,
+		"small": 16, "num": 23, "sign": 16, "cellw": 58, "cellh": 40, "oh": 148, "g": 4, "pocket": 48, "cut": 10, "bar": 10, "frw": 152, "frh": 44, "fgap": 6, "fy": 72,
 		"ownw": 106, "ownh": 42, "hintw": 136, "hinth": 42, "hk": 17, "hw": 15, "goal": 34},
 	"1080+": {"pad": 12, "gap": 12, "map": 216, "h": 216, "faceh": 236, "face": 176, "c1": 336, "c2": 284, "tape": 44, "big": 34, "name": 28, "body": 23,
 		"small": 21, "num": 40, "sign": 24, "cellw": 92, "cellh": 68, "oh": 236, "g": 4, "pocket": 72, "cut": 14, "bar": 14, "frw": 244, "frh": 72, "fgap": 8, "fy": 96,
@@ -87,38 +98,57 @@ var words := {}
 var things := {}            # data/things.json: what each is for
 var normal: Font
 var bold: Font
+var hand: Font              # somebody's handwriting
 var _folder := ""
+## The painted portraits (art/faces, 300 x 360), from where.json there. `cut`: the middle of the head from the left, where the part for
+## the card begins above, then the same for a small square face, and how large that is. `eye`: the nearer one, for a black eye after a
+## fistfight. Whoever plays without a face gets the driver's. dev/faces.py puts in a whole new set.
+var faces := {}
 var _pictures := {}
+var _paints := {}           # as they are, for every size
 var _boxes := {}
 var _widths := {}
 
 
 func setup(lib) -> void:
 	_folder = lib.folder.path_join("art")
+	faces = lib.json("art/faces/where")
 	words = lib.json("data/words")
+	for part in ["squad", "felt", "money", "trade", "hire", "camps", "morale", "gear"]:
+		words[part] = lib.json("data/recruits_words")[part]
 	things = lib.json("data/things")
-	normal = _letters("open-sans-latin-600-normal.woff2", false)
-	bold = _letters("open-sans-latin-700-normal.woff2", true)
+	normal = _letters(["pt-sans-latin-400-normal.woff2", "pt-sans-cyrillic-400-normal.woff2", "open-sans-latin-600-normal.woff2"], false)
+	bold = _letters(["pt-sans-latin-700-normal.woff2", "pt-sans-cyrillic-700-normal.woff2", "open-sans-latin-700-normal.woff2"], true)
+	hand = _letters(["marck-script-latin-400-normal.woff2", "marck-script-cyrillic-400-normal.woff2", "pt-sans-latin-400-normal.woff2"], false)
 
 
-## Our file has Latin letters only. For names in other scripts the engine's own font comes next, then the system's.
-func _letters(file: String, thick: bool) -> Font:
+## The first file has the letters, the next ones what is missing in it. For names in other scripts the engine's own font comes
+## next, then the system's.
+func _letters(files: Array, thick: bool) -> Font:
 	var other: Font = ThemeDB.fallback_font
 	if thick and other != null:
 		var stout := FontVariation.new()
 		stout.base_font = other
 		stout.variation_embolden = 0.4
 		other = stout
-	var bytes := FileAccess.get_file_as_bytes(_folder.path_join("fonts").path_join(file))
-	if bytes.is_empty():
-		push_warning("Dead Ground: %s is missing, so the letters look different" % file)
-		return other
-	var font := FontFile.new()
-	font.data = bytes
-	font.allow_system_fallback = true
+	var got: Array[Font] = []
+	for file in files:
+		var bytes := FileAccess.get_file_as_bytes(_folder.path_join("fonts").path_join(file))
+		if bytes.is_empty():
+			push_warning("Dead Ground: %s is missing, so the letters look different" % file)
+			continue
+		var font := FontFile.new()
+		font.data = bytes
+		font.allow_system_fallback = true
+		got.append(font)
 	if other != null:
-		font.fallbacks = [other]
-	return font
+		got.append(other)
+	if got.is_empty():
+		return other
+	var first: Font = got.pop_front()
+	if first is FontFile:
+		first.fallbacks = got
+	return first
 
 
 # ---------- sizes
@@ -291,7 +321,8 @@ func _painted(where: String, n: String) -> Image:
 	return image
 
 
-## A painted face, cut for exactly this place, before cold daylight. `how`: "", "grey" (down) or "away" (out of earshot).
+## A painted face, cut for exactly this place, before cold daylight. `how`: "", "grey" (down), "away" (out of earshot)
+## or "bruised" (after a fistfight).
 func face(who: String, w: int, h: int, how := "") -> Texture2D:
 	if w < 1 or h < 1:
 		return null
@@ -299,7 +330,9 @@ func face(who: String, w: int, h: int, how := "") -> Texture2D:
 	if not _pictures.has(key):
 		var image := _painted("faces", who)
 		if image != null:
-			var c: Array = FACES.get(who, FACES.driver)
+			if how == "bruised":
+				image = _bruised(image, _eye(who))
+			var c: Array = faces.get(who, faces.driver).cut
 			var small := w == h
 			var high: float = c[4] if small else 352.0
 			var wide_ := high * w / h
@@ -324,12 +357,113 @@ func face(who: String, w: int, h: int, how := "") -> Texture2D:
 	return _pictures[key]
 
 
+## The whole portrait after a fistfight, for the photos on the street (screen/kit.gd).
+func bruised(who: String) -> Texture2D:
+	var key := "bruised|" + who
+	if not _pictures.has(key):
+		var image := _painted("faces", who)
+		_pictures[key] = ImageTexture.create_from_image(_bruised(image, _eye(who))) if image != null else null
+	return _pictures[key]
+
+
+func _eye(who: String) -> Array:
+	var eye: Array = faces.get(who, faces.driver).eye
+	return [int(eye[0]), int(eye[1])]
+
+
+## The same picture with a black eye and a scraped cheekbone. It darkens what is painted there, so every skin keeps its own colour.
+func _bruised(image: Image, eye: Array) -> Image:
+	image = image.duplicate()
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	for y in range(maxi(eye[1] - 24, 0), mini(eye[1] + 46, image.get_height())):
+		for x in range(maxi(eye[0] - 34, 0), mini(eye[0] + 28, image.get_width())):
+			var c := image.get_pixel(x, y)
+			var off := Vector2(x - eye[0], y - eye[1])
+			var blot := 0.8 + 0.2 * sin(x * 0.31 + sin(y * 0.23) * 2.0)
+			var ring := exp(-pow(Vector2(off.x / 19.0, (off.y - 5.0) / (13.0 if off.y > 5.0 else 15.0)).length(), 3.0)) * blot
+			var open := 0.45 * exp(-Vector2(off.x / 10.0, off.y / 4.0).length_squared())		# the eye itself stays an eye
+			var cheek := exp(-Vector2((off.x + 9.0) / 11.0, (off.y - 27.0) / 7.0).length_squared() * 1.4) * blot
+			var to := c * Color(0.50, 0.36, 0.52)
+			c = c.lerp(Color(to, c.a), clampf(ring - open, 0.0, 1.0) * 0.9)
+			c = c.lerp(Color(c.r * 0.92, c.g * 0.55, c.b * 0.55, c.a), cheek * 0.8)
+			image.set_pixel(x, y, c)
+	return image
+
+
 func tile(n: String) -> Texture2D:
 	if not _pictures.has(n):
 		var image := Image.new()
 		var bytes := FileAccess.get_file_as_bytes(_folder.path_join("tiles").path_join(n + ".png"))
 		_pictures[n] = ImageTexture.create_from_image(image) if not bytes.is_empty() and image.load_png_from_buffer(bytes) == OK else null
 	return _pictures[n]
+
+
+## A picture of ours as it is, with smaller ones of it for small sizes: "grounds/wood", "things/tin", "photos/man_photo".
+func paint(n: String) -> Texture2D:
+	var key := "paint|" + n
+	if not _paints.has(key):
+		var image := _painted(n.get_base_dir(), n.get_file())
+		if image != null:
+			image.fix_alpha_edges()
+			image.generate_mipmaps()
+		_paints[key] = ImageTexture.create_from_image(image) if image != null else null
+	return _paints[key]
+
+
+## What a thing throws onto the cloth: the same shape, black and soft, with a fifth of room on each side.
+func shadow(n: String) -> Texture2D:
+	var key := "shadow|" + n
+	if not _paints.has(key):
+		var image := _painted(n.get_base_dir(), n.get_file())
+		if image != null:
+			var small := Vector2i(maxi(8, image.get_width() / 6), maxi(8, image.get_height() / 6))
+			image.resize(small.x, small.y, Image.INTERPOLATE_BILINEAR)
+			var side := maxi(small.x, small.y) / 5
+			var soft := Image.create(small.x + 2 * side, small.y + 2 * side, false, Image.FORMAT_RGBA8)
+			soft.blit_rect(image, Rect2i(Vector2i.ZERO, small), Vector2i(side, side))
+			for y in soft.get_height():
+				for x in soft.get_width():
+					soft.set_pixel(x, y, Color(1, 1, 1, soft.get_pixel(x, y).a))
+			# smaller and larger again is a blur that costs nothing
+			var full := soft.get_size()
+			soft.resize(maxi(4, full.x / 3), maxi(4, full.y / 3), Image.INTERPOLATE_BILINEAR)
+			soft.resize(full.x, full.y, Image.INTERPOLATE_CUBIC)
+			_paints[key] = [ImageTexture.create_from_image(soft), float(side) / small.x, float(side) / small.y]
+		else:
+			_paints[key] = null
+	return _paints[key][0] if _paints[key] != null else null
+
+
+## How far the shadow's picture reaches beyond the thing's own, as a part of its size.
+func shadow_side(n: String) -> Vector2:
+	return Vector2(_paints["shadow|" + n][1], _paints["shadow|" + n][2]) if shadow(n) != null else Vector2.ZERO
+
+
+## A soft round light, white in the middle and nothing at the edge.
+func glow() -> Texture2D:
+	if not _paints.has("glow"):
+		var g := Gradient.new()
+		g.offsets = [0.0, 0.45, 1.0]
+		g.colors = [Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)]
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 128
+		t.height = 128
+		_paints.glow = t
+	return _paints.glow
+
+
+## The painted picture of a thing or weapon, "" if there is none.
+func paint_of(thing: String) -> String:
+	for n in ["weapons/", "things/"]:
+		if thing.is_valid_ascii_identifier() and paint(n + thing) != null:
+			return n + thing
+	return ""
 
 
 ## A plate with cut corners. `which` names them: "tl tr br bl".
@@ -350,10 +484,16 @@ func box(fill_with: Color, edge: Color, line: int, cut: int, which: String) -> S
 
 
 func thing_art(id: String) -> String:
+	id = {"rub": "rubles"}.get(id, id)
 	for f in ["svg/thing-%s.svg", "things/%s.png"]:
 		if id.is_valid_ascii_identifier() and FileAccess.file_exists(_folder.path_join(f % id)):
 			return "thing-" + id
 	return "thing-other"
+
+
+## Money is always written with its sign, because one is never the other.
+func sign_of(kind: String) -> String:
+	return "$" if kind == "usd" else "₽"
 
 
 ## Weapons can lie in a pocket, too.
@@ -371,7 +511,7 @@ func weapon_art(id: String) -> String:
 
 
 func face_art(role: String) -> String:
-	return role if FACES.has(role) else "driver"
+	return role if faces.has(role) else "driver"
 
 
 # ---------- reading a view that may have holes

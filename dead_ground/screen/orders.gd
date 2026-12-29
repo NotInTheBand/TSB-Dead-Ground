@@ -1,6 +1,6 @@
 extends RefCounted
-## All twelve orders. They are folded away behind a small button in the corner, and K opens them. A field never moves: in a car
-## or on the ground the same place gets the word that fits there.
+## All twelve orders, on a paper above the keys. They are folded away until K. A field never moves: in a car or on the ground the
+## same place gets the word that fits there.
 
 const IDS := ["move", "attack", "hold", "look", "take", "use", "help", "drop", "ride", "drive", "call", "quiet"]
 const SIGNS := {"move": "move", "attack": "attack", "hold": "hold", "look": "look", "take": "pick", "use": "use", "help": "help", "drop": "drop", "ride": "getin",
@@ -8,9 +8,13 @@ const SIGNS := {"move": "move", "attack": "attack", "hold": "hold", "look": "loo
 ## What hired men can be told. The rest is only for one's own person.
 const FOR_MEN := ["move", "attack", "hold", "look", "help", "ride"]
 const OWN := ["take", "use", "drive"]
+const WIDE := 456.0
+const HIGH := 176.0
+const TOP := 678.0
 
 var s
 var p
+var k
 var states := {}            # id -> {"state", "why"}
 var _last := []
 
@@ -18,6 +22,7 @@ var _last := []
 func setup(screen) -> void:
 	s = screen
 	p = s.new_sheet()
+	k = s._lib.of("screen/kit").new(s)
 	p.pressed.connect(func(id: String, button: int) -> void:
 		if button == MOUSE_BUTTON_LEFT:
 			s.press("men.fire" if id == "order.ride" and s.only_men() else id))
@@ -34,22 +39,21 @@ func word_of(id: String) -> String:
 	return id
 
 
-func _button() -> Vector2i:
-	var m: Dictionary = s.look.m
-	return Vector2i(maxi(m.pad + s.look.wide(s.key_name("all"), m.key, true) + 16 + s.look.wide(s.look.say("orders.unfold" if s.is_folded else "orders.fold"), m.small) + m.pad, m.key + 20), s.look.lh(m.key) + 12)
-
-
-## The upper edge of what stands in the corner at the lower right.
+## The upper edge of the keys at the right, or of the paper with all orders above them.
 func top() -> int:
-	return s.look.m.H - (0 if s.is_folded else s.look.m.oh) - _button().y
+	return s.fy if s.is_folded else roundi(s.size.y - (1080.0 - TOP - _down()) * s.b)
+
+
+## How much lower everything lies over the one low line of "Show less".
+func _down() -> float:
+	return 138.0 if s.bar.less else 0.0
 
 
 func show(fresh: bool) -> void:
 	var look = s.look
 	var given: Array = look.list(s.view, "orders")
 	var men: bool = s.only_men()
-	var open: bool = not s.is_folded and s.who_shows() != ""
-	var now := [given, look.text(s.me, "state"), look.dict(s.me, "car").is_empty(), s.asking, p.hovered, open, s.who_shows() != "", men]
+	var now := [given, look.text(s.me, "state"), look.dict(s.me, "car").is_empty(), s.asking, p.hovered, s.is_folded, men]
 	if not fresh and now == _last:
 		return
 	_last = now.duplicate(true)
@@ -62,49 +66,45 @@ func show(fresh: bool) -> void:
 			states[id] = {"id": id, "state": "can"}
 		for id in OWN:
 			states[id] = {"id": id, "state": "off", "why": look.say("own.no_order")}
-	if s.who_shows() == "":
+	if s.is_folded:
 		p.close()
 		return
-	var m: Dictionary = look.m
-	var b := _button()
-	var y0: int = m.H - m.oh
-	var by: int = top()
-	p.begin(Rect2(s.ox if open else m.w - b.x, by, s.ow if open else b.x, m.H - by))
-	if open:
-		p.plate(s.ox, y0, s.ow, m.oh, look.LAM, look.LAM_EDGE, {"line": 1, "which": "tl", "lit": Color("9ba8a2")})
-		for i in 12:
-			_field(i, y0)
-	p.plate(m.w - b.x, by, b.x, b.y, look.LAM, look.CAN if p.hovered == "fold" else look.LAM_EDGE, {"line": 1, "cut": roundi(m.cut * 0.6), "which": "tl"})
-	var k: int = p.key("fold.key", m.w - b.x + m.pad - 2, by + 6, s.key_name("all"))
-	p.text("fold", m.w - b.x + m.pad - 2 + k + 8, by, b.x - k - 6 - m.pad, b.y, look.say("orders.unfold" if s.is_folded else "orders.fold"), m.small)
-	p.spot("fold", m.w - b.x, by, b.x, b.y)
-	p.done()
+	k.begin(p, s.b)
+	var x: float = k.east() - WIDE - 12
+	var top_ := TOP + _down()
+	k.turn(0.5, x + WIDE / 2, top_ + HIGH / 2)
+	k.dark(x, top_ + 4, WIDE, HIGH)
+	k.turn(0.5, x + WIDE / 2, top_ + HIGH / 2)
+	for i in 12:
+		_field(i, x + 12, top_ + 12)
+	k.turn(0)
+	k.done()
 
 
-func _field(i: int, top_: int) -> void:
+func _field(i: int, x: float, y: float) -> void:
 	var look = s.look
-	var m: Dictionary = look.m
 	var id: String = IDS[i]
 	var state: String = look.text(states.get(id, {}), "state", "can" if states.is_empty() else "off")
-	var x: int = s.ox + m.pad + (i % 4) * (m.cellw + m.g)
-	var y: int = top_ + m.pad + (i / 4) * (m.cellh + m.g)
+	var w := (WIDE - 24) / 3.0
+	var h := (HIGH - 18) / 4.0
+	x += (i % 3) * w
+	y += (i / 3) * h
 	var must: bool = state == "now" and s.asking != id
 	var on: bool = state == "on" or s.asking == id
 	var off := state == "off"
-	var near: bool = p.hovered == "order." + id and not off
-	p.plate(x, y, m.cellw, m.cellh, look.CAN if must else look.CAN_FILL if on else look.LAM if off else look.CELL,
-		look.CAN if on or must or near else Color("2c3634") if off else look.CELL_EDGE, {"line": 2 if on else 1, "cut": roundi(m.cut / 2.0)})
-	if on:
-		p.block(x + 2, y + 2, m.cellw - 4 - roundi(m.cut / 2.0), 2, look.CAN)
-	var c: Color = look.INK if must else look.OFF if off else look.TEXT
-	var wd: int = m.LS if look.worded else 0
-	var d: int = mini(m.cellh - wd - 4, roundi(m.sign * 1.45)) if look.worded else roundi(m.sign * 1.4)
+	var lit: bool = p.hovered == "order." + id and not off
+	var c: Color = look.OFF if off else look.CAN if lit else look.TEXT
 	var says := word_of(id)
-	p.icon("sign-" + SIGNS.get(says, "use"), x + roundi((m.cellw - d) / 2.0) + (0 if look.worded else 6),
-		y + (roundi((m.cellh - wd - d) / 2.0) + 1 if look.worded else roundi((m.cellh - d) / 2.0) + 4), d, Color(c, 0.5) if off else c)
-	if look.worded:
-		p.text("order.%s.word" % id, x + 2, y + m.cellh - wd - 1, m.cellw - 4, wd, look.say("orders.%s.name" % says), m.small, {"a": "center", "c": c})
-	var key: String = s.key_name(id)
-	p.text("order.%s.key" % id, x + 6, y + 2, mini(look.wide(key, m.key, true), m.cellw - 8), look.lh(m.key), key, m.key,
-		{"bold": true, "c": look.INK if must else look.OFF if off else look.CAN if on else look.SOFT})
-	p.spot("order." + id, x, y, m.cellw, m.cellh)
+	k.sign_("sign-" + SIGNS.get(says, "use"), x + 4, y + h / 2.0 - 12, 24, Color(c, 0.6) if off else c)
+	var key: String = s.key_name("fire" if says == "fire" else id)
+	var at := x + 34
+	if key != "":
+		var kw: float = k.wide(key, k.px(18.0, h), {"bold": true}) + 7
+		k.text("order.%s.key" % id, at, y, kw, h, key, 18.0, {"bold": true, "c": look.OFF if off else look.CAN})
+		at += kw
+	var said: String = look.say("orders.%s.name" % says)
+	var ww := minf(k.wide(said, k.px(18.0, h), {"bold": on or must}) + 3, x + w - at - 4)
+	k.text("order.%s.word" % id, at, y, ww, h, said, 18.0, {"bold": on or must, "c": c})
+	if on or must:
+		k.stroke(at, y + h - 5, ww, look.RED_LINE if must else look.RING_LIT, 2.6)
+	k.spot("order." + id, x - 2, y, w - 2, h)

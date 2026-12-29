@@ -10,6 +10,8 @@ import json
 import math
 import os
 
+import posts
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 P, H = 3.142, 1.571
 SIZE = [-300, -244, 400, 90]
@@ -165,7 +167,7 @@ course = [
 
 WEST = dict(clothes="soldier")
 scene = dict(
-    id="day_before", name="The day before", size=SIZE, light=dict(hour=18.5, dark=0.4, night=True), lights=lights, kit=["torch"],
+    id="day_before", name="The day before", size=SIZE, light=dict(hour=18.5, dark=0.4, night=True), lights=lights, kit=["torch"], their_car="patrol",
     start=[[-283, -195.2, -H], [-285, -195.2, -H], [-283, -193.8, -H], [-285, -193.8, -H]],
     ground=[dict(kind="grass", rect=[SIZE[0], SIZE[1], SIZE[2] - SIZE[0], SIZE[3] - SIZE[1]]), dict(kind="yard", rect=[-66, -240, 46, 32]), dict(kind="pavement", rect=[203, -34, 82, 74])]
     + [dict(kind="pavement", rect=strip(a, b, 7)) for a, b, _ in ways[1:]] + [dict(kind="road", rect=strip(a, b, 3.6)) for a, b, _ in ways],
@@ -186,6 +188,8 @@ scene = dict(
                         # somebody stands where the road to Echo begins, so that the end isn't an empty road
                         echo_1=dict(at=[375.4, 75.5], side="west", facing=-H, look=WEST), echo_2=dict(at=[384.8, 76.2], side="west", facing=-H, look=WEST))),
     course=course)
+posts.put(scene, posts.op_north())
+posts.put(scene, posts.road([[-300, -200], [-140, -200]], power=8.6))
 
 
 def dump(o, ind=0):
@@ -197,5 +201,6 @@ def dump(o, ind=0):
     return json.dumps(o, ensure_ascii=False)
 
 
-with open(os.path.join(HERE, "..", "dead_ground", "data", "scenes", "day_before.json"), "w", encoding="utf-8") as f:
-    f.write(dump(scene) + "\n")
+if __name__ == "__main__":         # make_first_night.py takes the scene from here, too
+    with open(os.path.join(HERE, "..", "dead_ground", "data", "scenes", "day_before.json"), "w", encoding="utf-8") as f:
+        f.write(dump(scene) + "\n")

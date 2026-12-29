@@ -34,8 +34,12 @@ func _close(all: Array) -> void:
 
 
 func _next(id: String, kept: Dictionary, seed_: int, players := 1) -> Array:
-	var all: Array = kit.scene_with_all(id, players, seed_, kept.get("crew", {}))
+	if kept.is_empty():
+		return kit.scene_with_all(id, players, seed_)
+	var all: Array = kit.scene_with_all(id, players, seed_, kept.get("crew", {}), {"important": false})
 	kit.lib.of("rules/onward").bring(all[0], kept)
+	all[0].scene.important = kit.lib.json("data/scenes/" + id).get("important", false)
+	kit.lib.of("rules/important").begins(all[0], kept)
 	return all
 
 
@@ -54,12 +58,13 @@ func _try_what_goes_along() -> void:
 	var all := _next("echo_home", {}, 1)
 	var w = all[0]
 	var h: Dictionary = w.s.heroes.p1
-	w.things.give(w, h, "pistol", 1, 5)
+	kit.ok("everybody begins with a pistol", h.weapon.get("id", "") == "pistol" and h.other.get("id", "") == "spade")
+	h.weapon.rounds = 5		# the pistol that everybody gets there
 	w.things.give(w, h, "dressing", 2)
 	h.health = 12.0
 	_hire(all[2])
 	kit.run(w, 0.2)
-	all[2].jobs.found(70)
+	all[2].jobs.earn(70)
 	var kept: Dictionary = kit.lib.of("rules/onward").keep(w)
 	kit.ok("plain data", JSON.parse_string(JSON.stringify(kept)) is Dictionary and kept.next == "cooper_street")
 	_close(all)
@@ -69,7 +74,7 @@ func _try_what_goes_along() -> void:
 	kit.ok("the pistol with its rounds", [h.weapon, h.other].any(func(x): return x.get("id", "") == "pistol" and x.rounds == 5))
 	kit.ok("the dressings", w.things.has(h, "dressing") >= 2)
 	kit.ok("rested a little", h.health == 70.0)
-	kit.ok("two men and 70 rubles", w.view("p1").me.men.size() == 2 and w.view("p1").me.rubles == 70)
+	kit.ok("two men and 70 rubles", w.view("p1").me.men.size() == 2 and w.view("p1").me.money.rub == 70)
 	h.health = 3.0
 	w.safe.back(w)
 	kit.run(w, 0.1)
@@ -83,7 +88,7 @@ func _try_what_goes_along() -> void:
 
 
 func _hire(crew) -> void:
-	crew.jobs.found(500 * MEN.size())
+	crew.jobs.earn(500 * MEN.size())
 	var players: Array = crew._w.s.heroes.keys()
 	for i in MEN.size():
 		crew.hiring.pick("p1", MEN[i], true)
@@ -124,7 +129,7 @@ func _play() -> void:
 			men.append_array(w.view(p).me.get("men", []))
 		if tell:
 			print("%s: %s after %.1f min, at %s, down %s, back %d, %s, men %s, %d s to work out" % [id, w.over.get("how", "stuck"), w.time / 60.0, h.at.round(), w.count.down.values(), w.count.back,
-				w.view("p1").me.get("rubles", 0), men.map(func(m): return "%s %s %d, %d m away" % [m.id, m.get("is"), m.health, all[2].world.at(m.id).distance_to(h.at)] if all[2] != null else m.id), (Time.get_ticks_msec() - began) / 1000])
+				w.view("p1").me.money.rub, men.map(func(m): return "%s %s %d, %d m away" % [m.id, m.get("is"), m.health, all[2].world.at(m.id).distance_to(h.at)] if all[2] != null else m.id), (Time.get_ticks_msec() - began) / 1000])
 		kit.ok(id + " to its end", w.over.get("how", "") == "through")
 		if w.over.get("how", "") != "through":
 			_close(all)

@@ -66,8 +66,9 @@ static func _leave(w, h: Dictionary) -> void:
 				o[n] = {}
 	# what the others can't go on without stays with them
 	if h.state != "dead":
-		for n in h.bag.size():
-			if _is_shared(w, h.bag[n].get("thing", "")):
+		var all: Array = h.bag + h.pack.get("holds", [])
+		for n in all.size():
+			if _is_shared(w, all[n].get("thing", "")):
 				w.things.drop(w, h, n)
 		for n in ["weapon", "other"]:
 			if _is_shared(w, h[n].get("id", "")):
@@ -110,6 +111,7 @@ static func _enter(w, player: Dictionary) -> void:
 	else:
 		w.hero.add(w, player, [at.x, at.y, 0.0])
 		h = w.s.heroes[player.id]
+		w.lib.of("rules/important").comes(w, h)
 	h.rest = 2.0
 	w._news[h.id] = []
 	for n in ["down", "ups"]:

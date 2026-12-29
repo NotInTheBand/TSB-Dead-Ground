@@ -4,6 +4,7 @@ extends RefCounted
 var lib = load("res://dead_ground/lib.gd").new()
 var good := 0
 var bad := 0
+var by_turns := false       # how bodies made here find ways, as in body_yard/ground.gd
 
 
 func ok(what: String, yes: bool) -> void:
@@ -26,13 +27,14 @@ func street() -> Dictionary:
 ## A flat field, 60 by 60, without anybody. `more` adds walls, doors, spots and so on.
 func field(more := {}) -> Dictionary:
 	var s := {"id": "field", "name": "Field", "size": [-30, -30, 30, 30], "light": {"hour": 17.5, "dark": 0.0}, "start": [[0, 0, 0], [0, 3, 0], [0, 6, 0], [0, 9, 0]],
-		"ground": [], "walls": [], "windows": [], "buildings": [], "doors": [], "props": [], "spots": [], "infected": [], "people": [], "cars": [], "places": {}, "tide": {"budget": 0}, "course": []}
+		"ground": [], "walls": [], "windows": [], "buildings": [], "doors": [], "props": [], "spots": [], "infected": [], "people": [], "cars": [], "places": {}, "tide": {"budget": 0}, "course": [], "pack": ""}
 	s.merge(more, true)
 	return s
 
 
 func world(scene: Dictionary, roles := ["driver"], seed_ := 1):
 	var body = lib.of("body_yard/ground").new()
+	body.by_turns = by_turns
 	body.setup(scene)
 	var players := []
 	for i in roles.size():
@@ -48,6 +50,7 @@ func scene_with_all(id: String, players := 1, seed_ := 1, kept := {}, change := 
 	scene.merge(change, true)
 	var body = lib.of("body_yard/ground").new()
 	body.wheels = lib.of("body_yard/wheels")
+	body.by_turns = by_turns
 	body.setup(scene)
 	var all := []
 	for i in players:
@@ -59,6 +62,7 @@ func scene_with_all(id: String, players := 1, seed_ := 1, kept := {}, change := 
 	for name in ["defence", "tied"]:
 		if guests.has(name):
 			out.append(guests[name])
+	lib.of("rules/important").begins(w, {})
 	return out
 
 

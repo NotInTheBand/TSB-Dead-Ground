@@ -7,7 +7,7 @@ extends RefCounted
 ##   click(id, more)        a left click on one of one's own, "" for empty ground. `more`: Shift
 ##   box(ids, more)         a box drawn with the left button
 ##   double(id)             a double left click on one of them: follow
-##   back()                 Space: follow whoever is chosen, or one's own person, who is chosen then
+##   back()                 F1: follow whoever is chosen, or one's own person, who is chosen then
 ##   freed()                the player moved the camera: WASD, arrows, the edge, a click on the small map
 ##   order(wish)            the wish with `who`, or {} if nobody is chosen. Then let the own rings blink
 ##   looks()                whether the gaze follows the pointer

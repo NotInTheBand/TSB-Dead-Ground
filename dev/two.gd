@@ -135,6 +135,6 @@ func _try() -> void:
 ## They stand back to back, one walks away behind the other and speaks, and turns up again.
 func _steps(me: Array) -> Array:
 	if host:
-		return [[0.5, [{"do": "look", "at": [me[0], me[1] - 20.0], "keep": true}]], [7.0, [{"do": "say", "text": "Do you see anything?"}]], [12.0, [{"do": "look", "at": [me[0], me[1] + 20.0], "keep": true}]]]
-	return [[0.5, [{"do": "look", "at": [me[0], me[1] + 20.0], "keep": true}]], [2.5, [{"do": "go", "at": [me[0] + 2.0, me[1] + 6.0]}]], [9.5, [{"do": "say", "text": "Only snow."}]],
+		return [[0.5, [{"do": "look", "at": [me[0], me[1] - 20.0], "keep": true}]], [9.0, [{"do": "say", "text": "Do you see anything?"}]], [12.0, [{"do": "look", "at": [me[0], me[1] + 20.0], "keep": true}]]]
+	return [[0.5, [{"do": "look", "at": [me[0], me[1] + 20.0], "keep": true}]], [2.5, [{"do": "go", "at": [me[0] + 2.0, me[1] + 11.0]}, {"do": "look", "at": [me[0], me[1] + 20.0], "keep": true}]], [9.5, [{"do": "say", "text": "Only snow."}]],
 		[15.0, [{"do": "go", "at": [me[0] + 3.0, me[1] + 4.5]}, {"do": "look", "at": [me[0], me[1] - 20.0], "keep": true}]]]

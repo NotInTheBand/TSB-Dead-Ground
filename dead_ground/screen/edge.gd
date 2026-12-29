@@ -6,10 +6,15 @@ extends RefCounted
 
 const FREE := 4             # pixels to the edge and to other plates
 
+const STAYS := 1.6         # seconds a name stays beside one before it goes to another
+
 var s
 var p                       # somebody of one's own
 var g                       # the goal
 var alarm := {}             # {"id", "is", "left"}, the tests read it
+var beside                  # in a crowd: the name of whoever is worst off, beside them and never over them
+var _whom := ["", 0.0]      # who that is, and since when
+var _last_beside := []
 var _last := []
 var _last_goal := []
 var _goal := Vector2.INF
@@ -19,12 +24,15 @@ var _goal_word := ""
 func setup(screen) -> void:
 	s = screen
 	g = s.new_sheet()
+	beside = s.new_sheet()
+	beside.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p = s.new_sheet()
 	p.pressed.connect(func(id: String, button: int) -> void:
 		if button == MOUSE_BUTTON_LEFT:
 			s.press_own(id, Input.is_key_pressed(KEY_SHIFT)))
 	g.pressed.connect(func(_id: String, button: int) -> void:
 		if button == MOUSE_BUTTON_RIGHT and _goal.is_finite():
+			s.to_goal = true		# all the way, also when it moves on from bend to bend
 			s.wish({"do": "go", "at": [snappedf(_goal.x, 0.01), snappedf(_goal.y, 0.01)]})
 		elif button == MOUSE_BUTTON_LEFT:
 			s.talk.show_goals()
@@ -56,6 +64,7 @@ func frame(camera: Camera3D, low: float, offset: Vector2, way) -> void:
 func _worst(camera: Camera3D, low: float, offset: Vector2) -> void:
 	var look = s.look
 	var best := {}
+	var here := {}
 	for one in s.own.people():
 		var is_: String = s.own.state_of(one)
 		var at: Vector2 = look.place(one.get("at"))
@@ -63,12 +72,15 @@ func _worst(camera: Camera3D, low: float, offset: Vector2) -> void:
 			continue
 		at += offset
 		var there := Vector3(at.x, low + 0.6, at.y)
-		if not camera.is_position_behind(there) and Rect2(0, 0, s.look.m.w, s.top).has_point(camera.unproject_position(there)):
-			continue
 		var left: float = look.num(one, "left", 999.0) if is_ == "down" else 1000.0
+		if not camera.is_position_behind(there) and Rect2(0, 0, s.look.m.w, s.top).has_point(camera.unproject_position(there)):
+			if look.text(one, "id") != s.my_id():		# the bar says that
+				here[look.text(one, "id")] = {"left": left, "is": is_, "at": camera.unproject_position(there), "name": look.tame(one.get("name"), 40)}
+			continue
 		if best.is_empty() or left < best.left:
 			best = {"id": look.text(one, "id"), "is": is_, "left": left, "at": at, "name": look.say("own.you") if look.text(one, "id") == s.my_id() else look.tame(one.get("name"), 40)}
 	alarm = best
+	_name(here)
 	if best.is_empty():
 		p.close()
 		_last = []
@@ -103,8 +115,43 @@ func _worst(camera: Camera3D, low: float, offset: Vector2) -> void:
 	p.done()
 
 
+## In a crowd with names over everybody they would hide the very people. So there is one, and it stays a moment.
+func _name(here: Dictionary) -> void:
+	if not s.many.is_crowd() or here.is_empty() or s.table() != null:
+		beside.close()
+		_whom = ["", 0.0]
+		_last_beside = []
+		return
+	if not here.has(_whom[0]) or s.real - _whom[1] > STAYS or s.real < _whom[1]:
+		var worst: String = here.keys().reduce(func(a, b): return b if here[b].left < here[a].left else a)
+		if worst != _whom[0] or s.real < _whom[1]:
+			_whom = [worst, s.real]
+	var one: Dictionary = here[_whom[0]]
+	var look = s.look
+	var m: Dictionary = look.m
+	var word: String = look.say("own." + one.is) + (" " + look.clock(one.left) if one.is == "down" else "")
+	var w: int = m.sign + 18 + maxi(look.wide(one.name, m.small, true), look.wide(word, m.small, true))
+	var lh: int = look.lh(m.small)
+	var size := Vector2(w, 2 * lh + 6)
+	var at: Vector2 = one.at + Vector2(size.y * 0.9, -size.y * 0.5)
+	if at.x + size.x > m.w - FREE:
+		at.x = one.at.x - size.y * 0.9 - size.x
+	at = at.clamp(Vector2(FREE, FREE), Vector2(m.w - FREE, s.top - FREE) - size).round()
+	var now := [_whom[0], word, one.name, size]
+	if now == _last_beside and beside.visible:
+		beside.move_to(at)
+		return
+	_last_beside = now
+	beside.begin(Rect2(at, size))
+	beside.plate(at.x, at.y, size.x, size.y, look.CARD, look.DOWN, {"line": 1})
+	beside.icon("sign-down" if one.is == "down" else "sign-hands", at.x + 5, at.y + roundi((size.y - m.sign) / 2.0), m.sign, look.DOWN)
+	beside.text("beside.name", at.x + m.sign + 11, at.y + 3, w - m.sign - 13, lh, one.name, m.small, {"bold": true})
+	beside.text("beside.word", at.x + m.sign + 11, at.y + 3 + lh, w - m.sign - 13, lh, word, m.small, {"bold": true, "c": look.DOWN})
+	beside.done()
+
+
 func _far_goal(way, offset: Vector2) -> void:
-	if way == null or way.spot == Vector2.INF or not way.outside or way.goal.is_empty():
+	if way == null or way.spot == Vector2.INF or not way.outside or way.goal.is_empty() or s.table() != null:		# too little of the street is left, and it would lie on the papers
 		g.close()
 		_last_goal = []
 		_goal = Vector2.INF
@@ -112,7 +159,7 @@ func _far_goal(way, offset: Vector2) -> void:
 	var look = s.look
 	var m: Dictionary = look.m
 	_goal = way.goal.at - offset
-	var far := "%d m" % roundi(way.far + way.goal.get("on", 0.0))
+	var far := "%d m" % s.talk.rounded(way.far + way.goal.get("on", 0.0))
 	var wide: int = look.wide(far, m.small, true)
 	var side := _side(way.toward)
 	var r := _place(way.toward, Vector2(m.sign + 8 + wide + 20, m.goal), [Rect2(p.solid[0])] if p.visible and not p.solid.is_empty() else [])
@@ -153,7 +200,7 @@ func _place(to: Vector2, size: Vector2, also: Array) -> Rect2:
 		var at := from + along * 8.0 * ceilf(i / 2.0) * (1.0 if i % 2 == 0 else -1.0)
 		at = at.clamp(room.position, room.end - size)
 		var r := Rect2(at.round(), size)
-		if not keep.any(func(k: Rect2) -> bool: return k.grow(FREE).intersects(r)):
+		if not keep.any(func(k: Rect2) -> bool: return k.has_area() and k.grow(FREE).intersects(r)):
 			return r
 	return Rect2(from.round(), size)
 

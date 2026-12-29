@@ -11,6 +11,8 @@
   "truck": {"label": "Lorry", "long": 7.2, "wide": 2.35, "seats": 3, "speed": 9, "start": 4.0, "bow": 8.0, "pull": 9, "paints": ["#5b6650", "#7a6a4e"]},
   "bus": {"label": "Town bus", "long": 9.6, "wide": 2.4, "seats": 24, "speed": 9, "start": 4.0, "bow": 9.0, "pull": 12, "paints": ["#dfe3e6"]}
  },
+ "trips": {"note": "long drives (rules/trips.gd). near: metres from a player at which one is a real car, away: at which it is a line in a list again. share: of their speed, on average. stranded: so many that never arrived stand on the land at most, aside: metres beside the middle of their lane",
+  "near": 170, "away": 240, "share": 0.7, "stranded": 8, "aside": 0.8},
  "mix": {"small_car": 0.5, "estate": 0.26, "van": 0.14, "truck": 0.1},
  "moods": [
   {"speed": 1.0, "brake": 5.0, "gap": 1.8, "time": 1.1, "patience": 6, "round": 9},

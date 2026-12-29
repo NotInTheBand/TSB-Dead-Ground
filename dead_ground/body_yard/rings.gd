@@ -1,25 +1,42 @@
 extends Node3D
-## Rings on the ground under one's own people: a thin pale one for each, a strong one under whoever is chosen, with a point
-## where they look. Every light part lies on a wider dark one, so that it can be read on snow, in shade and at night.
-##   show_own(ids, chosen)   blink()   frame(dt, figures, me, facing)
+## Rings on the ground under one's own people: a quiet pale one for each, a clear one under whoever is chosen, with a tip
+## where they look. Under every infected in sight lies a faint warm one. All of them are soft (halo.gdshader): the user
+## found hard lines too bold (29 December 2026).
+##   show_own(ids, chosen)   blink()   frame(dt, figures, me, facing)   foes(figures, view)
 
 const CHOSEN := Color("#7cc0ff")
 const REST := Color("#dfe6ea")
 const CALLS := Color("#ffd257")		# "choose one of us first"
-const DARK := Color("#05080b")
 const CALM := ["stand", "lying"]		# as rules/infected.gd shows them
+const FOE_CALM := Color("#d8896c")
+const FOE_AWAKE := Color("#ff6a4a")
+const THROUGH := 0.34			# how strong somebody shines through a wall
 const BLINKS := 0.9			# seconds
+const HOW := {				# what the shader gets for each
+	"rest": {"strength": 0.55, "round_at": 0.62, "soft": 0.05, "point": 0.0, "within": 0.0, "dark": 0.25},
+	"chosen": {"strength": 0.88, "round_at": 0.66, "soft": 0.047, "point": 0.26, "within": 0.08, "dark": 0.4, "through": 0.26},
+	"foe_calm": {"strength": 0.3, "round_at": 0.5, "soft": 0.1, "within": 0.3, "dark": 0.15},
+	"foe_awake": {"strength": 0.55, "round_at": 0.52, "soft": 0.11, "within": 0.4, "dark": 0.2}}
 
 var own: Array = []
 var chosen: Array = []
+var lib						# only to find our shaders; set before the first picture
 
-var _all := {}				# id: {node, dark, light, point, paint}
+var _all := {}				# id: {node, paint, how}
 var _blink := 0.0
-var _meshes := {}
-var _foes := []
-var _foe_dark := _colour(Color(DARK, 0.75), 0)
-var _foe_calm := _colour(Color("#d8896c", 0.85), 1)
-var _foe_awake := _colour(Color("#ff5a3c"), 1)
+var quick := true:			# false: the old way, for whoever compares
+	set(v):
+		if v != quick:			# the two keep different things of each
+			for r in _foes.values():
+				r.node.queue_free()
+			_foes = {}
+			for n in _settled:
+				n.visible = false
+		quick = v
+var _time := 0				# pictures
+var _settled := []			# two drawing orders: for all who only stand, and for all who come
+var _foes := {}				# id: {node, paint, much, awake}
+static var _box: BoxMesh
 
 
 func show_own(ids: Array, picked: Array) -> void:
@@ -33,7 +50,9 @@ func blink() -> void:
 	_blink = BLINKS
 
 
-func frame(dt: float, figures: Dictionary, me: String, facing: float) -> void:
+## Gives {id: colour} for those who shine through walls (`behind` in figure.gd): everybody led by this player, nobody else.
+func frame(dt: float, figures: Dictionary, me: String, facing: float) -> Dictionary:
+	var out := {}
 	_blink = maxf(0.0, _blink - dt)
 	for id in _all.keys():
 		if not id in own or not figures.has(id):
@@ -43,109 +62,163 @@ func frame(dt: float, figures: Dictionary, me: String, facing: float) -> void:
 		if not figures.has(id):
 			continue
 		if not _all.has(id):
-			_all[id] = _make()
+			_all[id] = _make(1)
 		var r: Dictionary = _all[id]
 		var f: Dictionary = figures[id]
 		var is_chosen: bool = id in chosen
 		var calls := _blink > 0.0 and fmod(_blink, 0.45) > 0.16
 		r.node.visible = f.live and f.state != "dead" and (_blink <= 0.0 or calls or is_chosen)
-		var p: Vector3 = f.fig.position
-		r.node.position = Vector3(p.x, p.y + 0.14, p.z)
+		r.node.position = f.fig.position
 		r.node.rotation.y = -(facing if id == me else float(f.fb))
-		var strong := is_chosen or calls
-		r.thin.visible = not strong
-		r.thick.visible = strong
-		r.paint.albedo_color = CALLS if calls else CHOSEN if is_chosen else REST
-		r.paint.albedo_color.a = 1.0 if strong else 0.8
+		_as(r, "chosen" if is_chosen or calls else "rest")
+		r.paint.set_shader_parameter("tint", CALLS if calls else CHOSEN if is_chosen else REST)
+		if f.live and f.state != "dead":
+			out[id] = Color(CHOSEN, THROUGH) if is_chosen else Color(REST, THROUGH * 0.7)
+	return out
 
 
-## Under every infected in sight, so that nobody takes them for a bush from above: thin while they stand, strong once they come.
-## Whoever may be dead or not (`doubt`) has none.
-func foes(figures: Dictionary, view: Dictionary) -> void:
-	var n := 0
+## Under every infected in sight, so that nobody takes them for a bush from above: faint while they stand, clearer once they
+## come. It comes and goes softly. Whoever may be dead or not (`doubt`) has none. Gives {id: how much, 0 to 1} for the light
+## around them, which says the same.
+func foes(dt: float, figures: Dictionary, view: Dictionary) -> Dictionary:
+	if quick:
+		return _foes_of_many(dt, figures, view)
+	var here := {}
 	for id in view.get("seen", {}):
 		var f = figures.get(id)
 		if f == null or f.kind != "infected" or not f.live or f.state == "dead" or f.doubt:
 			continue
-		if n == _foes.size():
-			var node := Node3D.new()
-			add_child(node)
-			var r := {"node": node}
-			for how in [["calm", 0.52, 0.57, 0.045], ["awake", 0.52, 0.62, 0.055]]:
-				var both := Node3D.new()
-				node.add_child(both)
-				_part(both, _ring(how[1] - how[3], how[2] + how[3], 0.0, how[3]), _foe_dark, 0.0)
-				_part(both, _ring(how[1], how[2], 0.0, 0.0), _foe_calm if how[0] == "calm" else _foe_awake, 0.006)
-				r[how[0]] = both
-			_foes.append(r)
-		var p: Vector3 = f.fig.position
-		_foes[n].node.position = Vector3(p.x, p.y + 0.13, p.z)
-		_foes[n].node.visible = true
-		var calm: bool = f.state in CALM
-		_foes[n].calm.visible = calm
-		_foes[n].awake.visible = not calm
-		n += 1
-	for i in range(n, _foes.size()):
-		_foes[i].node.visible = false
-
-
-func _make() -> Dictionary:
-	var node := Node3D.new()
-	add_child(node)
-	var paint := _colour(REST, 3)
-	var dark := _colour(Color(DARK, 0.85), 2)
-	var through := _colour(Color(CHOSEN, 0.28), 1)		# whoever is chosen is never lost behind a wall
-	through.no_depth_test = true
-	var out := {"node": node, "paint": paint}
-	for how in [["thin", 0.60, 0.65, 0.045, 0.0], ["thick", 0.62, 0.74, 0.06, 0.26]]:
-		var both := Node3D.new()
-		node.add_child(both)
-		_part(both, _ring(how[1] - how[3], how[2] + how[3], how[4], how[3]), dark, 0.0)
-		_part(both, _ring(how[1], how[2], how[4], 0.0), paint, 0.006)
-		if how[0] == "thick":
-			_part(both, _ring(how[1], how[2], how[4], 0.0), through, 0.0)
-		out[how[0]] = both
+		here[id] = true
+		if not _foes.has(id):
+			_foes[id] = _make(1)
+			_foes[id].merge({"much": 0.0, "awake": 0.0})
+		_foes[id].node.position = f.fig.position
+		_foes[id].awake = move_toward(_foes[id].awake, 0.0 if f.state in CALM else 1.0, dt * 3.0)
+	var out := {}
+	for id in _foes.keys():
+		var r: Dictionary = _foes[id]
+		r.much = move_toward(r.much, 1.0 if here.has(id) else 0.0, dt * 4.0)
+		if r.much <= 0.0 and not here.has(id):
+			r.node.queue_free()
+			_foes.erase(id)
+			continue
+		_tell(r)
+		if here.has(id):
+			out[id] = r.much * (0.5 + 0.5 * r.awake)
 	return out
 
 
-func _colour(c: Color, order: int) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_color = c
-	m.render_priority = order
-	return m
+func _tell(r: Dictionary) -> void:
+	for k in HOW.foe_calm:
+		r.paint.set_shader_parameter(k, lerpf(HOW.foe_calm[k], HOW.foe_awake[k], r.awake) * (r.much if k == "strength" else 1.0))
+	r.paint.set_shader_parameter("tint", FOE_CALM.lerp(FOE_AWAKE, r.awake))
 
 
-func _part(into: Node3D, mesh: Mesh, paint: Material, up: float) -> void:
+## The same, but most of them only move.
+func _foes_of_many(dt: float, figures: Dictionary, view: Dictionary) -> Dictionary:
+	_time += 1
+	var out := {}
+	var at := [PackedFloat32Array(), PackedFloat32Array()]
+	for id in view.get("seen", {}):
+		var f = figures.get(id)
+		if f == null or f.kind != "infected" or not f.live or f.doubt:
+			continue
+		var state: String = f.state
+		if state == "dead":
+			continue
+		var r = _foes.get(id)
+		if r == null:
+			r = _make(1)
+			r.merge({"much": 0.0, "awake": 0.0, "told": Vector2(-1, -1), "with": -1, "spot": Vector3.ZERO})
+			_foes[id] = r
+		r.time = _time
+		var spot: Vector3 = f.fig.position
+		var awake: float = r.awake
+		var to := 0.0 if state in CALM else 1.0
+		if awake != to:
+			awake = move_toward(awake, to, dt * 3.0)
+			r.awake = awake
+		var much: float = r.much
+		if much != 1.0:
+			much = move_toward(much, 1.0, dt * 4.0)
+			r.much = much
+		if r.told != Vector2(much, awake):
+			_paint_foe(r)
+		if r.with >= 0:			# drawn with all the others of its kind, in one order
+			at[r.with].append_array([1.0, 0.0, 0.0, spot.x, 0.0, 1.0, 0.0, spot.y, 0.0, 0.0, 1.0, spot.z])
+			r.spot = spot
+		else:
+			r.node.position = spot
+		out[id] = much * (0.5 + 0.5 * awake)
+	if out.size() < _foes.size():
+		for id in _foes.keys():
+			var r: Dictionary = _foes[id]
+			if r.time == _time:
+				continue
+			r.much = move_toward(r.much, 0.0, dt * 4.0)
+			if r.much <= 0.0:
+				r.node.queue_free()
+				_foes.erase(id)
+			else:
+				_paint_foe(r)
+	for i in _settled.size():
+		var m: MultiMesh = _settled[i].multimesh
+		var count: int = at[i].size() / 12
+		_settled[i].visible = count > 0
+		if count > 0:
+			if m.instance_count != count:
+				m.instance_count = count
+			m.buffer = at[i]
+	return out
+
+
+## Whoever is at one of both ends gets the common paint.
+func _paint_foe(r: Dictionary) -> void:
+	var now := Vector2(r.much, r.awake)
+	r.told = now
+	if now != Vector2(1, 0) and now != Vector2(1, 1):
+		if r.with >= 0:
+			r.with = -1
+			r.node.position = r.spot
+			r.node.visible = true
+		_tell(r)
+		return
+	if _settled.is_empty():
+		for how in [HOW.foe_calm, HOW.foe_awake]:
+			var paint: ShaderMaterial = lib.of("body_yard/shaders").paint("halo")
+			paint.render_priority = 1
+			for k in how:
+				paint.set_shader_parameter(k, how[k])
+			paint.set_shader_parameter("tint", FOE_CALM if _settled.is_empty() else FOE_AWAKE)
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = MultiMesh.new()
+			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			n.multimesh.mesh = _box
+			n.material_override = paint
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(n)
+			_settled.append(n)
+	r.with = int(now.y)
+	r.node.visible = false
+
+
+func _make(order: int) -> Dictionary:
+	if _box == null:
+		_box = BoxMesh.new()
+		_box.size = Vector3(2.4, 0.84, 2.4)
 	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	m.material_override = paint
-	m.position.y = up
+	m.mesh = _box
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	into.add_child(m)
+	var paint: ShaderMaterial = lib.of("body_yard/shaders").paint("halo")
+	paint.render_priority = order
+	m.material_override = paint
+	add_child(m)
+	return {"node": m, "paint": paint, "how": ""}
 
 
-## A flat ring from `a` to `b` metres, with a point toward x that is `point` metres long. `rim`: how much wider the dark one is.
-func _ring(a: float, b: float, point: float, rim: float) -> Mesh:
-	var key := [a, b, point]
-	if _meshes.has(key):
-		return _meshes[key]
-	var at := PackedVector3Array()
-	for i in 48:
-		var u := Vector2.from_angle(TAU * i / 48.0)
-		var v := Vector2.from_angle(TAU * (i + 1) / 48.0)
-		for q in [u * a, u * b, v * b, u * a, v * b, v * a]:
-			at.append(Vector3(q.x, 0, q.y))
-	if point > 0.0:
-		var low := b - 0.01
-		for q in [Vector2(low, -0.17 - rim * 1.4), Vector2(low + point + rim * 1.2, 0), Vector2(low, 0.17 + rim * 1.4)]:
-			at.append(Vector3(q.x, 0, q.y))
-	var parts := []
-	parts.resize(Mesh.ARRAY_MAX)
-	parts[Mesh.ARRAY_VERTEX] = at
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, parts)
-	_meshes[key] = m
-	return m
+func _as(r: Dictionary, how: String) -> void:
+	if r.how == how:
+		return
+	r.how = how
+	for k in ["strength", "round_at", "soft", "point", "within", "dark", "through"]:
+		r.paint.set_shader_parameter(k, HOW[how].get(k, 0.0))

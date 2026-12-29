@@ -45,7 +45,7 @@ func _do(player: String, how: String, target := "crew") -> bool:
 
 
 func _hire(men: Array, to := {}) -> void:
-	crew.jobs.found(500 * men.size())
+	crew.jobs.earn(500 * men.size())
 	for man in men:
 		crew.hiring.pick("p1", man, true)
 	for man in to:
@@ -69,8 +69,8 @@ func _try_soup_and_hiring() -> void:
 	kit.ok("nobody runs with it (%.1f m/s)" % w.s.heroes.p1.moved, w.s.heroes.p1.moved < 2.5 and w.view("p1").me.hands == "pot")
 	kit.ok("carries it across", _go("p1", crew.world.place("ru_tents")))
 	kit.run(w, 0.3)
-	kit.ok("paid", w.view("p1").me.get("rubles", 0) == 100 and w.view("p1").goals.any(func(g): return g.id == "job_soup" and g.done))
-	crew.jobs.found(500)
+	kit.ok("paid", w.view("p1").me.money.rub == 100 and w.view("p1").goals.any(func(g): return g.id == "job_soup" and g.done))
+	crew.jobs.earn(500)
 	kit.ok("to the counter", _go("p1", crew.world.place("counter")) and kit.until(w, 3.0, func(): return w.view("p1").me.has("counter")) < INF)
 	kit.ok("sees who is there", w.view("p1").me.counter.men.size() == 4)
 	kit.ok("chooses", w.wish("p1", {"do": "counter", "how": "pick", "target": "timur"}) == "" and w.view("p1").me.counter.draft == {"timur": "p1"})
@@ -239,12 +239,12 @@ func _try_player_is_held() -> void:
 
 func _try_pay_is_kept() -> void:
 	_start()
-	crew.jobs.found(300)
+	crew.jobs.earn(300)
 	kit.run(w, 2.0)
-	crew.jobs.found(200)
+	crew.jobs.earn(200)
 	w.safe.back(w)
 	kit.run(w, 0.1)
-	kit.ok("what was earned while all was calm is kept, not only at a stove", crew.jobs.m.rubles == 300)
+	kit.ok("what was earned while all was calm is kept, not only at a stove", w.s.heroes.p1.purse.rub == 300)
 
 
 func _try_stove_puts_it_back() -> void:
@@ -255,13 +255,13 @@ func _try_stove_puts_it_back() -> void:
 	kit.run(w, 0.1)
 	var at: Vector2 = crew.world.at("kostya")
 	crew.hurt("kostya", 200.0)
-	crew.jobs.found(300)
+	crew.jobs.earn(300)
 	kit.run(w, 70.0)
 	kit.ok("he died", crew.hired.m.kostya.is == "dead")
 	w.safe.back(w)
 	kit.run(w, 0.1)
 	kit.ok("back at the stove he lives", crew.world.is_up("kostya") and crew.hired.m.kostya.is == "up" and crew.world.at("kostya").distance_to(at) < 1.0)
-	kit.ok("and the purse is as it was", crew.jobs.m.rubles == 0)
+	kit.ok("and the purse is as it was", w.s.heroes.p1.purse.rub == 0)
 	kit.run(w, 20.0)
 	kit.ok("and he comes along again", crew.world.at("kostya").distance_to(w.s.heroes.p1.at) < 6.0)
 

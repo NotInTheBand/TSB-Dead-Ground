@@ -2,17 +2,19 @@
 
 A zombie survival mod for the Steam game Defilade, made with The Scenario Box. The user named it and asked for this repository on 28 December 2026.
 
-**State (28 December 2026): being built, not published.** In the real game (0.1.277, a separate copy) there were two automatic runs: one open field with ten infected (*Try yard*), no crash. No person has played it there. The version here is a little newer. The six scenes exist only in the Yard, and a match with others hasn't been tried in the real game. `README.md` and `docs/BODY.md` say the same: change them together. The team builds it elsewhere and brings it here in rounds. Here are the rules, six scenes, the Yard, a town of our own in plain Godot to try them in, and the part that joins them to Defilade (`dead_ground/body_defilade/`).
+**State (29 December 2026): being built, not published.** In the real game (0.1.277): an earlier *Cooper Street* played to its end by a person, a later one and an earlier *first_night* by a script in a separate copy, no crash. The joined version here hasn't run there yet, nor have the large land and a match with others. `README.md` and `docs/BODY.md` say the same: change them together. Here are the rules, the scenes, the Yard, a town of our own in plain Godot to try them in, and the part that joins them to Defilade (`dead_ground/body_defilade/`).
 
 `README.md` says what is where, `docs/BODY.md` how the parts talk to each other.
 
-GitHub (`NotInTheBand/TSB-Dead-Ground`, branch `main`) is what the public sees. Work on a branch and open a pull request.
+GitHub (`NotInTheBand/TSB-Dead-Ground`, branch `main`) is the source of truth (the user, 29 December 2026). Start each piece of work from the newest `main`, on a branch, and open a pull request.
+
+The project is open source, so everything is public unless there is a reason against it (the user, 29 December 2026). The reasons are listed below. Story plans in code and data are no reason.
 
 ## This repository is public, with its whole history
 
 Never commit any of these, or put them in an issue or pull request:
 
-- Anything from inside the game's files: code, data, models, textures, sounds, or descriptions of how it works inside. The only names from the game allowed here are those the mod itself has to call. They stand in `dead_ground/body_defilade/names.gd`.
+- Anything from inside the game's files: code, data, models, textures, sounds, or descriptions of how it works inside. The only names from the game allowed here are those the mod itself has to call. They stand in `dead_ground/body_defilade/names.gd`, and those of its sounds, which are played out of the installed game and never copied, in `sounds.gd` beside it.
 - Private code names of our other projects, private planning notes, and our made-up game for tests.
 - Pictures, models or text copied from other games or mods. Other games may give an idea, never a drawing.
 - Steam names or numbers, logs from matches, ids of threads, paths of anybody's PC, keys, and private mail addresses.
@@ -31,7 +33,7 @@ A release, a tag, a download, or a page anywhere else needs the user's yes each 
 
 ## Before every push
 
-`python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT` (about 4 minutes on 4 cores). And:
+`python3 dev/check.py` runs every test, with Godot 4.7.1 in `GODOT` (many minutes on 4 cores). And:
 
 ```
 python3 dev/clean.py --history --words <file> --game <folder with the game's scripts>

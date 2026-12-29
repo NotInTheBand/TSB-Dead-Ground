@@ -1032,12 +1032,13 @@
   }
  ],
  "counter": {
-  "offer": "{man}, {role}. 500 rubles.",
   "goes_to": "Goes to {name}",
   "hire": "Hire",
   "change": "Change",
-  "short": "{n} rubles short",
-  "purse": "Shared purse: {n} rubles"
+  "short": "{n} short",
+  "purse": "All of you have {n}",
+  "pays": "{name} pays {n}",
+  "full": "No room for one more"
  },
  "roles": {
   "zakhar": "sniper",
@@ -1065,7 +1066,7 @@
  },
  "do": {
   "ask": "Talk to {giver}",
-  "take": "{job} ({pay} rubles)",
+  "take": "{job} ({pay})",
   "work": "Go on with it",
   "work_wire": "Fasten the wire",
   "work_generator": "Put the belt on",
@@ -1079,6 +1080,7 @@
   "stop": "Stop",
   "leave": "Give it up: {job}",
   "counter": "Who can be hired",
+  "trade": "Trade with {name}",
   "raise": "Hold up the white cloth",
   "lower": "Put the cloth away",
   "speak": "Say who you are",

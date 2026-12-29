@@ -46,7 +46,7 @@ func _use(target: String, how := "", near = null) -> Dictionary:
 
 
 func _errands() -> Array:
-	var out := [_use("spade_wall"), _use("belts", "", Vector2(12.5, 7)), _use("pockets", "", Vector2(9, 7.3))]
+	var out := [_use("spade_wall"), _use("belts", "", Vector2(3.0, 11.2)), _use("pockets", "", Vector2(9, 7.3))]
 	if habit == "follower":
 		return out + [{"follow": true}]
 	var gate := [{"to": Vector2(0, 12)}, _use("yard_gate", "open"), {"to": Vector2(-4, 22)}]

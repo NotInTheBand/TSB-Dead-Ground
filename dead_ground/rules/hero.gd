@@ -14,17 +14,23 @@ static func add(w, player: Dictionary, start: Array) -> void:
 		"id": player.id, "name": str(player.get("name", "")), "role": player.get("role", "driver"),
 		"at": Vector2(start[0], start[1]), "facing": float(start[2]), "state": "up", "left": 0.0,
 		"health": 100.0, "wounds": 0, "breath": 1.0, "tired": false, "stance": "walk", "traits": role.traits.duplicate(),
-		"weapon": {}, "other": {}, "bag": [], "overshoes": false, "torch": false, "bandaged": false,
-		"look": null, "want": {}, "doing": {}, "choice": {}, "cool": 0.0, "aim": 0.0, "reload": 0.0, "moved": 0.0, "held": [], "free": 0.0,
+		"weapon": {}, "other": {}, "bag": [], "purse": w.purse.fresh(), "book": false, "pack": {}, "vest": {}, "boot": "", "trade": {}, "outfitted": false, "overshoes": false, "torch": false, "bandaged": false,
+		"look": null, "kept": false, "holds_fire": false, "glance": {}, "turned": false, "want": {}, "doing": {}, "choice": {}, "cool": 0.0, "aim": 0.0, "reload": 0.0, "moved": 0.0, "held": [], "free": 0.0,
 		"struggled": 0.0, "rest": 0.0, "scope": false, "set": {}, "drags": "", "called": 0.0,
-		"calm": 0.0, "unseen": 0.0, "strike": null, "begun": "", "begun_share": 0.0,
+		"calm": 0.0, "quiet_for": 0.0, "unseen": 0.0, "strike": null, "begun": "", "begun_share": 0.0,
 		"step": 0.0, "from": Vector2(start[0], start[1]), "seen": {}, "by": {}, "spots": {}, "things": {}, "doors": {}, "heard": {}, "tracks": {}, "told": {}, "mode": "walk"}
 	for i in int(w.numbers.bag.places):
 		h.bag.append({})
 	w.s.heroes[h.id] = h
 	w.body.put(h.id, "hero", h.at, h.facing, {"role": h.role})
 	for t in role.get("starts", []) + (role.get("alone", []) if w.players.size() == 1 else []) + w.scene.get("kit", []):
-		w.things.give(w, h, t, 1)
+		if t is Array:			# [thing, how many]
+			w.things.give(w, h, t[0], int(t[1]))
+		else:
+			w.things.give(w, h, t, 1)
+	var begins: String = w.scene.get("pack", w.numbers.bag.begins)
+	if begins != "" and h.pack.is_empty():
+		w.pack.put_on(w, h, begins, [])
 
 
 # ---------------------------------------------------------------- wishes
@@ -40,7 +46,7 @@ static func wish(w, h: Dictionary, what: Dictionary) -> String:
 		what.erase("who")
 		if not me:
 			return others.get("no", "Nobody hears that")
-		if what.do in ["follow", "fire", "hold_fire"]:
+		if what.do == "follow":
 			return others.get("no", "")
 		# the others are on their way. If one's own person can't do it, that is no reason to say no
 		var no := wish(w, h, what)
@@ -53,8 +59,10 @@ static func wish(w, h: Dictionary, what: Dictionary) -> String:
 	var do: String = str(what.get("do", ""))
 	match do:
 		"look":
-			var at = _place(what)
-			h.look = at
+			# `keep`: goes on looking there until the next order. Without it a hand holds the gaze, and nothing ends it but the hand
+			h.look = _place(what)
+			h.kept = h.look != null and what.get("keep", false) == true
+			h.glance = {}
 			return ""
 		"choose":
 			return w.things.choose(w, h, str(what.get("id", "")), int(what.get("n", 0)))
@@ -73,6 +81,11 @@ static func wish(w, h: Dictionary, what: Dictionary) -> String:
 			return ""
 	if h.state == "dead":
 		return "You are dead until a friend reaches a stove"
+	if do in ["fire", "hold_fire"]:			# whether they shoot without being told. Blows and orders go on
+		h.holds_fire = do == "hold_fire"
+		return ""
+	if do == "heal" and h.state != "grabbed":
+		return w.things.heal(w, h)
 	if do == "attack" and h.state == "grabbed":
 		return w.fight.struggle(w, h)
 	if h.state == "grabbed":
@@ -102,12 +115,16 @@ static func wish(w, h: Dictionary, what: Dictionary) -> String:
 			h.drags = ""
 		"attack":
 			if what.has("target") and h.want.get("kind", "") == "attack" and h.want.get("target", "") == what.target:
+				h.want.run = h.want.get("run", false) or what.get("run", false) == true		# the second click of two
 				return ""
 			_drop_all(w, h)
 			if what.has("target"):
-				if not h.seen.has(what.target) or not w.s.infected.has(what.target):
+				for g in w.guests:
+					if g.has_method("wake"):
+						g.wake(what.target)      # one of a crowd gets a body before anybody shoots at it
+				if not h.seen.has(what.target) or w.fight.foe(w, what.target) == null:
 					return "You don't see that"
-				h.want = {"kind": "attack", "target": what.target}
+				h.want = {"kind": "attack", "target": what.target, "run": what.get("run", false) == true}
 			else:
 				var at = _place(what)
 				if at == null:
@@ -130,6 +147,16 @@ static func wish(w, h: Dictionary, what: Dictionary) -> String:
 			return w.things.pocket(w, h, what)
 		"drop":
 			return w.things.drop(w, h, int(what.get("n", -1)))
+		"pack":
+			return w.pack.wish(w, h, what)
+		"vest":
+			return w.vest.wish(w, h, what)
+		"boot":
+			return w.boots.wish(w, h, what)
+		"trade":
+			return w.trade.wish(w, h, what)
+		"purse":
+			h.book = str(what.get("how", "")) == "open"		# the last changes are only sent while somebody reads them
 		"swap":
 			if h.other.is_empty():
 				return "Nothing else in your hands"
@@ -177,6 +204,9 @@ static func _drop_all(w, h: Dictionary) -> void:
 	h.doing = {}
 	h.scope = false
 	h.aim = 0.0
+	if h.get("kept", false):
+		h.look = null
+		h.kept = false
 	if not h.choice.is_empty() and h.choice.get("goes", true):
 		h.choice = {}
 
@@ -237,6 +267,12 @@ static func tick(w, h: Dictionary, dt: float) -> void:
 		w.act(h.id, h.mode if moving > 0.15 else "stand")
 
 
+## The first bit of the way, without waiting for the next step. Everything else about a wish belongs into `tick`.
+static func set_off(w, h: Dictionary) -> void:
+	if h.state == "up" and h.get("car", "") == "" and h.doing.is_empty() and h.want.get("kind", "") == "go":
+		_follow(w, h, 0.0)
+
+
 static func _follow(w, h: Dictionary, dt: float) -> void:
 	var want: Dictionary = h.want
 	match want.kind:
@@ -246,7 +282,7 @@ static func _follow(w, h: Dictionary, dt: float) -> void:
 				var far: float = h.at.distance_to(want.at)
 				if far > 1.5 and lv(w, "fights") and w.things.open_on_the_way(w, h, want):
 					return
-				if far > 4.0:
+				if far > 2.0:
 					w.tell(h.id, {"kind": "no", "text": "You can't get there"})
 		"use":
 			var no: String = w.things.why_not(w, h, want.target, want.how, true)
@@ -260,6 +296,9 @@ static func _follow(w, h: Dictionary, dt: float) -> void:
 				w.body.stop(h.id)
 				h.want = {}
 				w.things.begin(w, h, want.target, want.how)
+				if want.has("then") and not h.doing.is_empty():
+					h.doing.then = want.then
+					h.doing.then_run = want.get("run", false)
 			elif not walk_to(w, h, want.stand, want.get("run", false) == true):
 				if want.get("came", false):
 					w.tell(h.id, {"kind": "no", "text": "You can't get there"})
@@ -298,7 +337,17 @@ static func _speed(w, h: Dictionary, at: Vector2, run: bool) -> float:
 		var off := absf(angle_difference(h.facing, way.angle())) if way.length() > 0.02 else 0.0
 		speed *= lv(w, "backwards") if off > 2.0 else (lv(w, "sideways") if off > 1.1 else 1.0)
 	h.before = h.at
+	if h.mode == "run" and is_laden(h):
+		speed *= lv(w, "laden")
+	if h.mode == "run" and not h.get("vest", {}).is_empty():
+		speed *= lv(w, "vest")
 	return speed * (1.0 - n.wound_slows * h.wounds) * (n.heavy if w.things.has(h, "battery") > 0 else 1.0)
+
+
+## More than half of the backpack is full.
+static func is_laden(h: Dictionary) -> bool:
+	var holds: Array = h.get("pack", {}).get("holds", [])
+	return holds.filter(func(b): return not b.is_empty()).size() * 2 > holds.size()
 
 
 static func _face(w, h: Dictionary) -> void:
@@ -310,11 +359,43 @@ static func _face(w, h: Dictionary) -> void:
 	elif h.want.get("kind", "") == "attack" and h.want.get("face") != null:
 		to = h.want.face
 	elif h.mode == "run" and h.moved > 2.5:
-		return      # nobody runs backwards
+		pass		# nobody runs backwards
 	elif h.look != null:
 		to = h.look
-	if to != null and h.at.distance_to(to) > 0.2:
-		w.body.turn(h.id, (to - h.at).angle(), deg_to_rad(lv(w, "turn")))
+	elif not h.get("glance", {}).is_empty():
+		to = _glances(w, h)
+	if to != null:
+		if h.at.distance_to(to) > 0.2:
+			w.body.turn(h.id, (to - h.at).angle(), deg_to_rad(lv(w, "turn")))
+			h.turned = true
+	elif h.get("turned", false) and not h.want.is_empty():		# the eyes go where the feet go
+		h.turned = false
+		if w.body.has_method("look_ahead"):
+			w.body.look_ahead(h.id)
+
+
+## Something loud and close behind somebody who stands about: a short look round, unless a player holds the gaze.
+static func startle(w, h: Dictionary, at: Vector2) -> void:
+	if h.state != "up" or h.look != null or not h.want.is_empty() or not h.doing.is_empty() or h.strike != null or h.moved > 0.15 or w.time < float(h.get("glance", {}).get("again", 0.0)):
+		return
+	var far: float = h.at.distance_to(at)
+	if far > lv(w, "glance") or far < 0.3 or absf(angle_difference(h.facing, (at - h.at).angle())) < 0.8:
+		return
+	h.glance = {"at": at, "until": w.time + 1.0, "back": h.facing, "again": w.time + 4.0}
+
+
+static func _glances(w, h: Dictionary):
+	var g: Dictionary = h.glance
+	if not h.want.is_empty() or not h.doing.is_empty() or w.time > g.again:
+		h.glance = {}
+	elif w.time < g.until:
+		return g.at
+	elif w.time < g.until + 0.6:
+		if h.seen.keys().any(func(id): return w.s.infected.has(id) and w.s.infected[id].state not in ["dead", "stand"] and w.s.infected[id].at.distance_to(h.at) < 12.0):
+			g.until = 0.0		# whoever sees what it was goes on looking
+		else:
+			return h.at + Vector2.from_angle(g.back) * 5.0
+	return null
 
 
 static func _breathe(w, h: Dictionary, dt: float, moving: float) -> void:
@@ -339,7 +420,7 @@ static func _steps(w, h: Dictionary, dt: float, moving: float) -> void:
 	if h.step < n.step_every:
 		return
 	h.step = 0.0
-	var loud: float = n[h.mode] * (n.overshoes if h.overshoes else 1.0)
+	var loud: float = n[h.mode] * (n.overshoes if h.overshoes else 1.0) * (lv(w, "laden_loud") if is_laden(h) else 1.0) * (1.0 if h.vest.is_empty() else lv(w, "vest_loud"))
 	for p in w.scene.places.values():
 		if p.has("steps") and w.is_in(p, h.at):
 			loud = maxf(loud, p.steps * (1.0 if h.mode != "creep" else 0.35))

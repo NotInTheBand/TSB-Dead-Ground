@@ -17,10 +17,11 @@ something heavy to carry, and at The river soldiers no longer know whom to shoot
 "Go on" at the end of a scene leads to the next one, with everything you carry and whoever you hired.
 
 THE FIRST MINUTE
-1. Move the pointer. Your person looks there.
+1. Your person looks where they walk. Hold Alt, and they look where you point.
 2. Right click on the ground: walk. Twice: run.
 3. Right click on something with an edge and a sign, such as the spade: your person walks there and takes it.
 4. Right click on one of them: your person goes there and hits.
+5. You have a small backpack. Press B to look into it. The pistol lies on the bench by the first gate.
 The yellow sign shows the way to what you have to do next.
 
 EASY, NORMAL, HARD
@@ -32,9 +33,9 @@ Hard     Your person does only what you say. Every noise counts. If everybody is
          stove you came to.
 
 MOUSE
-Pointer            your person looks there
+Alt, held          your person looks where the pointer is
 Right click        walk, hit, shoot, search, open, take: whatever you click. Held: walk after the pointer
-Twice, or Shift    run. It is loud
+Twice, or Shift    run, also at one of them to strike. It is loud
 Left click         choose who gets your orders: your person, or somebody you hired. Your person is chosen when you start
                    Draw a box to choose several. Shift: one more, or one less. On bare ground: nobody
 Double left click  on one of them: the camera follows them
@@ -42,19 +43,21 @@ Wheel              nearer, farther
 
 CAMERA
 It follows your person until you move it. Then it stays where you leave it, whatever your person does.
-W A S D            move it. The arrow keys and a click on the small map do the same
+W A S D            move it. The arrow keys, the middle mouse button and a click on the small map do the same
 Q, E               turn it left and right
-Space              it follows whoever is chosen again. If nobody is, your person is chosen again
+F1                 your person. Again: it follows them. F2 to F4: whoever you hired
 
-OTHER KEYS (F1 shows all in the program)
-F                  hit or shoot, then click whom. While something holds you: press it again and again, to get free
+OTHER KEYS (all of them stand on the first page)
+F                  whatever is beside you: search, take, open, help up. While something holds you, again and again
+G, C, V            heal. Throw, then click where. Hold fire
+R                  then click: your person keeps looking there, also while they walk
 Tab                the other weapon
-Z                  quiet, and back: slow, and hardly anybody hears you. Your person hits nobody by itself then
-C, T, X            take or search, use, help up. A right click does the same
+Space              the time stands still, and you can look around and give orders. Only when you play alone
+Z, H               quiet: slow, and hardly anybody hears you. Stay where you are
 L                  your torch, if you have one
 N                  what only your person can do
 1 to 6             use what is in that pocket
-M, H, R            move, stay, look. M and R wait for a click on the place
+B                  your backpack, open or shut. Left click uses a thing, right click moves it over
 K                  all orders, or only those you need now
 J, Enter           call out, say something
 O, I               what to do, and how good your person is at things

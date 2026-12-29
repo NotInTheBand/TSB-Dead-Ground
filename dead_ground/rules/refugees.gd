@@ -5,6 +5,8 @@ extends RefCounted
 ##   var refugees = lib.of("rules/refugees").new()
 ##   refugees.setup(w, town)          # after town.setup, if the scene has a part "refugees". Puts itself into w.guests
 ##   "refugees": {"door", "from": [x, z], "before", "inside", "leave": [x, z] or [], "round", "round_far", "waits": seconds,
+##                "since": entry of the course from which their times count (the scene's start without it),
+##                "near": [x, z, metres]: only townspeople there want in (all without it),
 ##                "groups": [{"after": seconds, "many", "car": kind, "bitten": how many of them, "falls": seconds}]}
 ## They are townspeople (people.gd). Here is only where they want to go. All of it lies in w.s.refugees.
 
@@ -48,12 +50,15 @@ func tick(w, _dt: float) -> void:
 	if w.turn % 5 != 0:
 		return
 	var m: Dictionary = w.s.refugees
-	while m.group < d.groups.size() and w.s.clock >= float(d.groups[m.group].after):
+	var began = w.s.course.get(d.since) if d.has("since") else 0.0
+	if began == null:
+		return
+	while m.group < d.groups.size() and w.s.clock - began >= float(d.groups[m.group].after):
 		_come(d.groups[m.group])
 		m.group += 1
 	# Whoever leaves their car on the road wants in, too
 	for p in town.people.all:
-		if p.state == "up" and not m.who.has(p.id) and p.id not in d.get("not", []):
+		if p.state == "up" and not m.who.has(p.id) and p.id not in d.get("not", []) and (not d.has("near") or p.at.distance_to(_v(d.near)) < d.near[2]):
 			m.who[p.id] = {"is": "comes", "since": w.time, "says": 0.0, "to": "", "group": m.group}
 	var open: bool = w.s.doors[d.door].open or w.s.doors[d.door].broken
 	for id in m.who.keys():

@@ -1,0 +1,1111 @@
+{
+	"format": 1,
+	"version": "0.1",
+	"difficulty": {
+		"easy": {},
+		"hard": {},
+		"says": {
+			"easy": "They notice you late, and you get up again. Begin here if you are new.",
+			"normal": "They come faster and hurt more. A mistake costs you something.",
+			"hard": "Your person does only what you say, and every noise counts."
+		}
+	},
+	"title": "@first_night.title",
+	"about": "@first_night.about",
+	"minutes": 30,
+	"tried_with": [],
+	"needs": [],
+	"note": "Map 1 of Dead Ground: OP North, the drive, Ostrel and OP Echo. Houses, things, cars and people are Dead Ground's own and are measured from their place. Move a place in the editor and save, then dev/make_first_night.py --moved brings its houses, its people and the roads after it. Written by that file.",
+	"map": {
+		"code": "W3-0C7T-R0H0W2-F-3PWJI",
+		"game": "0.1.261",
+		"country": {
+			"towns": {},
+			"rivers": {},
+			"plateaus": {},
+			"hills": {},
+			"fields": {},
+			"lakes": {
+				"valley": {
+					"kind": "lake",
+					"banks": "bare",
+					"points": [
+						[
+							344,
+							-372
+						],
+						[
+							344,
+							-270
+						]
+					],
+					"width": 70
+				}
+			},
+			"woods": {
+				"north": {
+					"outline": [
+						[
+							-20,
+							-526
+						],
+						[
+							242,
+							-526
+						],
+						[
+							242,
+							-414
+						],
+						[
+							-20,
+							-414
+						]
+					],
+					"density": 60
+				},
+				"between": {
+					"outline": [
+						[
+							-62,
+							-386
+						],
+						[
+							236,
+							-386
+						],
+						[
+							236,
+							-214
+						],
+						[
+							-62,
+							-214
+						]
+					],
+					"density": 60
+				},
+				"south": {
+					"outline": [
+						[
+							-60,
+							-186
+						],
+						[
+							232,
+							-186
+						],
+						[
+							232,
+							-64
+						],
+						[
+							-60,
+							-64
+						]
+					],
+					"density": 60
+				},
+				"west": {
+					"outline": [
+						[
+							-310,
+							-384
+						],
+						[
+							-107,
+							-384
+						],
+						[
+							-107,
+							-184
+						],
+						[
+							-310,
+							-184
+						]
+					],
+					"density": 60
+				},
+				"town_west": {
+					"outline": [
+						[
+							-262,
+							-170
+						],
+						[
+							-116,
+							-170
+						],
+						[
+							-116,
+							20
+						],
+						[
+							-262,
+							20
+						]
+					],
+					"density": 60
+				},
+				"echo_north": {
+					"outline": [
+						[
+							384,
+							92
+						],
+						[
+							540,
+							92
+						],
+						[
+							540,
+							194
+						],
+						[
+							384,
+							194
+						]
+					],
+					"density": 60
+				},
+				"echo_south": {
+					"outline": [
+						[
+							384,
+							336
+						],
+						[
+							534,
+							336
+						],
+						[
+							534,
+							410
+						],
+						[
+							384,
+							410
+						]
+					],
+					"density": 60
+				},
+				"birches": {
+					"outline": [
+						[
+							-404,
+							-470
+						],
+						[
+							-368,
+							-470
+						],
+						[
+							-368,
+							-453
+						],
+						[
+							-404,
+							-453
+						]
+					],
+					"density": 60
+				},
+				"far_north": {
+					"outline": [
+						[
+							-700,
+							-700
+						],
+						[
+							700,
+							-700
+						],
+						[
+							700,
+							-550
+						],
+						[
+							-700,
+							-550
+						]
+					],
+					"density": 60
+				},
+				"far_west": {
+					"outline": [
+						[
+							-700,
+							-540
+						],
+						[
+							-438,
+							-540
+						],
+						[
+							-438,
+							700
+						],
+						[
+							-700,
+							700
+						]
+					],
+					"density": 60
+				},
+				"far_east": {
+					"outline": [
+						[
+							570,
+							-540
+						],
+						[
+							700,
+							-540
+						],
+						[
+							700,
+							700
+						],
+						[
+							570,
+							700
+						]
+					],
+					"density": 60
+				},
+				"far_south": {
+					"outline": [
+						[
+							-430,
+							440
+						],
+						[
+							560,
+							440
+						],
+						[
+							560,
+							680
+						],
+						[
+							-430,
+							680
+						]
+					],
+					"density": 60
+				}
+			},
+			"roads": {
+				"road_start_north": {
+					"points": [
+						[
+							-750.0,
+							-480
+						],
+						[
+							-410,
+							-480
+						],
+						[
+							-150,
+							-480
+						]
+					]
+				},
+				"road_north_cross": {
+					"points": [
+						[
+							-150,
+							-480
+						],
+						[
+							-150,
+							-424
+						],
+						[
+							-150,
+							-413
+						],
+						[
+							-149.557,
+							-409.635
+						],
+						[
+							-148.258,
+							-406.499
+						],
+						[
+							-146.191,
+							-403.807
+						],
+						[
+							-143.498,
+							-401.741
+						],
+						[
+							-140.363,
+							-400.442
+						],
+						[
+							-136.997,
+							-400
+						],
+						[
+							-126,
+							-400
+						],
+						[
+							226,
+							-400
+						],
+						[
+							237,
+							-400
+						],
+						[
+							240.365,
+							-399.557
+						],
+						[
+							243.501,
+							-398.258
+						],
+						[
+							246.193,
+							-396.191
+						],
+						[
+							248.259,
+							-393.498
+						],
+						[
+							249.558,
+							-390.363
+						],
+						[
+							250,
+							-386.997
+						],
+						[
+							250,
+							-376
+						],
+						[
+							250,
+							-224
+						],
+						[
+							250,
+							-213
+						],
+						[
+							249.557,
+							-209.635
+						],
+						[
+							248.258,
+							-206.499
+						],
+						[
+							246.191,
+							-203.807
+						],
+						[
+							243.498,
+							-201.741
+						],
+						[
+							240.363,
+							-200.442
+						],
+						[
+							236.997,
+							-200
+						],
+						[
+							226,
+							-200
+						],
+						[
+							-66,
+							-200
+						],
+						[
+							-77,
+							-200
+						],
+						[
+							-80.365,
+							-199.557
+						],
+						[
+							-83.501,
+							-198.258
+						],
+						[
+							-86.193,
+							-196.191
+						],
+						[
+							-88.259,
+							-193.498
+						],
+						[
+							-89.558,
+							-190.363
+						],
+						[
+							-90,
+							-186.997
+						],
+						[
+							-90,
+							-176
+						],
+						[
+							-90,
+							116
+						],
+						[
+							-90,
+							127
+						],
+						[
+							-89.557,
+							130.365
+						],
+						[
+							-88.258,
+							133.501
+						],
+						[
+							-86.191,
+							136.193
+						],
+						[
+							-83.498,
+							138.259
+						],
+						[
+							-80.363,
+							139.558
+						],
+						[
+							-76.997,
+							140
+						],
+						[
+							-66,
+							140
+						],
+						[
+							60,
+							140
+						]
+					]
+				},
+				"road_echo_echo_gate": {
+					"points": [
+						[
+							330,
+							270
+						],
+						[
+							418,
+							270
+						]
+					]
+				},
+				"road_echo_far_south": {
+					"points": [
+						[
+							330,
+							270
+						],
+						[
+							330,
+							395
+						],
+						[
+							330,
+							750.0
+						]
+					]
+				},
+				"road_cross_echo": {
+					"points": [
+						[
+							60,
+							140
+						],
+						[
+							165,
+							140
+						],
+						[
+							306,
+							140
+						],
+						[
+							317,
+							140
+						],
+						[
+							320.365,
+							140.443
+						],
+						[
+							323.501,
+							141.742
+						],
+						[
+							326.193,
+							143.809
+						],
+						[
+							328.259,
+							146.502
+						],
+						[
+							329.558,
+							149.637
+						],
+						[
+							330,
+							153.003
+						],
+						[
+							330,
+							164
+						],
+						[
+							330,
+							270
+						]
+					]
+				},
+				"road_cross_up": {
+					"points": [
+						[
+							60,
+							140
+						],
+						[
+							60,
+							-20
+						]
+					]
+				},
+				"road_cross_down": {
+					"points": [
+						[
+							60,
+							140
+						],
+						[
+							60,
+							270
+						],
+						[
+							60,
+							750.0
+						]
+					]
+				},
+				"road_north_east_end": {
+					"points": [
+						[
+							-150,
+							-480
+						],
+						[
+							-40,
+							-480
+						]
+					]
+				}
+			},
+			"starts": {
+				"west": {
+					"side": "west",
+					"at": [
+						-410,
+						-480
+					]
+				},
+				"east": {
+					"side": "east",
+					"at": [
+						330,
+						395
+					]
+				}
+			}
+		},
+		"across": 1500
+	},
+	"sides": {
+		"west": {
+			"led_by": "players"
+		},
+		"east": {
+			"led_by": "story"
+		}
+	},
+	"seats": {
+		"medic": {
+			"side": "west",
+			"name": "@friends.medic"
+		},
+		"driver": {
+			"side": "west",
+			"name": "@friends.driver"
+		},
+		"scout": {
+			"side": "west",
+			"name": "@friends.scout"
+		},
+		"signaller": {
+			"side": "west",
+			"name": "@friends.signaller"
+		}
+	},
+	"places": {
+		"middle": {
+			"at": [
+				0,
+				0
+			],
+			"radius": 5,
+			"name": "Where the scene is measured from: leave it here"
+		},
+		"op_north": {
+			"at": [
+				-150,
+				-480
+			],
+			"radius": 42,
+			"name": "OP North"
+		},
+		"op_north_outline": {
+			"path": [
+				[
+					-410,
+					-524
+				],
+				[
+					-30,
+					-524
+				],
+				[
+					-30,
+					-440
+				],
+				[
+					-410,
+					-440
+				],
+				[
+					-410,
+					-524
+				]
+			],
+			"name": "OP North, its outline"
+		},
+		"flash": {
+			"at": [
+				100,
+				-400
+			],
+			"radius": 14,
+			"name": "Where a car flashes its lights"
+		},
+		"flash_outline": {
+			"path": [
+				[
+					86,
+					-414
+				],
+				[
+					114,
+					-414
+				],
+				[
+					114,
+					-386
+				],
+				[
+					86,
+					-386
+				],
+				[
+					86,
+					-414
+				]
+			],
+			"name": "Where a car flashes its lights, its outline"
+		},
+		"mast": {
+			"at": [
+				420,
+				-330
+			],
+			"radius": 12,
+			"name": "The dark post across the valley"
+		},
+		"mast_outline": {
+			"path": [
+				[
+					408,
+					-342
+				],
+				[
+					432,
+					-342
+				],
+				[
+					432,
+					-318
+				],
+				[
+					408,
+					-318
+				],
+				[
+					408,
+					-342
+				]
+			],
+			"name": "The dark post across the valley, its outline"
+		},
+		"ditch": {
+			"at": [
+				170,
+				-200
+			],
+			"radius": 20,
+			"name": "The car in the ditch"
+		},
+		"ditch_outline": {
+			"path": [
+				[
+					150,
+					-208
+				],
+				[
+					190,
+					-208
+				],
+				[
+					190,
+					-148
+				],
+				[
+					150,
+					-148
+				],
+				[
+					150,
+					-208
+				]
+			],
+			"name": "The car in the ditch, its outline"
+		},
+		"field_stop": {
+			"at": [
+				30,
+				-200
+			],
+			"radius": 14,
+			"name": "The stop in the fields"
+		},
+		"field_stop_outline": {
+			"path": [
+				[
+					16,
+					-214
+				],
+				[
+					44,
+					-214
+				],
+				[
+					44,
+					-186
+				],
+				[
+					16,
+					-186
+				],
+				[
+					16,
+					-214
+				]
+			],
+			"name": "The stop in the fields, its outline"
+		},
+		"ostrel": {
+			"at": [
+				-90,
+				140
+			],
+			"radius": 125,
+			"name": "Ostrel"
+		},
+		"ostrel_outline": {
+			"path": [
+				[
+					-124,
+					22
+				],
+				[
+					350,
+					22
+				],
+				[
+					350,
+					272
+				],
+				[
+					-124,
+					272
+				],
+				[
+					-124,
+					22
+				]
+			],
+			"name": "Ostrel, its outline"
+		},
+		"op_echo": {
+			"at": [
+				460,
+				274.5
+			],
+			"radius": 50,
+			"name": "OP Echo"
+		},
+		"op_echo_outline": {
+			"path": [
+				[
+					344,
+					224.5
+				],
+				[
+					550,
+					224.5
+				],
+				[
+					550,
+					324.5
+				],
+				[
+					344,
+					324.5
+				],
+				[
+					344,
+					224.5
+				]
+			],
+			"name": "OP Echo, its outline"
+		},
+		"start_medic": {
+			"at": [
+				-386.6,
+				-477.9
+			],
+			"radius": 2
+		},
+		"start_driver": {
+			"at": [
+				-385.6,
+				-479.5
+			],
+			"radius": 2
+		},
+		"start_scout": {
+			"at": [
+				-387.8,
+				-480
+			],
+			"radius": 2
+		},
+		"start_signaller": {
+			"at": [
+				-387.8,
+				-476.4
+			],
+			"radius": 2
+		}
+	},
+	"groups": {
+		"hero_medic": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_medic",
+			"seat": "medic",
+			"owner": "player"
+		},
+		"hero_driver": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_driver",
+			"seat": "driver",
+			"owner": "player"
+		},
+		"hero_scout": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_scout",
+			"seat": "scout",
+			"owner": "player"
+		},
+		"hero_signaller": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_signaller",
+			"seat": "signaller",
+			"owner": "player"
+		}
+	},
+	"values": {
+		"dead_ground_done": {
+			"type": "switch",
+			"start": false
+		},
+		"dead_ground_runs": {
+			"type": "switch",
+			"start": false
+		},
+		"infected_down": {
+			"type": "number",
+			"start": 0
+		},
+		"times_down": {
+			"type": "number",
+			"start": 0
+		},
+		"shots_fired": {
+			"type": "number",
+			"start": 0
+		}
+	},
+	"ends_by": "events",
+	"wiped_out": "goes_on",
+	"events": {
+		"through": {
+			"when": {
+				"value": "dead_ground_done",
+				"equals": true
+			},
+			"do": [
+				{
+					"start": "through"
+				},
+				{
+					"finish": "through"
+				},
+				{
+					"start": "on_your_feet"
+				},
+				{
+					"if": {
+						"value": "times_down",
+						"equals": 0
+					},
+					"then": [
+						{
+							"finish": "on_your_feet"
+						}
+					],
+					"else": [
+						{
+							"fail": "on_your_feet"
+						}
+					]
+				},
+				{
+					"end": "through"
+				}
+			]
+		},
+		"missing": {
+			"when": {
+				"all": [
+					{
+						"after": "0:05"
+					},
+					{
+						"value": "dead_ground_runs",
+						"equals": false
+					}
+				]
+			},
+			"do": [
+				{
+					"end": "lost",
+					"why": "@try.missing"
+				}
+			]
+		}
+	},
+	"with_mods": {
+		"dead_ground": {
+			"scene": "first_night",
+			"at": "middle",
+			"heroes": {
+				"medic": "hero_medic",
+				"driver": "hero_driver",
+				"scout": "hero_scout",
+				"signaller": "hero_signaller"
+			},
+			"level": "chosen",
+			"roles": {
+				"medic": "medic",
+				"driver": "driver",
+				"scout": "scout",
+				"signaller": "signaller"
+			},
+			"models": true,
+			"homes": true,
+			"counts": {
+				"infected_down": "killed",
+				"times_down": "down",
+				"shots_fired": "shots"
+			}
+		}
+	},
+	"saved_as": "notes",
+	"goals": {
+		"through": {
+			"do": "story",
+			"waits": true,
+			"text": "@first_night.goal.held"
+		},
+		"on_your_feet": {
+			"do": "story",
+			"waits": true,
+			"text": "@cooper.goal.feet",
+			"optional": true
+		}
+	},
+	"endings": {
+		"through": {
+			"result": "won",
+			"title": "@first_night.done",
+			"text": "@cooper.told"
+		}
+	},
+	"losses": false,
+	"colours": "by_side"
+}

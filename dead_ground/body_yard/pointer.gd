@@ -7,7 +7,7 @@ extends Control
 ## The drawings are lines of SVG in art/pointer.json, so they are sharp in every size.
 
 const BOX := 48.0			# at 1080 lines. The shape in it is about 40 high
-const SHAPES := ["arrow", "walk", "take", "open", "hit", "shoot", "help", "talk", "ride", "no"]
+const SHAPES := ["arrow", "walk", "take", "open", "hit", "shoot", "shoot_thin", "shoot_no", "help", "talk", "ride", "no"]
 const VERBS := {"go": "walk", "take": "take", "search": "take", "open": "open", "shut": "open", "hit": "hit", "shoot": "shoot", "help": "help", "talk": "talk", "ride": "ride", "no": "no"}
 
 static var drawings := {}

@@ -21,14 +21,14 @@ const VIEW := {
 	"time": "n", "scene": "t", "level?": "t", "place": "l", "over": {"how?": "t", "card?": "l", "sub?": "l", "came?": "l", "next?": "t", "count?": {"down?": {"*": "n"}, "ups?": {"*": "n"}, "*": "*"}}, "done": "i",
 	"me": {"id": "t", "name": "t", "role": "role", "at": "p", "facing": "n", "act": "t", "state": "t", "left": "n", "health": "n", "most": "n", "wounds": "n", "breath": "n", "stance": "t",
 		"traits": {"*": "n"}, "conditions": ["t", 20], "weapon": {"id": "weapon", "rounds": "n", "spare": "n", "ways": ["t", 8], "missing": "t", "reloading?": "b", "clip?": "n"},
-		"other": "?weapon_kept", "bag": ["?bag", 12], "tag": "b", "doing": "?doing", "sight": {"wide": "n", "far": "n", "near": "n"}, "held": "n", "free": "n",
+		"other": "?weapon_kept", "bag": ["?bag", 12], "pack?": "?pack", "boot?": "?boot", "vest?": "?vest", "watches?": "?p", "holds_fire?": "b", "tag": "b", "doing": "?doing", "sight": {"wide": "n", "far": "n", "near": "n"}, "held": "n", "free": "n",
 		"ability": {"id": "t", "label": "l", "hint": "l", "state": "t"}, "car?": "?in_car", "snow?": "n", "lamp?": "t",
-		"men?": ["man", 40], "counter?": "counter", "hands?": "t", "rubles?": "i", "cloth?": "b", "lamps_out?": ["t", 40]},
+		"men?": ["man", 40], "counter?": "counter", "hands?": "t", "money?": "money", "squad?": "squad", "trade?": "?trade", "camps?": ["camp", 2], "cloth?": "b", "mood?": "?mood", "quarrel?": "?quarrel", "lamps_out?": ["t", 40]},
 	"eyes?": [{"who": "t", "x": "n", "z": "n", "look": "n", "width": "n", "far": "n", "ear": "n"}, 8],
 	"friends": [{"id": "t", "name": "t", "role": "role", "health": "n", "most": "n", "state": "t", "left": "n", "seen": "b", "heard": "?heard"}, 3],
 	"seen": {"*": {"kind": "kind", "look": "f", "at": "p", "facing": "n", "act": "t", "since": "n", "state": "t", "type?": "t", "from": "n", "speed?": "n", "sits?": ["t", 60], "name?": "t", "by?": "t", "snow?": "n"}},
 	"spots": {"*": {"kind": "t", "at": "p", "label": "l", "searched": "b"}},
-	"things": {"*": {"thing": "thing", "count": "n", "at": "p"}},
+	"things": {"*": {"thing": "thing", "count": "n", "at": "p", "mine?": "b", "full?": "b"}},
 	"doors": {"*": {"open": "b", "locked": "b", "broken": "b", "barred?": "b", "harm?": "n", "bags?": "n", "wrecked?": "b"}},
 	"at_hand": "?hand",
 	"orders": [{"id": "t", "state": "t", "why": "l"}, 24],
@@ -36,16 +36,24 @@ const VIEW := {
 	"offers": [{"id": "t", "label": "l"}, 20],
 	"choice": "?choice"}
 const PARTS := {
-	"weapon_kept": {"id": "weapon", "rounds": "n"}, "bag": {"thing": "thing", "count": "n"}, "doing": {"what": "t", "label": "l", "share": "n", "target": "t"},
+	"weapon_kept": {"id": "weapon", "rounds": "n"}, "bag": {"thing": "thing", "count": "n"}, "pack": {"thing": "thing", "holds": ["?bag", 12]}, "vest": {"thing": "thing", "plates": ["n", 2], "holds": ["?bag", 8]}, "boot": {"id": "t", "name": "l", "holds": ["?bag", 60], "kind?": "t", "kit?": {"bag": "n", "pack": "n", "vest": "n", "plates": ["n", 2], "rounds": "n"}, "body?": "b", "watched?": ["l", 20]}, "doing": {"what": "t", "label": "l", "share": "n", "target": "t"},
 	"heard": {"at": "p", "off": "n", "age": "n"}, "hand": {"target": "t", "label": "l", "verbs": [VERB, 12]},
-	"choice": {"id": "t", "text": "l", "answers": ["l", 12], "mine": "b", "left": "n"},
+	"choice": {"id": "t", "text": "l", "answers": ["l", 12], "mine": "b", "left": "n", "things?": ["t", 12], "takes?": "n"},
 	"in_car": {"id": "t", "kind": "t", "loud": "b", "name": "t", "drives": "b", "speed": "n", "health": "n", "state": "t", "engine": "b", "starting?": "b", "fuel?": "*", "seats": ["t", 60], "sits": ["t", 60]},
-	"man": {"id": "t", "name": "t", "does": "t", "fire": "b", "health": "n", "is": "t", "left": "n", "rounds": "n", "most": "n", "at": "p"},
-	"counter": {"men": ["t", 40], "draft": {"*": "t"}, "price": "n", "rubles": "n", "to_place": ["t", 40], "ready": "b"}}
+	"man": {"id": "t", "name": "t", "does": "t", "fire": "b", "health": "n", "is": "t", "left": "n", "rounds": "n", "most": "n", "at": "p", "gun?": "t", "needs?": "t", "bruised?": "b", "trust?": "trust"},
+	"mood": {"is": "t", "why": [["*", 3], 8]}, "quarrel": {"who": ["t", 2], "names": ["t", 2], "step": "t", "at": "p"},
+	"trust": {"is": "n", "band": "t", "leaves": "b", "why": [["*", 3], 8]}, "money": {"rub": "i", "usd": "i", "last": "?changes"}, "changes": [{"kind": "t", "more": "n", "why": "t", "from": "t", "at": "n"}, 20],
+	"camp": {"id": "t", "name": "l", "at": "p", "is": "t", "why": "t", "would": "t", "would_why": "t", "warned": "b", "afar": "l", "shoots": "b", "speaker?": "t"},
+	"trade": {"with": "t", "name": "t", "why": "l", "friend": "b", "mine": [{"thing": "thing", "count": "n", "lot": "n", "on": "n", "price?": {"*": "n"}}, 40], "rub?": "i", "usd?": "i", "yes?": "b",
+		"theirs?": {"give": {"*": "n"}, "rub": "i", "usd": "i", "yes": "b"}, "line?": "l", "pay?": "t", "takes?": ["t", 2], "has?": {"*": "i"}, "cost?": "i", "worth?": "i", "due?": "n",
+		"goods?": [{"thing": "thing", "lot": "n", "left": "n", "price": {"*": "n"}, "on": "n"}, 40]},
+	"squad": {"people": [{"id": "t", "name": "t", "skill": "t", "side": "t", "to": "t", "is?": "t", "health?": "n", "at?": "p", "order?": "t", "bruised?": "b", "needs?": "t", "trust?": "trust"}, 20], "most": "i", "host": "t"},
+	"counter": {"host": "t", "men": ["t", 40], "draft": {"*": "t"}, "price": {"*": "n"}, "has": {"*": "n"}, "pays": {"*": {"*": "n"}}, "room": "n", "ready": "b"}}
 const NEWS := {
 	"came": {"who": "seat"}, "left": {"who": "seat"},
 	"say": {"who": "t", "name": "t", "how": "t", "text": "l", "seconds": "n", "at": "p", "off": "n", "under?": "l", "answers?": "b"}, "noise": {"what": "t", "at": "p", "off": "n", "loud": "n"},
-	"hit": {"who": "t", "at": "p", "by": "t"}, "shot": {"from": "p", "to": "p"}, "blood": {"at": "p"}, "found": {"thing": "thing", "count": "n"}, "no": {"text": "l"},
+	"hit": {"who": "t", "at": "p", "by": "t"}, "shot": {"from": "p", "to": "p", "who?": "t", "hit?": "b", "foe?": "b", "n?": "i"}, "flash": {"at": "p"}, "blood": {"at": "p"}, "found": {"thing": "thing", "count": "n", "pack?": "b"}, "no": {"text": "l"}, "plate": {"side": "i", "is": "t"},
+	"lesson": {"id": "t", "at?": "?p", "gone?": "b"},
 	"down": {"who": "t"}, "up": {"who": "t"}, "dead": {"who": "t"}, "goal": {"id": "t"}, "break": {"what": "t", "at": "p"}, "throw": {"thing": "thing", "from": "p", "to": "p"},
 	"safe": {"what": "t", "at": "p"}, "back": {"text": "l"}, "tracks": {"points": ["track", 200], "all?": "b"}}
 const KINDS := ["hero", "infected", "person", "car"]

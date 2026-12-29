@@ -47,6 +47,8 @@ static func _all(w, when: Dictionary, who: Dictionary) -> bool:
 		match k:
 			"start":
 				yes = true
+			"before":
+				yes = not w.s.course.has(v)		# only as long as that entry hasn't come
 			"after":
 				var from = 0.0 if not when.has("from") else w.s.course.get(when.from)
 				yes = from != null and w.s.clock - from >= v
@@ -94,8 +96,21 @@ static func _all(w, when: Dictionary, who: Dictionary) -> bool:
 						yes = true
 						who.id = h.id
 				yes = yes == v
+			"gun":
+				# "out": somebody on their feet has one in hand. "none": somebody of them has no gun at all
+				for h in w.on_their_feet():
+					if w.things.is_gun(w, h.weapon.get("id", "")) if v == "out" else not w.things.has_gun(w, h):
+						yes = true
+						who.id = h.id
+						break
 			"flag":
 				yes = w.s.flags.has(v)
+			"looks_at":		# [x, z, degrees]: somebody on foot, not too far off, turns to it
+				var there: Vector2 = w.from_plain([v[0], v[1]])
+				for h in w.s.heroes.values():
+					if h.state == "up" and h.get("car", "") == "" and h.at.distance_to(there) < 45.0 and absf(angle_difference(h.facing, (there - h.at).angle())) < deg_to_rad(float(v[2])):
+						yes = true
+						who.id = h.id
 			_:
 				for g in w.guests:
 					if g.has_method("when") and g.when(w, k, v) == true:
@@ -133,6 +148,7 @@ static func do(w, all: Array, who: String) -> void:
 			for g in w.s.goals:
 				if g.id == d.goal_done and not g.done:
 					g.done = true
+					w.s.flags["goal " + g.id] = true		# stays known, also once the goal is taken off the list
 					w.tell_all({"kind": "goal", "id": g.id})
 		elif d.has("rise"):
 			w.infected.rise(w, d.rise)
@@ -147,10 +163,22 @@ static func do(w, all: Array, who: String) -> void:
 		elif d.has("sound"):
 			# far off, for people's ears only: nobody of the dead cares
 			w.noise.only_players(w, d.sound[0], Vector2(d.sound[1], d.sound[2]), float(d.get("loud", 40.0)), "scene")
+		elif d.has("lesson"):
+			# the window says it once it can be done, to whoever hasn't done it yet (body_yard/first_minute.gd)
+			w.tell_all({"kind": "lesson", "id": d.lesson, "at": d.get("at")})
+		elif d.has("shows"):		# somebody points at it: whoever is near knows of these spots
+			for h in w.s.heroes.values():
+				for id in d.shows:
+					if w.s.spots.has(id) and h.at.distance_to(w.s.spots[id].at) < 25.0 and not h.spots.has(id):
+						h.spots[id] = false
+		elif d.has("lesson_gone"):
+			w.tell_all({"kind": "lesson", "id": d.lesson_gone, "gone": true})
 		elif d.has("offer"):
 			w.s.offers.append({"id": d.offer, "label": d.label, "do": d.do})
 			if d.has("near"):
 				w.s.offers[-1].near = d.near		# [x, z, metres]: only whoever stands there is asked
+		elif d.has("offer_gone"):
+			w.s.offers = w.s.offers.filter(func(o): return o.id != d.offer_gone)
 		elif d.has("flag"):
 			w.s.flags[d.flag] = true
 		elif d.has("lights_out"):
@@ -263,6 +291,8 @@ static func _ask(w, d: Dictionary, who: String) -> void:
 
 
 static func choose(w, h: Dictionary, id: String, n: int) -> String:
+	if id.begins_with("trade."):		# a friend has asked (rules/trade.gd)
+		return w.trade.open(w, h, id.trim_prefix("trade.")) if w.trade.asked(w, h).any(func(o): return o.id == id) else "Nobody asked that"
 	var q: Dictionary = w.s.question
 	if not q.is_empty() and q.id == id:
 		if q.who != h.id:

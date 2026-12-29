@@ -23,10 +23,10 @@ class Eyes:
 	func view(_id: String) -> Dictionary:
 		return yard.picture.view
 	func wish(_id: String, w: Dictionary) -> String:
-		return yard.world.wish("p1", w)
+		return yard.truth().wish("p1", w)
 	var heard := []
 	var s: Dictionary:
-		get: return yard.world.s
+		get: return yard.truth().s
 
 
 func _initialize() -> void:
@@ -51,19 +51,19 @@ func _go() -> void:
 	yard.set_process(false)
 	seed(int(how.seed))
 	yard.begin()
-	yard.world.rng.seed = int(how.seed)
+	yard.truth().rng.seed = int(how.seed)
 	var eyes := Eyes.new()
 	eyes.yard = yard
 	bot = load("res://dev/tests/%s.gd" % {"echo_eve": "holder", "the_van": "driver"}.get(how.scene, "bot")).new()
 	bot.setup(yard.lib, "p1", how.habit, int(how.seed) * 10, yard.ground.sees)
 	var i := 0
 	var next := 3.0
-	while yard.running and yard.world.time < float(how.most) * 60.0:
+	while yard.running and yard.truth().time < float(how.most) * 60.0:
 		yard._step()
 		i += 1
-		if float(how.fall) > 0.0 and yard.world.time > float(how.fall):		# to see what it is like, without waiting for bad luck
+		if float(how.fall) > 0.0 and yard.truth().time > float(how.fall):		# to see what it is like, without waiting for bad luck
 			how.fall = "0"
-			yard.lib.of("rules/hero").hurt(yard.world, yard.world.s.heroes.p1, 500.0, "")
+			yard.lib.of("rules/hero").hurt(yard.truth(), yard.truth().s.heroes.p1, 500.0, "")
 		if not yard.running:
 			break
 		eyes.heard.append_array(yard.last_news)
@@ -77,13 +77,13 @@ func _go() -> void:
 			root.disable_3d = true			# only the map of what was seen, that is quick
 			await process_frame
 		var what := _moment()
-		if what != "" or yard.world.time > next:
-			next = maxf(next, yard.world.time + float(how.every)) if what == "" else next
+		if what != "" or yard.truth().time > next:
+			next = maxf(next, yard.truth().time + float(how.every)) if what == "" else next
 			await _keep(what if what != "" else "on_the_way")
 	for k in 4:
 		await process_frame
 	await _keep("last_page")
-	print("over: ", yard.world.over if yard.world != null else {}, " skipped: ", bot.log.skipped)
+	print("over: ", yard.truth().over if yard.truth() != null else {}, " skipped: ", bot.log.skipped)
 	quit()
 
 

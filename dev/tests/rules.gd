@@ -7,7 +7,7 @@ var P := Vector2.ZERO
 
 func _init() -> void:
 	kit = load("res://dev/tests/kit.gd").new()
-	for t in [_walking, _breath, _sight, _night, _hearing, _seen_by_them, _grab, _friend_frees, _helmet, _chase, _quiet_end, _pistol, _down, _back_at_stove, _everybody_down,
+	for t in [_walking, _breath, _sight, _night, _hearing, _many_ears, _seen_by_them, _grab, _friend_frees, _helmet, _chase, _quiet_end, _pistol, _down, _back_at_stove, _everybody_down,
 			_stim, _search, _table, _doors, _bar_and_beating, _bench, _roles, _throw, _talks, _handset, _tide, _memory, _eyes, _snow, _tracks, _limping, _levels, _same_again]:
 		t.call()
 	kit.done(self)
@@ -108,6 +108,40 @@ func _sight() -> void:
 	kit.ok("until one is near", w.view("p1").seen.has("in_hut"))
 
 
+## With `saves.ears` a shot reaches a crowd bit by bit: the nearest first, in the end everybody, and a save in between knows who still waits.
+func _many_ears() -> void:
+	var f: Dictionary = kit.field({"size": [-60, -60, 60, 60]})
+	f.infected = []
+	for k in 200:
+		var at := Vector2.from_angle(k * 2.4) * (15.0 + k * 0.2)
+		f.infected.append(_dead("z%d" % k, at.x, at.y, at.angle()))
+	var awake := func(w) -> Array: return w.s.infected.values().filter(func(i): return i.state != "idle").map(func(i): return i.id)
+	var w = kit.world(f)
+	var saves: Dictionary = w.infected.saves
+	var was: Dictionary = saves.duplicate()
+	saves.ears = true
+	w.noise.make(w, "shot", Vector2.ZERO, 90.0)
+	kit.run(w, 0.05)
+	var first: Array = awake.call(w)
+	kit.ok("the nearest hear a shot first (%d)" % first.size(), first.size() == 60 and first.all(func(id): return int(id.substr(1)) < 70))
+	w.noise.make(w, "shot", Vector2(1, 0), 90.0)
+	kit.run(w, 0.05)
+	kit.ok("steady fire reaches those behind them", awake.call(w).size() == 120)
+	var keeping = kit.lib.of("rules/keeping")
+	var other = kit.world(f)
+	var why: String = keeping.load_state(other, keeping.from_text(keeping.to_text(keeping.save(w))))
+	kit.ok("kept in the middle of it (%s)" % why, why == "" and var_to_str(other.s.sounding) == var_to_str(w.s.sounding))
+	kit.run(w, 0.5)
+	kit.run(other, 0.5)
+	kit.ok("in the end all have heard it, and nobody waits any more", awake.call(w).size() == 200 and not w.s.has("sounding"))
+	kit.ok("after loading it goes the same way", var_to_str(other.s.infected) == var_to_str(w.s.infected))
+	var d: Dictionary = keeping.save(w)
+	d.now.sounding = [{"at": Vector2.ZERO, "loud": "very"}, 5]
+	kit.ok("what can't be is left out", keeping.load_state(kit.world(f), d) == "")
+	saves.clear()
+	saves.merge(was)
+
+
 func _hearing() -> void:
 	var n: Dictionary = kit.lib.json("data/numbers").loud
 	# they look away, so that only ears count
@@ -138,6 +172,14 @@ func _hearing() -> void:
 	e = w.news("p2").filter(func(x): return x.kind == "noise" and x.what == "call")
 	kit.ok("unseen: at least 3 m wrong", e.size() == 1 and e[0].off >= 3.0)
 	kit.ok("and the friend is marked as heard", w.view("p2").friends[0].heard != null and not w.view("p2").friends[0].has("at"))
+
+	# one falls beside another that is on its way: it goes on. One that only stands there looks what it was
+	w = kit.world(kit.field({"size": [-60, -60, 60, 60], "start": [[0, 55, 0]], "infected": [_dead("a", 20, 0, PI), _dead("b", 18, 0, PI), _dead("c", 18, 2)]}), ["scout"])
+	w.infected.send(w, "a", Vector2(-30, 0))
+	kit.run(w, 0.1)
+	w.noise.make(w, "fall", w.s.infected.b.at, w.numbers.loud.fall, "b")
+	kit.ok("one on its way isn't held up by one that falls", w.s.infected.a.state == "come" and w.s.infected.a.place == Vector2(-30, 0))
+	kit.ok("one that stands there goes to look", w.s.infected.c.state == "come")
 
 
 func _seen_by_them() -> void:

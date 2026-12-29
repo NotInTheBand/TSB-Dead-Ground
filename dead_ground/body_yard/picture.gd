@@ -13,6 +13,7 @@ var scene := {}
 var settings := {}
 var town
 var sight
+var streets				# body_yard/streets.gd: the houses of a city that come and go. Only in a scene with a "land"
 var night				# body_yard/night.gd, or null in scenes by day
 var effects
 var voices			# set by yard.gd, lies over the picture
@@ -21,6 +22,7 @@ var signs			# body_yard/signs.gd: what is worth a click
 var way				# body_yard/way.gd: where the open goal is
 var over := {}		# what the pointer is at, as pick() gave it. Whoever steers sets it in every picture
 var reach := Callable()	# (Vector2) -> Vector2: the nearest place one can get to. Without it nothing is "not possible"
+var shots			# set by yard.gd: who shoots, from where and at whom (shots.gd)
 var marks			# set by yard.gd: where noises came from, around one's own person
 var camera: Camera3D
 var rings				# body_yard/rings.gd: who is one's own, and who of them is chosen
@@ -60,11 +62,14 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	settings = new_settings
 	var good: bool = settings.get("quality", 1) > 0
 	_light(good)
-	town = lib.of("body_yard/town").new()
+	town = lib.of("body_yard/towns" if scene.has("land") else "body_yard/town").new()
 	add_child(town)
 	town.setup(lib, scene, good)
 	sight = lib.of("body_yard/sight").new()
 	sight.setup(scene, self, _haze)
+	if scene.has("land") and town.streets != null:
+		streets = town.streets
+		streets.sight = sight
 	if scene.get("light", {}).get("night", false):
 		night = lib.of("body_yard/night").new()
 		night.setup(self, scene, sight, lib.of("body_yard/kit"), lib.json("data/numbers").night)
@@ -89,7 +94,10 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 	_grips.setup(lib)
 	_tracks = lib.of("body_yard/tracks").new()
 	add_child(_tracks)
-	_tracks.setup(0.006 + 0.004 * scene.get("ground", []).size())		# above all plates of the ground
+	_tracks.setup(0.12 if scene.has("land") else 0.006 + 0.004 * scene.get("ground", []).size())		# above all plates of the ground
+	if scene.has("land"):
+		town.changed = _land
+		town.all_at_once(_v(scene.start[0]))
 	_memory = lib.of("rules/memory").new()
 	camera = Camera3D.new()
 	camera.fov = 35.0
@@ -111,7 +119,16 @@ func setup(new_lib, new_scene: Dictionary, new_settings: Dictionary) -> void:
 		camera.add_child(over)
 		over.position.z = -2.0
 	rings = lib.of("body_yard/rings").new()
+	rings.lib = lib
 	add_child(rings)
+
+
+## A place of the land came or went: other walls, lights and things. Only for a scene with a "land" (docs/FAR.md).
+func _land(now: Dictionary) -> void:
+	sight.land(now)
+	if night != null:
+		night.land(self, now, lib.of("body_yard/kit"))
+	signs.land(now)
 
 
 func _light(good: bool) -> void:
@@ -179,7 +196,7 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 		town.post(me.post)
 	_memory.keep(v, sees)
 	var now: Dictionary = v.seen.duplicate()
-	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id if me.get("hands", "") == "" else "hands", "holds": me.get("hands", "")}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "snow": me.get("snow", 0.0), "mine": true}
+	now[me.id] = {"kind": "hero", "look": {"role": me.role, "weapon": me.weapon.id if me.get("hands", "") == "" else "hands", "holds": me.get("hands", ""), "pack": me.pack.thing if me.get("pack") != null else "", "vest": me.vest.thing if me.get("vest") != null else ""}, "at": me.at, "facing": me.facing, "act": me.act, "state": me.state, "snow": me.get("snow", 0.0), "mine": true}
 	var old: Dictionary = _memory.stale()
 	for id in now:
 		_show(id, now[id])
@@ -197,6 +214,8 @@ func show_view(v: Dictionary, sees := Callable()) -> void:
 			_leaving.append(f.fig)
 			_figures.erase(id)
 	_lay_things(v.get("things", {}))
+	var open: Dictionary = v.get("spots", {}).get(me.boot.id, {}) if me.get("boot") != null else {}
+	town.boot(Vector2(open.at[0], open.at[1]) if not open.is_empty() else Vector2.INF)
 	for id in v.get("spots", {}):
 		if v.spots[id].get("searched", false) and town.goes.has(id):
 			town.goes[id].visible = false		# it was the thing itself that stood there
@@ -278,20 +297,39 @@ func _show(id: String, e: Dictionary) -> void:
 			f.fig.fade_out()
 			_leaving.append(f.fig)
 			_figures.erase(id)
+		elif e.kind in ["hero", "person"] and lib.of("body_yard/figure").wears(f.fig.look) != lib.of("body_yard/figure").wears(e.get("look", {})):
+			# a backpack or a vest went on or off: the same person in another body, at the same place
+			var old: Dictionary = f.duplicate()
+			f.fig.queue_free()
+			_figures.erase(id)
+			_make_figure(id, e, at)
+			_figures[id].merge({"a": old.a, "b": old.b, "fa": old.fa, "fb": old.fb, "live": old.live, "state": old.state}, true)
+			if old.has("snow"):
+				_figures[id].snow = old.snow
 	if not _figures.has(id):
-		var fig = lib.of("body_yard/car" if e.kind == "car" else "body_yard/figure").new()
-		var look: Dictionary = e.get("look", {}).duplicate()
-		if e.kind == "car":
-			fig.night = night != null
-			for c in scene.get("cars", []):		# one that is still where the scene put it has stood there for days
-				if c.id == id and _v(c.at).distance_to(at) < 0.3 and not e.get("engine", false):
-					look.stood = true
-					look.bonnet = c.get("needs", "") != ""
-		fig.setup(lib, id, e.get("type", e.kind), look)
-		add_child(fig)
-		_figures[id] = {"fig": fig, "a": at, "b": at, "fa": float(e.facing), "fb": float(e.facing), "live": true, "whom": "", "kind": e.kind, "state": ""}
-		fig.stand_at(at, e.facing)
+		_make_figure(id, e, at)
+	_show_on(id, e, at)
+
+
+func _make_figure(id: String, e: Dictionary, at: Vector2) -> void:
+	var fig = lib.of("body_yard/car" if e.kind == "car" else "body_yard/figure").new()
+	var look: Dictionary = e.get("look", {}).duplicate()
+	if e.kind == "car":
+		fig.night = night != null
+		for c in scene.get("cars", []):		# one that is still where the scene put it has stood there for days
+			if c.id == id and _v(c.at).distance_to(at) < 0.3 and not e.get("engine", false):
+				look.stood = true
+				look.bonnet = c.get("needs", "") != ""
+	fig.setup(lib, id, e.get("type", e.kind), look)
+	add_child(fig)
+	_figures[id] = {"fig": fig, "a": at, "b": at, "fa": float(e.facing), "fb": float(e.facing), "live": true, "fresh": true, "whom": "", "kind": e.kind, "state": ""}
+	fig.stand_at(at, e.facing)
+
+
+func _show_on(id: String, e: Dictionary, at: Vector2) -> void:
 	var f: Dictionary = _figures[id]
+	var comes: bool = f.fresh or not f.live
+	f.fresh = false
 	if not f.live:
 		f.live = true
 		f.fig.shade(false)
@@ -306,6 +344,8 @@ func _show(id: String, e: Dictionary) -> void:
 	f.kind = e.kind
 	f.torch = e.get("look", {}).get("torch", false) == true and f.state != "dead"
 	f.fig.act("grabbed" if e.get("state", "") in ["grabbed", "held"] else e.get("act", "stand"))
+	if comes and e.kind != "car":
+		f.fig.settle()
 	f.state = e.get("state", "")
 	if e.kind != "car":
 		# until the rules say how much lies on somebody: all of it on whoever has not moved, and it falls off with the first steps
@@ -322,6 +362,7 @@ func _show(id: String, e: Dictionary) -> void:
 		var worn: Dictionary = e.get("look", {})
 		var arms: bool = e.kind == "person" and str(worn.get("clothes", "")).begins_with("soldier")
 		f.fig.hold(_in_hand(worn.get("weapon", "rifle" if arms else "")))
+		f.fig.sling(str(worn.get("slung", "")))
 		f.fig.carry(str(worn.get("holds", "")))
 	if e.kind in ["hero", "person"]:
 		f.fig.carry_torch(f.torch)
@@ -336,16 +377,8 @@ func _open_houses(seen: Dictionary) -> void:
 	for id in seen:
 		if seen[id].get("state", "") != "dead":
 			people.append(_v(seen[id].at))
-	town.open_for(people, tan(PITCH), Vector2(0, 1).rotated(-yaw))
+	town.open_for(people, tan(PITCH), Vector2(0, 1).rotated(-yaw), lib.of("body_yard/town").ahead(_me.b, _me.fb))
 	town.put_out(view.me.get("lamps_out", []))
-
-
-const THING_LOOK := {
-	"dressing": [Vector3(0.2, 0.12, 0.16), Color("#d5d2c6")], "stim": [Vector3(0.06, 0.05, 0.24), Color("#c9b45c")],
-	"tin": [Vector3(0.15, 0.16, 0.15), Color("#b78a3f")], "bottle": [Vector3(0.09, 0.28, 0.09), Color("#4d6f58")],
-	"torch": [Vector3(0.07, 0.07, 0.26), Color("#3c4448")], "overshoes": [Vector3(0.3, 0.14, 0.32), Color("#6c6658")],
-	"parts": [Vector3(0.28, 0.1, 0.2), Color("#71787a")], "pistol_rounds": [Vector3(0.18, 0.1, 0.12), Color("#a98d4b")],
-}
 
 
 func _lay_things(list: Dictionary) -> void:
@@ -355,19 +388,7 @@ func _lay_things(list: Dictionary) -> void:
 			_things.erase(id)
 	for id in list:
 		if not _things.has(id):
-			var K = lib.of("body_yard/kit")
-			var k = K.new()
-			var how: Array = THING_LOOK.get(list[id].thing, [Vector3(0.24, 0.12, 0.24), Color("#8a8a66")])
-			# a weapon lies on its side, large enough to be found: the short ones more so
-			var what := str(list[id].thing)
-			var on_side := Basis(Vector3.BACK, 0.0 if what == "spade" else PI / 2).scaled(Vector3.ONE * (2.0 if what in ["pistol", "pistol_quiet"] else 1.5))
-			if not k.tool(what, Transform3D(on_side, Vector3(0, 0.03, 0))):
-				k.box(K.PLAIN, Vector3(0, how[0].y * 0.7, 0), how[0] * 1.35, how[1])
-			var m = k.build(self, {"reach": 0.3, "glow": 0.12})
-			m.position = Vector3(list[id].at[0], 0.1, list[id].at[1])
-			m.rotation.y = hash(id) % 7
-			_things[id] = m
-
+			_things[id] = lib.of("body_yard/lying").make(lib, self, id, list[id])
 
 
 # ------------------------------------------------------------------ news
@@ -390,16 +411,22 @@ func news(list: Array) -> void:
 			"shot":
 				var a := _v(n.from)
 				var b := _v(n.to)
+				var to := Vector3(b.x, 1.2, b.y)
 				var from := Vector3(a.x, 1.35, a.y)
-				var who := _near(a)
-				if who != "":
-					_figures[who].fig.act("shoot", 0.0)
-					# from the muzzle, which is further from the hand with the long ones
-					from = _figures[who].fig.hand_at().move_toward(Vector3(b.x, 1.2, b.y), {"pistol_quiet": 0.42, "pistol_long": 0.53}.get(_figures[who].fig.get("weapon"), 0.22))
+				var who: String = n.get("who", "")
+				if not _figures.has(who):
+					who = _near(a)
+				if who != "" and _figures[who].live and _figures[who].kind != "car":
+					_figures[who].fig.fires()
+					from = _figures[who].fig.muzzle(to)
 					if who == me_id:
 						_shake = maxf(_shake, 0.3)
-				effects.shot(from, Vector3(b.x, 1.2, b.y))
+				if shots != null:
+					shots.shot(n, from, to, Vector3(a.x, 0.0, a.y), n.get("who", who) == me_id)
 				sounds.moment("shot", a)
+			"flash":
+				if shots != null:
+					shots.flash(Vector3(n.at[0], 1.35, n.at[1]))
 			"hit":
 				var at := _v(n.get("at", [_me.b.x, _me.b.y]))
 				effects.burst(Vector3(at.x, 1.2, at.y), Color("#4a231b"), 6, 1.4)
@@ -408,7 +435,7 @@ func news(list: Array) -> void:
 				if _figures.has(n.get("who", "")):
 					var f: Dictionary = _figures[n.who]
 					f.fig.act("hit", 0.0)
-					f.fig.flash()
+					f.fig.flash(_figures[n.by].b if _figures.has(n.get("by", "")) else Vector2.INF)
 					# pushed back for a moment, in the picture only
 					var from: Vector2 = _figures[n.by].b if _figures.has(n.get("by", "")) else at - Vector2.from_angle(f.fb)
 					f.push = (f.b - from).normalized() * (0.42 if f.kind == "infected" else 0.15)
@@ -424,7 +451,7 @@ func news(list: Array) -> void:
 				effects.burst(Vector3(at.x, 0.8, at.y), Color("#8ea39f") if n.get("what", "") in ["glass", "bottle", "jar", "window"] else Color("#6a553f"), 14, 2.2)
 				sounds.moment("glass", at)
 			"throw":
-				effects.thrown(_v(n.from), _v(n.to), THING_LOOK.get(n.get("thing", ""), THING_LOOK.bottle)[1])
+				effects.thrown(_v(n.from), _v(n.to), lib.of("body_yard/lying").colour(n.get("thing", "")))
 			"back":
 				_back_at_the_stove()
 			"down":
@@ -516,8 +543,14 @@ func frame(dt: float, share: float) -> void:
 		if f.is_gone():
 			f.queue_free()
 			_leaving.erase(f)
-	rings.frame(dt, _figures, me_id, facing)
-	rings.foes(_figures, view)
+	var led: Dictionary = rings.frame(dt, _figures, me_id, facing)
+	for id in _figures:
+		if _figures[id].kind != "car" and _figures[id].kind != "infected":
+			_figures[id].fig.behind(led.get(id, Color.TRANSPARENT))
+	var faint: Dictionary = rings.foes(dt, _figures, view)
+	for id in _figures:
+		if _figures[id].kind == "infected":
+			_figures[id].fig.aura(faint.get(id, 0.0), Color("#FF7A5C"))
 	var grips := []
 	for id in _held:
 		var f: Dictionary = _figures[id]
@@ -526,12 +559,16 @@ func frame(dt: float, share: float) -> void:
 	_grips.frame(dt, grips)
 	if night != null:
 		night.frame(dt, focus, view, _carried(at, facing))
+	if scene.has("land"):
+		town.focus = at if follows != "" else focus
 	town.frame(dt, _time, sight)
 	effects.frame(dt)
 	_move_camera(dt, at)
 	signs.frame(dt, camera, at, over)
 	var win := get_viewport().get_visible_rect().size
-	way.frame(dt, camera, at, Rect2(0, 0, win.x, bottom if bottom > 0.0 else win.y), voices.keep_off if voices != null else Rect2())
+	way.frame(dt, camera, at, Rect2(0, 0, win.x, bottom if bottom > 0.0 else win.y), voices.keep_off if voices != null else Rect2(), voices.window if voices != null else Rect2())
+	if shots != null:
+		shots.frame(dt, camera, bottom)
 	if marks != null:
 		marks.frame(dt, camera, at, 0.4 if view.me.state == "down" else 1.0)
 	if voices != null:
@@ -556,7 +593,7 @@ func _in_light(far: float, without: float) -> float:
 
 ## Torches and headlights, where the picture shows them.
 func _carried(at: Vector2, facing: float) -> Array:
-	var out := []
+	var out: Array = shots.lights() if shots != null else []
 	if view.me.conditions.has("torch") and view.me.state != "dead":
 		out.append({"id": me_id, "kind": "torch", "at": at, "look": facing})
 	for id in _figures:
@@ -719,8 +756,9 @@ func pick(on: Vector2) -> Dictionary:
 		var low: Vector3 = f.fig.position
 		if camera.is_position_behind(low):
 			continue
-		var off := on.distance_to(Geometry2D.get_closest_point_to_segment(on, camera.unproject_position(low), camera.unproject_position(f.fig.top())))
-		if off < 48.0 * s and off < least:
+		var half := maxf(get_viewport().get_visible_rect().size.y / zoom * (0.8 if f.kind == "car" else 0.28), 16.0 - 14.0 * s)
+		var off := maxf(0.0, on.distance_to(Geometry2D.get_closest_point_to_segment(on, camera.unproject_position(low), camera.unproject_position(f.fig.top()))) - half)
+		if off < 14.0 * s and off < least:
 			least = off
 			best = _at_somebody(id, f)
 	if not best.is_empty():
@@ -737,7 +775,10 @@ func pick(on: Vector2) -> Dictionary:
 func _at_somebody(id: String, f: Dictionary) -> Dictionary:
 	var e: Dictionary = view.get("seen", {}).get(id, {})
 	var hit := {"type": f.kind, "id": id, "at": f.b, "label": "", "say": "", "verb": "go", "why": ""}
-	match f.kind:
+	var against: bool = e.get("look", {}).get("side", "") == "against" and f.state != "dead"		# whoever turned is one to aim at, too
+	if against:
+		hit.type = "infected"
+	match "infected" if against else f.kind:
 		"infected":
 			var w: Dictionary = view.me.get("weapon", {})
 			hit.verb = "shoot" if str(w.get("id", "")).begins_with("pistol") and int(w.get("rounds", 0)) > 0 else "hit"

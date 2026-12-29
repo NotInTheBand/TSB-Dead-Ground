@@ -1,5 +1,5 @@
 extends RefCounted
-## Somebody who plays for the first time. They get view() and news() and the outlines on the map, know no place and no thing,
+## Somebody who plays for the first time. They never hold Alt, so their person looks where it walks. They get view() and news() and the outlines on the map, know no place and no thing,
 ## need 1.5 s to react, forget F for the first 3 s of a grab, click beside the target one time in three, shoot at once with
 ## a pistol, and only go where one can see to from where they stand, or towards the mark of a goal. A car that is theirs they
 ## try when the goal is far away or they carry something that has to go into it.
@@ -10,8 +10,9 @@ const BESIDE := 0.33
 const FROM := 14.0          # how far away one clicks to walk
 
 var id := "p1"
+var drives := true          # or never sits down in a car
 var rng := RandomNumberGenerator.new()
-var log := {"grabs": 0, "beside": 0, "no": {}, "armed": -1.0, "out": -1.0}
+var log := {"grabs": 0, "beside": 0, "no": {}, "armed": -1.0, "out": -1.0, "wears": -1.0, "from_pack": 0, "in_pack": 0}
 var _next := 0.0
 var _danger := {}           # whom they saw awake -> since when
 var _held := -1.0
@@ -38,6 +39,8 @@ func think(w) -> void:
 		elif e.kind == "back":
 			_danger = {}
 			_to = null
+			_tried = {}		# doors are shut again, so they are worth a click again
+			_been = {}
 	var v: Dictionary = w.view(id)
 	var me: Dictionary = v.me
 	var at := Vector2(me.at[0], me.at[1])
@@ -69,11 +72,31 @@ func think(w) -> void:
 		return
 	if me.doing != null or t < _busy:
 		return
+	if me.get("boot") != null:			# a boot stands open before them: they take what is in it and shut it
+		_tried[me.boot.id] = 99
+		if _tried.get("in " + me.boot.id, 0) == 0 and me.boot.holds.any(func(b): return b != null):
+			_tried["in " + me.boot.id] = 1
+			w.wish(id, {"do": "boot", "how": "all"})
+		else:
+			w.wish(id, {"do": "boot", "how": "shut"})
+		_busy = t + 0.6
+		return
 	if me.health < 50:
 		for n in me.bag.size():
 			if me.bag[n] != null and me.bag[n].thing in ["dressing", "tin"]:
 				if w.wish(id, {"do": "pocket", "n": n}) == "":
 					_busy = t + 1.0
+					return
+	if me.pack != null:
+		if log.wears < 0.0:
+			log.wears = t
+		log.in_pack = maxi(log.in_pack, me.pack.holds.filter(func(b): return b != null).size())
+		# hurt, and what helps is on the back: the hint shows the key
+		if me.health < 50 and _danger.is_empty():
+			for n in me.pack.holds.size():
+				if me.pack.holds[n] != null and me.pack.holds[n].thing in ["dressing", "tin"] and w.wish(id, {"do": "heal"}) == "":
+					log.from_pack += 1
+					_busy = t + 2.0
 					return
 	if not v.offers.is_empty() and t > 12.0:
 		w.wish(id, {"do": "choose", "id": v.offers[0].id})
@@ -82,12 +105,11 @@ func think(w) -> void:
 		var to = _mark(v)
 		if to != null:
 			var no: String = w.wish(id, {"do": "go", "at": _place(to), "run": true})
-			w.wish(id, {"do": "look", "at": _place(to)})
 			_next = t + 2.0
 			_stands = _stands + 1 if at.distance_to(_stood) < 1.0 and _last == to else 0
 			_last = to
 			_stood = at
-			if at.distance_to(to) > 4.0 and at.distance_to(to) < 25.0 and (no.begins_with("No way") or _stands > 7):
+			if no.contains("finished") or at.distance_to(to) > 4.0 and at.distance_to(to) < 25.0 and (no.begins_with("No way") or _stands > 7):
 				w.wish(id, {"do": "use", "target": str(me.car.get("id", "")), "how": "out"})
 				_tried["car"] = t + 30.0
 		return
@@ -96,7 +118,7 @@ func think(w) -> void:
 		w.wish(id, {"do": "use", "target": "defence", "how": here.verbs[0].how})		# the button beside it, where the mark leads
 		_busy = t + 1.5
 		return
-	if _own_car(w, v, me, at, t) or _something(w, v, me, at, t):
+	if drives and _own_car(w, v, me, at, t) or _something(w, v, me, at, t):
 		return
 	_go_on(w, v, at, t)
 
@@ -156,7 +178,6 @@ func _fight(w, v: Dictionary, me: Dictionary, at: Vector2, t: float) -> bool:
 	if best == "":
 		return false
 	var it := Vector2(v.seen[best].at[0], v.seen[best].at[1])
-	w.wish(id, {"do": "look", "at": [it.x, it.y]})
 	if me.health < 35 and near >= 2:
 		var off := (at - it).normalized()
 		w.wish(id, {"do": "go", "at": _place(w.body.nearest(at, at + off.rotated(rng.randf_range(-0.6, 0.6)) * 12.0)), "run": true})
@@ -187,6 +208,9 @@ func _something(w, v: Dictionary, me: Dictionary, at: Vector2, t: float) -> bool
 			best = i
 			where = p
 	for i in v.things:
+		# a bag no larger than their own: whoever changes it each time does nothing else any more
+		if me.pack != null and w.pack.places_of(w, v.things[i].thing) in range(1, me.pack.holds.size() + 1):
+			continue
 		var p := Vector2(v.things[i].at[0], v.things[i].at[1])
 		if at.distance_to(p) < least and _tried.get(i, 0) < 3:
 			least = at.distance_to(p)
@@ -202,9 +226,10 @@ func _something(w, v: Dictionary, me: Dictionary, at: Vector2, t: float) -> bool
 	if best == "":
 		return false
 	_tried[best] = _tried.get(best, 0) + 1
-	w.wish(id, {"do": "look", "at": _place(where)})
 	if rng.randf() < BESIDE:
 		log.beside += 1
+		if v.doors.has(best):
+			_tried[best] -= 1		# nobody gives a shut door up because they missed it
 		w.wish(id, {"do": "go", "at": _place(where + Vector2.from_angle(rng.randf() * TAU) * 1.4)})
 	else:
 		w.wish(id, {"do": "use", "target": best})
@@ -253,7 +278,6 @@ func _go_on(w, v: Dictionary, at: Vector2, t: float) -> void:
 	_to_since = t
 	var end := Vector2i((best / 3.0).round())
 	_been[end] = _been.get(end, 0) + 1
-	w.wish(id, {"do": "look", "at": _place(best)})
 	w.wish(id, {"do": "go", "at": _place(best), "run": rng.randf() < 0.3})
 
 

@@ -23,7 +23,11 @@ func keep(view: Dictionary, sees := Callable()) -> void:
 		var there := Vector2(_kept[id].what.at[0], _kept[id].what.at[1])
 		for e in eyes:
 			var at := Vector2(e.x, e.z)
-			if looks_at(at, e.look, {"wide": e.width, "far": e.far, "near": e.ear}, there) and (not sees.is_valid() or sees.call(at, there)):
+			# a dark house is seen into less far, and whoever is dead went nowhere: only from close by is such a place empty
+			var far := minf(e.far, float(_kept[id].what.get("from", e.far)))
+			if _kept[id].what.get("state", "") == "dead":
+				far = minf(far, e.ear * 2.0)
+			if looks_at(at, e.look, {"wide": e.width, "far": far, "near": e.ear}, there) and (not sees.is_valid() or sees.call(at, there)):
 				_kept.erase(id)
 				break
 

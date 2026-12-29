@@ -38,7 +38,7 @@
   "nobody_answers": 3,
   "seconds": 25},
 "goals": {
-  "get_up": "Find something to hold",
+  "get_up": "Find something to hold", "gun": "Take the pistol from the bench by the gate",
   "street": "Get south to the post office",
   "ilka": "Have Lidia's name read",
   "all_in": "Get everybody inside",

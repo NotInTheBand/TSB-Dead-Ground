@@ -1,18 +1,17 @@
 extends Control
-## What is worth a click: things on the ground, spots and doors. In sight each has a bright edge around itself, and
+## What is worth a click: things on the ground, spots and doors. In sight each has a soft light around itself, and
 ## from near a small sign above it that says what can be done there. Under the pointer all of it lights up. What is only
 ## remembered keeps the sign, paler. All of it comes from the view, so it shows nothing that this person doesn't know.
 ##   setup(lib, picture, scene)   take(view)   frame(dt, camera, me, over)   find(on, camera) -> {} or a hit   blink(at)
 
 const NEAR := 12.0			# metres from which a sign is seen
-const GRIP := 40.0			# points around a thing in which a click is meant for it, at 1080 lines
+const GRIP := 24.0			# points around a thing in which a click is meant for it, at 1080 lines
 const SMALL := 14.0			# the same for what is hardly wanted any more: an open door, a page that was read
 const SIGN := 40.0			# how high a sign is, its foot included
 const EDGE := Color("#FFF7E0")
 const OVER := Color("#8CC4FF")
-const DARK := Color("#0A0E11")
 const KINDS := {"search": ["search", "Search", "search"], "read": ["search", "Look at", "read"], "bench": ["search", "Use", "bench"],
-	"stove": ["search", "Use", "stove"], "radio": ["search", "Use", "radio"], "window": ["search", "Look out of", "read"]}
+	"stove": ["search", "Use", "stove"], "radio": ["search", "Use", "radio"], "window": ["search", "Look out of", "read"], "boot": ["search", "Open", "search"]}
 const LESS := ["rug", "swept", "lamp", "lamp_post", "puddle", "wire", "tree"]		# not what somebody means who points at a spot
 
 var lib
@@ -30,6 +29,8 @@ var _over := ""
 var _blinks := {}			# id -> seconds left
 var _rings := []			# round places without a thing: [points, how thick, colour]
 var _tall := 40
+var _watched = null			# the place that the own person keeps an eye on, null for none
+var _eye := Vector2.INF		# and where that is in the window
 var _show := []				# signs to draw: {at: its foot, sign, strong, over}
 
 
@@ -47,34 +48,59 @@ func setup(new_lib, new_picture, new_scene: Dictionary) -> void:
 	_things = lib.json("data/things")
 	for d in scene.get("doors", []):
 		_doors[d.id] = d
-	_calm = _paint(EDGE)
-	_bright = _paint(OVER)
+	var shaders = lib.of("body_yard/shaders")
+	_calm = shaders.glow(4)
+	shaders.light(_calm, EDGE, 0.5)
+	_bright = shaders.glow()
+	shaders.light(_bright, OVER, 1.0)
 	_lit = ShaderMaterial.new()
-	_lit.shader = load("res://dead_ground/body_yard/shaders/lit.gdshader")
+	_lit.shader = lib.of("body_yard/shaders").of("lit")
+	_lit.set_shader_parameter("tint", Color(0.8, 0.9, 1.0, 0.13))
 
 
-func _paint(c: Color) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://dead_ground/body_yard/shaders/outline.gdshader")
-	m.set_shader_parameter("tint", c)
-	var under := ShaderMaterial.new()
-	under.shader = m.shader
-	under.set_shader_parameter("tint", DARK)
-	m.next_pass = under
-	return m
+## Whether the screen already writes a name over this place: then our own sign would lie on top of it.
+static func is_named(at: Vector2, signs: Array) -> bool:
+	return signs.any(func(s): return at.distance_to(Vector2(s[0][0], s[0][1])) < 0.6)
+
+
+## Something to shoot at. Without a gun that has rounds in it there is nothing to do with it.
+static func tin(id: String, at: Vector2, label: String, view: Dictionary) -> Dictionary:
+	var me: Dictionary = view.me
+	var marked := ""			# one sign for all that stand on the rail
+	for x in view.spots:
+		if view.spots[x].kind == "tin" and not view.spots[x].get("searched", false) and (marked == "" or x < marked):
+			marked = x
+	var gun: bool = me.get("weapon", {}).has("clip") and int(me.weapon.get("rounds", 0)) + int(me.weapon.get("spare", 0)) > 0
+	return {"type": "spot", "id": id, "at": at, "label": label, "say": ("Shoot: " + label) if gun else label, "verb": "shoot" if gun else "no",
+		"why": "" if gun else "With a gun", "high": 1.0, "sign": "shoot", "calm": not gun or id != marked, "near": 22.0}
+
+
+## Other things are there now (body_yard/towns.gd).
+func land(now: Dictionary) -> void:
+	scene = now
+	_doors = {}
+	for d in scene.get("doors", []):
+		_doors[d.id] = d
 
 
 # ------------------------------------------------------------------ twenty times a second
 
 func take(view: Dictionary) -> void:
+	_watched = _v(view.me.watches) if view.me.get("watches") != null else null
 	var now := {}
 	for id in view.get("spots", {}):
 		var s: Dictionary = view.spots[id]
 		var done: bool = s.get("searched", false)
-		if done and (s.kind == "search" or picture.town.goes.has(id)):
+		if done and (s.kind in ["search", "tin"] or picture.town.goes.has(id)):
 			continue		# nothing left
-		var how: Array = KINDS.get(s.kind, KINDS.search)
 		var e := _entry(id, "spot", _v(s.at))
+		if s.kind == "tin":
+			e.merge(tin(id, e.at, str(s.label), view), true)
+			if e.nodes.is_empty() and picture.town.goes.has(id):
+				e.nodes = [picture.town.goes[id]]
+			now[id] = e
+			continue
+		var how: Array = KINDS.get(s.kind, KINDS.search)
 		e.verb = "take" if picture.town.goes.has(id) else how[0]
 		e.label = str(s.label)
 		e.say = "%s: %s" % ["Take" if e.verb == "take" else how[1], e.label]
@@ -92,6 +118,11 @@ func take(view: Dictionary) -> void:
 		e.verb = "take"
 		e.label = str(known.get("name", t.thing)) if known is Dictionary else str(t.thing)
 		e.say = "Take: " + e.label
+		if t.get("mine", false):
+			e.say = "Put it on again: " + e.label
+		elif known is Dictionary and known.has("pack") and view.me.get("pack") == null:
+			e.say = "Put it on: " + e.label
+		e.mine = t.get("mine", false)
 		e.sign = "take"
 		e.nodes = [picture._things[id]] if picture._things.has(id) else []
 		now[id] = e
@@ -125,6 +156,10 @@ func take(view: Dictionary) -> void:
 	for id in _all:
 		if not now.has(id):
 			_bare(_all[id])
+	for s in view.me.get("signs", []):
+		for id in now:
+			if now[id].type == "spot" and is_named(now[id].at, [s]):
+				now[id].named = true
 	_all = now
 
 
@@ -158,12 +193,6 @@ func frame(dt: float, camera: Camera3D, me: Vector2, over: Dictionary) -> void:
 	_over = str(over.get("id", ""))
 	var high := size.y if size.y > 0.0 else get_viewport().get_visible_rect().size.y
 	var s := maxf(high / 1080.0, 0.6)
-	# the edge is as thin in the window however far away the camera is
-	var metre: float = 2.0 * tan(deg_to_rad(camera.fov * 0.5)) * picture.zoom / high
-	for m in [_calm, _bright]:
-		var thin: float = metre * s * (2.2 if m == _calm else 3.4)
-		m.set_shader_parameter("wide", thin)
-		m.next_pass.set_shader_parameter("wide", thin + metre * s * 2.8)
 	_show = []
 	_rings = []
 	var room := 1			# hulls made in one picture
@@ -196,7 +225,9 @@ func frame(dt: float, camera: Camera3D, me: Vector2, over: Dictionary) -> void:
 				if is_instance_valid(n):
 					n.material_overlay = _lit if look == 2 else null
 		var strong := 0.0
-		if (far < NEAR and not e.calm) or (is_over and e.verb != "no" and not e.calm):
+		if e.get("named", false):
+			pass
+		elif e.get("mine", false) or (far < e.get("near", NEAR) and not e.calm) or (is_over and e.verb != "no" and not e.calm):
 			strong = 1.0 if seen or is_over or e.type != "door" else 0.0
 		e.strong = move_toward(e.strong, strong, dt * 5.0)
 		if e.strong > 0.01:
@@ -215,6 +246,11 @@ func frame(dt: float, camera: Camera3D, me: Vector2, over: Dictionary) -> void:
 			if ring.size() == 25:
 				_rings.append([ring, (3.4 if look == 2 else 2.4) * s, OVER if look == 2 else EDGE])
 	_apart()
+	_eye = Vector2.INF
+	if _watched != null:
+		var p := Vector3(_watched.x, 0.1, _watched.y)
+		if not camera.is_position_behind(p):
+			_eye = camera.unproject_position(p)
 	queue_redraw()
 
 
@@ -230,11 +266,23 @@ func _apart() -> void:
 
 func _draw() -> void:
 	for r in _rings:
-		draw_polyline(r[0], Color(DARK, 0.85), r[1] * 2.6, true)
-		draw_polyline(r[0], r[2], r[1], true)
+		K.soft_line(self, r[0], r[2], r[1])
+	if _eye != Vector2.INF:
+		eye(self, _eye, _tall * 0.36)
 	for d in _show:
 		var p: Texture2D = pointer.picture(d.sign, _tall)
 		draw_texture(p, (d.at - Vector2(p.get_width() * 0.5, _tall * 0.95)).round(), Color(1, 1, 1, d.strong))
+
+
+## A small eye on the ground: there they keep looking.
+static func eye(sheet: CanvasItem, at: Vector2, wide: float) -> void:
+	var lids := PackedVector2Array()
+	for i in 25:
+		var a := TAU * i / 24.0
+		lids.append(at + Vector2(cos(a), sin(a) * absf(sin(a)) * 0.62) * wide)
+	for c in [[Color(0.03, 0.05, 0.08, 0.75), 5.0], [EDGE, 2.0]]:
+		sheet.draw_polyline(lids, c[0], c[1] * wide / 14.0, true)
+		sheet.draw_circle(at, wide * 0.28 + (1.5 if c[1] > 3.0 else 0.0), c[0])
 
 
 ## The thing under the pointer: the nearest one in the window, {} if none is near enough. `off`: how many points away.

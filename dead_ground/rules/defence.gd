@@ -474,6 +474,7 @@ func _medic(m: Dictionary) -> void:
 				_w.s.crew.holds.erase(id)
 				_w.infected.hurt(_w, i, 45.0, at, id, 1.6, 0.8)
 				_w.noise.make(_w, "shot", at, 60.0, id)
+				_w.shot(id, at, m.to, i.at, true)
 				_w.tell_who_sees(at, {"kind": "hit", "who": id, "at": _w.plain(at), "by": m.to})
 				_w.course.do(_w, [{"talk": "doyle_back", "at": _w.plain(at), "hear": 30}], "")
 				world.walk(id, _w.from_plain(d.medic.stands), 2.4)
@@ -599,9 +600,8 @@ func do(w, e: Dictionary, _who: String) -> bool:
 			w.doors.swing(w, e.swing, e.open, "")
 	elif e.has("gives"):
 		for h in w.s.heroes.values():
-			var without: bool = not e.get("lacking", false) or e.gives.all(func(g): return w.things.has(h, g[0]) == 0)
-			for g in e.gives if without else []:
-				w.things.give(w, h, g[0], int(g[1]))
+			if h.state != "dead":
+				w.things.hand_out(w, h, e.gives, e.get("lacking", false))
 	else:
 		return false
 	return true

@@ -1,0 +1,23 @@
+{
+ "note": "What two of them say before the fists, when somebody parts them, when nobody does, and later. `after`: what has happened (data/morale.json). Any line can be the last one, because stepping in ends it. {fallen}: a dead recruit, never a player.",
+ "before": [
+  {"after": "recruit_left_behind", "lines": [["west", "You left {fallen} lying there.", ""], ["ru", "Повтори.", "Say that again."], ["west", "You left him. I saw you look.", ""]]},
+  {"after": "recruit_died", "lines": [["ru", "Ты стоял. Ты просто стоял.", "You stood there. You just stood there."], ["west", "I was reloading.", ""], ["ru", "Стоял.", "Stood."]]},
+  {"after": "hungry", "lines": [["west", "That was the last tin. Who had the last tin?", ""], ["ru", "Кто нашёл.", "Whoever found it."], ["west", "I found it.", ""]]},
+  {"after": "shot_at_a_camp", "lines": [["ru", "Там был мой взвод.", "That was my platoon."], ["west", "They shot first.", ""], ["ru", "Все так говорят.", "Everybody says that."]]},
+  {"after": "looted_townsperson", "lines": [["ru", "Положи назад.", "Put it back."], ["west", "He doesn't need it.", ""], ["ru", "Назад.", "Back."]]},
+  {"after": "long_without_sleep", "lines": [["west", "Tell him to stop humming.", ""], ["ru", "Это не я.", "That isn't me."], ["west", "Then who is it?", ""]]}
+ ],
+ "broken_up": [
+  ["west", "He started it. ...No. I did.", ""],
+  ["ru", "Всё. Всё. Руки убери.", "Enough. Enough. Hands off."]
+ ],
+ "ended_alone": [
+  ["ru", "Зуб.", "A tooth."],
+  ["west", "Mine or yours?", ""]
+ ],
+ "afterwards": [
+  [["ru", "Курить будешь?", "You want a smoke?"], ["west", "I don't smoke.", ""], ["ru", "Я тоже.", "Me neither."]],
+  [["west", "You hit like my brother.", ""], ["ru", "Сильно?", "Hard?"], ["west", "No.", ""]]
+ ]
+}

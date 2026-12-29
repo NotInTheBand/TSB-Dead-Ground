@@ -1,0 +1,13 @@
+{
+ "note": "Crowds of infected who walk along streets without looking for ways (rules/crowd.gd). All numbers are first guesses. metres, seconds. ages: by `lost`, 0 where it began yesterday, 1 where it began.",
+ "wakes": 30, "for_others": 16, "rests": 48, "in_a_tick": 3, "most_waiting": 60,
+ "rough_from": 160, "stops": 0.03, "stop_for": [3, 14], "strolls": 9, "herd_reach": 45,
+ "roam": {"note": "groups on their way over the land (rules/roam.gd). goes: how far to the next place, rests: how long there. carries: a noise that reaches so many metres calls a group from so many times as far, calls_every: never two within that time. guess: how wrong they are about where, as a share of the way. fills_to: up to this share of a street comes back, only with nobody within fills_away. starts_away, new_away: no group sets out nearer to a player, at the beginning and later",
+  "pace": [0.7, 1.0], "wide": 5, "long": 12, "goes": [120, 900], "rests": [20, 90], "heard_from": 6, "heard": 110, "groans": [14, 30],
+  "calls_from": 45, "carries": 5, "calls_every": 90, "guess": 0.15, "fills_to": 0.5, "fills_within": 40, "fills_away": 220, "starts_away": 90, "new_every": 240, "new_away": 350},
+ "ages": [
+  {"upto": 0.35, "name": "fresh", "kinds": {"stander": 1.0}, "clothes": ["coat_grey", "coat_brown", "work_blue", "coat_white"], "pace": [0.5, 0.9]},
+  {"upto": 0.75, "name": "days", "kinds": {"stander": 0.88, "stander_helmet": 0.12}, "clothes": ["coat_grey", "coat_brown", "work_blue", "soldier"], "pace": [0.45, 0.8]},
+  {"upto": 1.0, "name": "oldest", "kinds": {"stander": 0.8, "stander_helmet": 0.2}, "clothes": ["coat_grey", "coat_brown", "soldier", "soldier_east"], "pace": [0.35, 0.6], "herd": [8, 14]}
+ ]
+}

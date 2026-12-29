@@ -1,14 +1,32 @@
 {
-  "note": "Every number is a guess to be changed. m, s, degrees. loud: how far a shot is heard. bleeds: s in which somebody can still save him. triage: s it takes. settles: s he has to stand still before he can shoot.",
+  "note": "The twenty people whom one can win over, and what each kind of them can do. Every number is a guess to be changed. m, s, degrees. loud: how far a shot is heard. bleeds: s in which somebody can still save them. triage: s it takes. settles: s they have to stand still before they can shoot. faction: west, ru or town. gear: what they bring along (vest_of: a plate carrier for those of these sides). steady: how well they shoot with a gun that isn't theirs, of 1. skill: what is spread evenly when the host divides them. price: only those who stand at a counter have one, with \"money\": \"usd\" if it isn't rubles.",
   "kinds": {
-    "rifleman": {"walks": 1.8, "runs": 4.2, "sees": 34, "wide": 110, "reach": 32, "rounds": 60, "burst": 1, "every": 1.1, "damage": 45, "aim": 0.85, "loud": 90, "settles": 0.4, "butt": 40, "bleeds": 60, "triage": 5},
-    "gunner": {"walks": 1.6, "runs": 3.4, "sees": 32, "wide": 110, "reach": 38, "rounds": 200, "burst": 5, "every": 0.9, "damage": 34, "aim": 0.55, "loud": 160, "settles": 1.6, "butt": 40, "bleeds": 60, "triage": 5},
-    "sniper": {"walks": 1.7, "runs": 3.8, "sees": 60, "wide": 60, "reach": 60, "rounds": 24, "burst": 1, "every": 3.2, "damage": 150, "aim": 1.0, "loud": 120, "settles": 1.2, "butt": 35, "bleeds": 60, "triage": 5}
+    "rifleman": {"walks": 1.8, "runs": 4.2, "sees": 34, "wide": 110, "reach": 32, "rounds": 60, "burst": 1, "every": 0.95, "damage": 45, "aim": 0.85, "loud": 90, "settles": 0.4, "butt": 40, "bleeds": 60, "triage": 5, "steady": 1.0, "gear": {"gun": "rifle", "vest_of": ["west", "ru"], "holds": [["rifle_rounds", 50], ["dressing", 1]]}},
+    "gunner": {"walks": 1.6, "runs": 3.4, "sees": 32, "wide": 110, "reach": 38, "rounds": 200, "burst": 5, "every": 0.7, "damage": 34, "aim": 0.55, "loud": 160, "settles": 1.6, "butt": 40, "bleeds": 60, "triage": 5, "steady": 1.0, "gear": {"gun": "machine_gun", "vest_of": ["west", "ru"], "pack": "satchel", "holds": [["belt", 100], ["dressing", 1]]}},
+    "sniper": {"walks": 1.7, "runs": 3.8, "sees": 60, "wide": 60, "reach": 60, "rounds": 24, "burst": 1, "every": 2.7, "damage": 150, "aim": 1.0, "loud": 120, "settles": 1.2, "butt": 35, "bleeds": 60, "triage": 5, "steady": 1.0, "gear": {"gun": "rifle_sniper", "vest_of": ["west", "ru"], "holds": [["rifle_rounds", 19], ["dressing", 1]]}},
+    "hunter": {"walks": 1.8, "runs": 4.0, "sees": 48, "wide": 80, "reach": 48, "rounds": 30, "burst": 1, "every": 1.7, "damage": 110, "aim": 0.95, "loud": 90, "settles": 0.8, "butt": 40, "bleeds": 60, "triage": 5, "steady": 1.0, "gear": {"gun": "hunting_rifle", "pack": "satchel", "holds": [["rifle_rounds", 25], ["dressing", 1]]}},
+    "townsman": {"walks": 1.8, "runs": 3.8, "sees": 28, "wide": 110, "reach": 18, "rounds": 24, "burst": 1, "every": 1.15, "damage": 30, "aim": 0.5, "loud": 70, "settles": 0.6, "butt": 30, "bleeds": 60, "triage": 5, "steady": 0.75, "gear": {"gun": "carbine", "holds": [["pistol_rounds", 16], ["dressing", 1]]}}
   },
   "men": {
-    "zakhar": {"look": {"weapon": "rifle", "model": "man_b", "coat": "#646049", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "sniper", "price": 500},
-    "timur": {"look": {"weapon": "machinegun", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "gunner", "price": 500},
-    "lyosha": {"look": {"weapon": "rifle", "model": "man_b", "coat": "#56543f", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "price": 500},
-    "kostya": {"look": {"weapon": "rifle", "model": "man_b", "coat": "#6a6348", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "price": 500}
+    "zakhar": {"look": {"weapon": "rifle", "model": "man_b", "coat": "#646049", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "sniper", "price": 500, "faction": "ru", "skill": "sniper"},
+    "timur": {"look": {"weapon": "machinegun", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "gunner", "price": 500, "faction": "ru", "skill": "gun"},
+    "lyosha": {"look": {"weapon": "rifle", "model": "man_b", "coat": "#56543f", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "price": 500, "faction": "ru", "skill": ""},
+    "kostya": {"look": {"weapon": "rifle", "model": "man_b", "coat": "#6a6348", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "price": 500, "faction": "ru", "skill": ""},
+    "amory": {"look": {"clothes": "soldier"}, "kind": "rifleman", "faction": "west", "skill": ""},
+    "dacre": {"look": {"clothes": "soldier"}, "kind": "rifleman", "faction": "west", "skill": ""},
+    "polina": {"look": {"clothes": "coat_red", "model": "polina"}, "kind": "townsman", "faction": "town", "skill": ""},
+    "anatoly": {"look": {"clothes": "work_blue"}, "kind": "townsman", "faction": "town", "skill": ""},
+    "vera": {"look": {"clothes": "coat_grey", "model": "woman_a"}, "kind": "townsman", "faction": "town", "skill": ""},
+    "ivan": {"look": {"clothes": "coat_brown"}, "kind": "townsman", "faction": "town", "skill": ""},
+    "zoya": {"look": {"clothes": "sheepskin", "model": "woman_b"}, "kind": "hunter", "faction": "town", "skill": "sniper"},
+    "miron": {"look": {"clothes": "sheepskin"}, "kind": "townsman", "faction": "town", "skill": ""},
+    "mayhew": {"look": {"clothes": "soldier"}, "kind": "rifleman", "faction": "west", "skill": "medic"},
+    "lund": {"look": {"clothes": "soldier"}, "kind": "rifleman", "faction": "west", "skill": ""},
+    "yefim": {"look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "faction": "ru", "skill": ""},
+    "raisa": {"look": {"clothes": "soldier_east", "model": "woman_a", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "faction": "ru", "skill": ""},
+    "ives": {"look": {"clothes": "soldier"}, "kind": "rifleman", "faction": "west", "skill": ""},
+    "remizov": {"look": {"clothes": "soldier_east", "model": "man_b", "coat": "#5c5a46", "legs": "#4b4a3a", "hat": "#4a3f35"}, "kind": "rifleman", "faction": "ru", "skill": ""},
+    "kemp": {"look": {"clothes": "soldier"}, "kind": "rifleman", "faction": "west", "skill": ""},
+    "nyura": {"look": {"clothes": "coat_white", "model": "woman_b"}, "kind": "townsman", "faction": "town", "skill": ""}
   }
 }

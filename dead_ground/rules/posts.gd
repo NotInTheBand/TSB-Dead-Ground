@@ -139,8 +139,7 @@ func wish(hero: String, what: Dictionary) -> bool:
 		var id: String = offer.get("post", "")
 		match offer.do:
 			"raise":
-				cloths[hero] = w.time
-				w.tell("cloth", {"by": hero, "up": true})
+				raise(hero)
 			"lower":
 				_lower(hero)
 			"truth":
@@ -164,6 +163,18 @@ func wish(hero: String, what: Dictionary) -> bool:
 	return false
 
 
+func raise(hero: String) -> void:
+	cloths[hero] = w.time
+	w.tell("cloth", {"by": hero, "up": true})
+
+
+## Whoever holds a white cloth and can't any more.
+func lower_who_must() -> void:
+	for hero in cloths.keys():
+		if not w.is_up(hero) or not w.carries(hero, "white_cloth"):
+			_lower(hero)
+
+
 func _lower(hero: String) -> void:
 	cloths.erase(hero)
 	w.tell("cloth", {"by": hero, "up": false})
@@ -185,9 +196,7 @@ func _hold(id: String) -> void:
 
 ## Somebody stands between two posts with a white cloth. They stop at once, to see what that is. If it stays quiet, for good.
 func _cloths() -> void:
-	for hero in cloths.keys():
-		if not w.is_up(hero) or not w.carries(hero, "white_cloth"):
-			_lower(hero)
+	lower_who_must()
 	for id in posts:
 		var other := _fights(id)
 		if other == "" or id > other:
@@ -321,6 +330,7 @@ func _meet(id: String, now: Dictionary, men: Array) -> void:
 				now.since = w.time
 				now.nearest = far
 				w.noise(_middle(id), d.loud, "shot", men[0])
+				w.shows(men[0], nearest, w.at(nearest) + (_middle(id) - w.at(nearest)).normalized() * 2.5, true)       # into the snow before their feet
 				_say(id, "warn", men[0])
 				w.tell("warning_shot", {"post": id})
 		"warned":
@@ -365,7 +375,9 @@ func _shoot(id: String, now: Dictionary, men: Array) -> void:
 		if target != "":
 			w.noise(at, d.loud, "shot", man)
 			w.tell("post_shoots", {"post": id, "man": man, "at": target})
-			if w.roll() < hits:
+			var does: bool = w.roll() < hits
+			w.shows(man, target, w.at(target), does)
+			if does:
 				w.harm(target, 45.0 if w.is_foe(target) else d.damage * (w.lv("posts") if target in party else 1.0), man)
 
 

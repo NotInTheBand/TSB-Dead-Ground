@@ -2,7 +2,7 @@ extends RefCounted
 ## Whether two computers play the same Dead Ground. The one with the friend compares a print of all files that decide something.
 ## In a finished program scripts have another form than beside the editor, so everybody needs the same download.
 
-const WIRE := 2			# goes up when the packets change
+const WIRE := 7			# goes up when the packets change
 
 
 static func print_of(lib) -> String:

@@ -1,0 +1,18 @@
+{
+ "note": "How camps receive whoever comes, by those with them whom they can see. Never dice: the same group always gets the same answer there. army: whose people live there (west, ru, town, both, none). first: 'table' (by who comes), 'open', 'on_edge' or 'reversed' (deserters: uniforms in a line frighten them). shift: so many steps harder. shoots: whether they would. Distances in metres, times in seconds. Every number is a guess.",
+ "rules": {"sees": 60, "calls_at": 50, "too_close": 14, "talks_at": 26, "talks_after": 3, "waits": 7, "aims": 4, "forgets": 45, "afar": 120, "together": 40, "few": 4, "many": 10, "line": 4, "help_counts": 5,
+  "reach": 45, "every": [1.6, 3.2], "hits": 0.45, "damage": 14, "loud": 90},
+ "camps": {
+  "halt": {"army": "west", "shift": 1, "name": "The halt", "afar": "Lit train windows, and two of ours walking beside them"},
+  "lookout": {"army": "ru", "name": "The lookout", "afar": "A red lamp, high up, and a ladder that is pulled up"},
+  "new_blocks": {"army": "town", "name": "The new blocks", "afar": "Candles, high up, and planks between the balconies"},
+  "allotments": {"army": "town", "name": "The allotments", "afar": "Smoke from one chimney"},
+  "kamenka": {"army": "town", "first": "open", "name": "Kamenka", "afar": "A lamp over a bus shelter, cases in a row"},
+  "lipki": {"army": "town", "name": "Lipki", "afar": "A bell, always the same beat"},
+  "crossroads": {"army": "both", "first": "open", "name": "The crossroads", "afar": "A fire, and two uniforms at it"},
+  "north_bank": {"army": "west", "shift": 1, "name": "The north bank", "afar": "Muzzle flashes, sandbags, our flag"},
+  "south_bank": {"army": "ru", "shift": 1, "name": "The south bank", "afar": "Muzzle flashes, sandbags, their flag"},
+  "power_station": {"army": "both", "first": "open", "name": "The power station", "afar": "Two chimneys, steam, every window lit"},
+  "sawmill": {"army": "none", "first": "reversed", "name": "The sawmill", "afar": "No flag. Two coats without badges on a line"}
+ }
+}

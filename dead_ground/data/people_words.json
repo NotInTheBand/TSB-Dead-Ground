@@ -1,6 +1,7 @@
 {
  "note": "[Russian, English]. By mood, then by place (any, queue, stop, bench, square), or by moment. Shown above a head, the English small beneath.",
  "calm": {
+		"home": [["Чай ещё есть.", "There's some tea left."], ["Дров ещё на неделю.", "Enough wood for another week."], ["Соседи стучали. Два раза, как договорились.", "The neighbours knocked. Twice, as agreed."], ["Вода набрана. Даже в вазе.", "All the water's filled. Even the vase."], ["Кошка первая услышала.", "The cat heard it first."], ["Свет не зажигай.", "Don't put the light on."], ["Чья очередь у окна?", "Whose turn at the window?"], ["Банки кончаются. Огурцы остались.", "Tins are running out. There are still cucumbers."], ["Мы же только ремонт закончили.", "We'd only just finished redecorating."]],
   "any": [
    ["Опять нет связи.", "No signal again."],
    ["Телефон молчит с утра.", "Phone's been dead since morning."],
@@ -31,6 +32,7 @@
   ]
  },
  "uneasy": {
+		"home": [["Слышишь?", "Do you hear that?"], ["Они опять в переулке.", "They're in the lane again."], ["Дверь заперта?", "Is the door locked?"], ["Это сверху или снизу?", "Is that upstairs or downstairs?"], ["Стучали один раз. Не наши.", "One knock. Not one of ours."]],
   "upper_town": [
    ["Это только на выходные.", "It's only for the weekend."],
    ["Хлеба больше нет.", "There's no bread left."],

@@ -18,6 +18,7 @@ func _init() -> void:
 			_truck(level, players)
 			_chemist(level, players)
 	_steps()
+	_pistol_goal()
 	kit.done(self)
 
 
@@ -65,6 +66,27 @@ func _watch(w, seconds: float, ids: Array) -> Dictionary:
 			w = fresh
 	out.w = w
 	return out
+
+
+## The goal about the pistol goes from the list at the crossroads. Whoever had met it keeps it for the closing screen, also
+## after a save.
+func _pistol_goal() -> void:
+	for took in [true, false]:
+		var w = _street("easy", 1, Vector2(0, 5), Vector2(0, 20))
+		var h: Dictionary = w.s.heroes.p1
+		w.things.arm(w, h, "spade")
+		kit.run(w, 1.0)
+		if took:
+			w.things.arm(w, h, "pistol")
+			kit.run(w, 1.0)
+			kit.ok("the goal about the pistol is met", w.s.goals.any(func(g): return g.id == "gun" and g.done))
+		w.body.take("p1")
+		w.body.put("p1", "hero", w.body.nearest(Vector2(0, 150), Vector2(0, 150)), 0.0, {"role": h.role})
+		kit.run(w, 1.0)
+		var fresh = kit.scene_with_all("cooper_street", 1, 77)[0]
+		kit.ok("saved at the crossroads", keeping.load_state(fresh, keeping.from_text(keeping.to_text(keeping.save(w)))) == "")
+		kit.ok("the goal is off the list", not fresh.s.goals.any(func(g): return g.id == "gun"))
+		kit.ok("the end knows about the pistol, taken: %s" % took, fresh.s.flags.has("goal gun") == took)
 
 
 func _alley(level: String, players: int) -> void:

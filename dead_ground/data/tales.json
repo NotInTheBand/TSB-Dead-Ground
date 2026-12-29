@@ -1,0 +1,886 @@
+{
+ "note": "Made by dev/make_tales.py: houses (by plot) that tell something, and people out of doors. who: how many live there.",
+ "houses": {
+  "fou_47": {
+   "tale": "polinas_flat",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "The door frame",
+     "by": "door",
+     "reads": "tale_polinas_flat"
+    }
+   ]
+  },
+  "new_25": {
+   "tale": "boots",
+   "who": 1,
+   "lines": [
+    [
+     "Тише. Они наконец уснули.",
+     "Quiet. They've finally fallen asleep."
+    ]
+   ],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Boots",
+     "by": "door",
+     "reads": "tale_boots"
+    }
+   ],
+   "lamp": {
+    "kind": "candle",
+    "by": "table"
+   }
+  },
+  "f1_1": {
+   "tale": "milk",
+   "who": 1,
+   "lines": [
+    [
+     "Молоко? Кружку свою давайте.",
+     "Milk? Give me your own cup."
+    ]
+   ],
+   "holds": [],
+   "looks": [],
+   "lamp": {
+    "kind": "lamp",
+    "by": "table"
+   }
+  },
+  "new_70": {
+   "tale": "jacket",
+   "who": 0,
+   "lines": [],
+   "holds": [
+    {
+     "thing": "rifle_rounds",
+     "count": 30
+    }
+   ],
+   "looks": [
+    {
+     "label": "A jacket",
+     "by": "door",
+     "reads": "tale_jacket"
+    }
+   ]
+  },
+  "f12_1": {
+   "tale": "nobody_home",
+   "who": 2,
+   "lines": [
+    [
+     "Никого нет.",
+     "There's nobody here."
+    ]
+   ],
+   "holds": [],
+   "looks": [],
+   "lamp": {
+    "kind": "lamp",
+    "by": "table",
+    "out": true
+   }
+  },
+  "f38_1": {
+   "tale": "two_notes",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Two notes",
+     "by": "door",
+     "reads": "tale_two_notes"
+    }
+   ]
+  },
+  "f22_1": {
+   "tale": "firewood",
+   "who": 1,
+   "lines": [
+    [
+     "Дров занеси. Раз уж пришёл.",
+     "Bring in some wood, since you're here."
+    ]
+   ],
+   "holds": [],
+   "looks": [
+    {
+     "label": "The stove",
+     "by": "stove",
+     "reads": "tale_firewood"
+    }
+   ],
+   "lamp": {
+    "kind": "fire",
+    "by": "stove"
+   }
+  },
+  "f33_1": {
+   "tale": "stretcher_lane",
+   "who": 0,
+   "lines": [],
+   "holds": [
+    {
+     "thing": "dressing",
+     "count": 1
+    }
+   ],
+   "looks": [
+    {
+     "label": "A bed frame",
+     "by": "door",
+     "reads": "tale_stretcher_lane"
+    }
+   ]
+  },
+  "f24_1": {
+   "tale": "birthday",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "A cake",
+     "by": "table",
+     "reads": "tale_birthday"
+    }
+   ]
+  },
+  "f44_1": {
+   "tale": "hunters_hut",
+   "who": 0,
+   "lines": [],
+   "holds": [
+    {
+     "thing": "rifle_rounds",
+     "count": 8
+    }
+   ],
+   "looks": [
+    {
+     "label": "A board",
+     "by": "door",
+     "reads": "tale_hunters_hut"
+    }
+   ]
+  },
+  "f43_1": {
+   "tale": "radio_man",
+   "who": 0,
+   "lines": [],
+   "holds": [
+    {
+     "thing": "battery",
+     "count": 1
+    }
+   ],
+   "looks": [
+    {
+     "label": "A log book",
+     "by": "table",
+     "reads": "tale_radio_man"
+    }
+   ]
+  },
+  "f15_1": {
+   "tale": "honesty",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "A book",
+     "by": "table",
+     "reads": "tale_honesty"
+    }
+   ]
+  },
+  "gar_13": {
+   "tale": "water",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Pots and bowls",
+     "by": "table",
+     "reads": "tale_water"
+    }
+   ]
+  },
+  "hos_15": {
+   "tale": "boxes",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Moving boxes",
+     "by": "table",
+     "reads": "tale_boxes"
+    }
+   ]
+  },
+  "f34_1": {
+   "tale": "ordinary_farm_1",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Felt boots",
+     "by": "door",
+     "reads": "tale_ordinary_farm_1"
+    }
+   ]
+  },
+  "f27_1": {
+   "tale": "ordinary_farm_2",
+   "who": 0,
+   "lines": [],
+   "holds": [
+    {
+     "thing": "tin",
+     "count": 1
+    }
+   ],
+   "looks": [
+    {
+     "label": "Jars",
+     "by": "cupboard",
+     "reads": "tale_ordinary_farm_2"
+    }
+   ]
+  },
+  "new_45": {
+   "tale": "ordinary_flat",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "The sink",
+     "by": "cupboard",
+     "reads": "tale_ordinary_flat"
+    }
+   ]
+  },
+  "vzim_9": {
+   "tale": "vzim_9",
+   "who": 3,
+   "lines": [],
+   "holds": [],
+   "looks": [],
+   "lamp": {
+    "kind": "lamp",
+    "by": "table"
+   }
+  },
+  "vlip_chapel": {
+   "tale": "vlip_chapel",
+   "who": 1,
+   "lines": [
+    [
+     "Пока звонит, они там. Час я, час сестра.",
+     "As long as it rings, they stay there. An hour me, an hour my sister."
+    ]
+   ],
+   "holds": [],
+   "looks": [],
+   "rings": {
+    "what": "bell",
+    "every": 4.0,
+    "loud": 150
+   }
+  },
+  "vled_12": {
+   "tale": "vled_12",
+   "who": 1,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_vled_12"
+    }
+   ]
+  },
+  "vled_1": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_door_vled_1"
+    }
+   ]
+  },
+  "vled_2": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_ledvino"
+    }
+   ]
+  },
+  "vled_4": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_ledvino"
+    }
+   ]
+  },
+  "vled_5": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_ledvino"
+    }
+   ]
+  },
+  "vled_6": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_ledvino"
+    }
+   ]
+  },
+  "vled_7": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_ledvino"
+    }
+   ]
+  },
+  "vled_8": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_ledvino"
+    }
+   ]
+  },
+  "vled_9": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_ledvino"
+    }
+   ]
+  },
+  "vled_10": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_ledvino"
+    }
+   ]
+  },
+  "vled_11": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_door_vled_11"
+    }
+   ]
+  },
+  "vled_13": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_door_vled_13"
+    }
+   ]
+  },
+  "vled_14": {
+   "tale": "ledvino",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Chalk",
+     "by": "door",
+     "reads": "tale_door_vled_14"
+    }
+   ]
+  },
+  "owea_1": {
+   "tale": "weather_book",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "The station's book",
+     "by": "table",
+     "reads": "tale_weather_book"
+    }
+   ]
+  },
+  "opow_1": {
+   "tale": "line_seven",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "The shift log",
+     "by": "table",
+     "reads": "tale_line_seven"
+    }
+   ]
+  },
+  "ores_1": {
+   "tale": "photograph",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "A photograph",
+     "by": "sideboard",
+     "reads": "tale_photograph"
+    }
+   ]
+  },
+  "hos_1": {
+   "tale": "hospital_form",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Forms",
+     "by": "counter",
+     "reads": "tale_hospital_form"
+    }
+   ]
+  },
+  "the_1": {
+   "tale": "row_five",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "looks": [
+    {
+     "label": "Row five",
+     "by": "street_bench",
+     "reads": "tale_row_five"
+    }
+   ]
+  },
+  "f18_1": {
+   "tale": "nails",
+   "who": 0,
+   "lines": [],
+   "holds": [],
+   "nailed": true,
+   "looks": [
+    {
+     "label": "A hammer",
+     "by": "door",
+     "reads": "tale_nails"
+    }
+   ]
+  }
+ },
+ "outside": [
+  {
+   "id": "kamenka_stop",
+   "at": [
+    -943.5,
+    1503.5
+   ],
+   "spread": [
+    6,
+    5
+   ],
+   "count": 11,
+   "lines": [
+    [
+     "Он придёт. Снег, вот и опаздывает.",
+     "He'll come. It's the snow, that's why he's late."
+    ]
+   ]
+  },
+  {
+   "id": "tikhaya_fisher",
+   "at": [
+    -427,
+    534
+   ],
+   "spread": [
+    0.4,
+    0.4
+   ],
+   "count": 1,
+   "sits": -1.57,
+   "look": {
+    "clothes": "sheepskin"
+   },
+   "lines": [
+    [
+     "Молчать умеете. Это редкость.",
+     "You know how to be quiet. That's rare."
+    ]
+   ]
+  },
+  {
+   "id": "zarechye_washer",
+   "at": [
+    890,
+    2336.2
+   ],
+   "spread": [
+    2,
+    0.5
+   ],
+   "count": 1,
+   "look": {
+    "model": "woman_a"
+   },
+   "lines": [
+    [
+     "Висят, и ладно. Они своих не трогают.",
+     "Let them hang. They don't touch their own."
+    ]
+   ]
+  }
+ ],
+ "props": [
+  {
+   "id": "tale_bench",
+   "kind": "street_bench",
+   "at": [
+    -938.6,
+    1503.5
+   ],
+   "size": [
+    0.6,
+    2.4
+   ],
+   "height": 0.5,
+   "blocks": "walk"
+  },
+  {
+   "id": "tale_case_0",
+   "kind": "suitcases",
+   "at": [
+    -945.6,
+    1507.3
+   ],
+   "size": [
+    1.2,
+    0.9
+   ],
+   "height": 0.8,
+   "blocks": "walk"
+  },
+  {
+   "id": "tale_case_1",
+   "kind": "suitcases",
+   "at": [
+    -941.4,
+    1507.6
+   ],
+   "size": [
+    1.2,
+    0.9
+   ],
+   "height": 0.8,
+   "blocks": "walk"
+  },
+  {
+   "id": "tale_case_2",
+   "kind": "suitcases",
+   "at": [
+    -944.6,
+    1502.6
+   ],
+   "size": [
+    1.2,
+    0.9
+   ],
+   "height": 0.8,
+   "blocks": "walk"
+  },
+  {
+   "id": "tale_fisher_seat",
+   "kind": "crates",
+   "at": [
+    -427,
+    534.1
+   ],
+   "size": [
+    0.6,
+    0.5
+   ],
+   "height": 0.45,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_fisher_hole",
+   "kind": "ice_hole",
+   "at": [
+    -427,
+    532.7
+   ],
+   "size": [
+    0.9,
+    0.9
+   ],
+   "height": 0.04,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_fisher_planks_0",
+   "kind": "duckboards",
+   "at": [
+    -435.5,
+    535.5
+   ],
+   "size": [
+    6,
+    0.9
+   ],
+   "height": 0.07,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_fisher_planks_1",
+   "kind": "duckboards",
+   "at": [
+    -430.3,
+    535.5
+   ],
+   "size": [
+    4,
+    0.9
+   ],
+   "height": 0.07,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_reeds_0",
+   "kind": "reeds",
+   "at": [
+    -438.5,
+    521
+   ],
+   "size": [
+    2.4,
+    6
+   ],
+   "height": 1.6,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_reeds_1",
+   "kind": "reeds",
+   "at": [
+    -437,
+    517.5
+   ],
+   "size": [
+    5,
+    2
+   ],
+   "height": 1.6,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_reeds_2",
+   "kind": "reeds",
+   "at": [
+    -422,
+    517
+   ],
+   "size": [
+    7,
+    2
+   ],
+   "height": 1.6,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_reeds_3",
+   "kind": "reeds",
+   "at": [
+    -415.5,
+    524
+   ],
+   "size": [
+    2.2,
+    8
+   ],
+   "height": 1.6,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_reeds_4",
+   "kind": "reeds",
+   "at": [
+    -416,
+    545
+   ],
+   "size": [
+    2.4,
+    9
+   ],
+   "height": 1.6,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_reeds_5",
+   "kind": "reeds",
+   "at": [
+    -425,
+    554.5
+   ],
+   "size": [
+    9,
+    2.2
+   ],
+   "height": 1.6,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_reeds_6",
+   "kind": "reeds",
+   "at": [
+    -437,
+    551
+   ],
+   "size": [
+    3,
+    6
+   ],
+   "height": 1.6,
+   "blocks": "none"
+  },
+  {
+   "id": "tale_wash_0",
+   "kind": "laundry_line",
+   "at": [
+    890,
+    2347
+   ],
+   "size": [
+    11,
+    0.15
+   ],
+   "height": 1.9,
+   "turn": 0,
+   "hangs": true,
+   "blocks": "both"
+  },
+  {
+   "id": "tale_wash_1",
+   "kind": "laundry_line",
+   "at": [
+    890,
+    2343
+   ],
+   "size": [
+    11,
+    0.15
+   ],
+   "height": 1.9,
+   "turn": 0,
+   "hangs": true,
+   "blocks": "both"
+  },
+  {
+   "id": "tale_wash_2",
+   "kind": "laundry_line",
+   "at": [
+    890,
+    2339
+   ],
+   "size": [
+    11,
+    0.15
+   ],
+   "height": 1.9,
+   "turn": 0,
+   "hangs": true,
+   "blocks": "both"
+  }
+ ],
+ "signs": [
+  {
+   "id": "white_bus",
+   "at": [
+    -938.2,
+    1501.2
+   ],
+   "label": "Two timetables",
+   "reads": "tale_white_bus"
+  }
+ ]
+}

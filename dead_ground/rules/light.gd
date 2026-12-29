@@ -6,6 +6,8 @@ extends RefCounted
 ## one always burns. `w.s.dark` has those that are off. Course: `do` {"lights_out": from}, {"lights_on": from}, `when` {"dark": from}.
 ## Torches and headlights are lights as well, and a friend's torch lights a place for everybody.
 
+const NOTHING := [-1, null, null]
+
 
 static func is_night(w) -> bool:
 	return w.scene.get("light", {}).get("night", false) == true
@@ -65,3 +67,40 @@ static func switch(w, from: String, on: bool) -> void:
 			w.s.dark[from] = true
 		w.remove_meta("lights")
 		w.tell_all({"kind": "lights", "from": from, "on": on})
+
+
+## `is_lit` for whoever asks about hundreds of places: each answer counts until the end of the turn, for everybody who asks. `forget` when
+## something begins or ceases to be in the way, such as a door.
+static func falls(w, at: Vector2) -> bool:
+	var known: Array = w.get_meta("lit", NOTHING)
+	if known[0] != w.turn or not is_same(known[1], all(w)) or not is_same(known[2], w.s):
+		var lights := all(w)
+		var places := PackedVector2Array()
+		var reaches := PackedFloat64Array()
+		for l in lights:
+			places.append(l.at)
+			reaches.append(l.reach * l.reach)
+		known = [w.turn, lights, w.s, {}, places, reaches]
+		w.set_meta("lit", known)
+	var is_: Variant = known[3].get(at)
+	if is_ != null:
+		return is_
+	var out := false
+	var from: PackedVector2Array = known[4]
+	var far2: PackedFloat64Array = known[5]
+	for k in from.size():
+		var off := at.distance_squared_to(from[k])
+		if off > far2[k]:
+			continue
+		var l: Dictionary = known[1][k]
+		if l.has("wide") and off > 4.0 and absf(angle_difference(l.look, (at - from[k]).angle())) > l.wide / 2.0:
+			continue
+		if off < 1.0 or w.body.sees(from[k], at):
+			out = true
+			break
+	known[3][at] = out
+	return out
+
+
+static func forget(w) -> void:
+	w.remove_meta("lit")

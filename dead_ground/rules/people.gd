@@ -10,6 +10,8 @@ const PANIC := 3
 const EVERY := 3                       # each person thinks in every third tick, looks about in every sixth
 const FAR := 130.0                     # metres. Whoever is calm and so far from every player rests: thinks a fifth as often
 const RESTS := 5
+const AT_THE_WINDOW := 4.0
+const RESTS_AT_HOME := 45.0            # the same for whoever is at home behind walls
 
 class Person:
 	var id := ""
@@ -40,7 +42,7 @@ class Person:
 	# What they are about
 	var day: Array = []
 	var step := -1
-	var plan := "day"                  # day home away car family kneel check gather cower knock story flee
+	var plan := "day"                  # day home away car family kneel check gather cower knock story flee soldiers
 	var until := 0.0
 	var goal := Vector2.INF
 	var there := false
@@ -72,6 +74,8 @@ var time := 0.0
 var fates := {}                        # who isn't here any more: id -> away | infected | dead
 var count := {"bitten": 0, "risen": 0, "away": 0, "dead": 0, "falls": 0, "screams": 0, "lines": 0}
 
+var dwellers                           # rules/dwellers.gd on a land with cities: who has a home there. null everywhere else
+
 var _parts := {}
 var _body
 var _d := {}
@@ -83,6 +87,7 @@ var _places := {}
 var _homes := {}
 var _queues := {}
 var _away: Array = []
+var _walks := INF                      # metres. Nobody goes further than that for a place or a home, so that a large scene isn't crossed on foot
 var _days := {}
 var _want := 0                         # as many as this live here while the town is quiet
 var _next_come := 0.0
@@ -116,6 +121,7 @@ func setup(lib, parts: Dictionary, scene: Dictionary, seed_: int, kept := {}) ->
 	for q in town.get("queues", []):
 		_queues[q.id] = {"at": _v(q.at), "along": _v(q.along).normalized(), "gap": float(q.get("gap", 1.0)),
 				"serve": q.get("serve", [8, 14]), "who": [], "next": 0.0}
+	_walks = float(town.get("walks", INF))
 	for a in town.get("away", []):
 		_away.append(_v(a))
 	for z in town.get("zones", []):
@@ -233,6 +239,49 @@ func _give_day(p: Person, day) -> void:
 	p.until = 0.0
 
 
+## Somebody who lives there (rules/dwellers.gd). They have known since yesterday what goes about outside.
+func settle(id: String, at: Vector2, home: String, day: Array, family := "", look := {}) -> void:
+	var was := _dice.state
+	_dice.seed = hash(id)                # the same person each time
+	var p := _new(id, at, look)
+	p.home = home
+	p.family = family
+	p.knows = true
+	p.day = day
+	p.step = -1
+	_show(p, _dice.randf_range(-PI, PI))
+	_dice.state = was
+
+
+func unsettle(id: String) -> void:
+	var p: Person = by_id.get(id)
+	if p == null:
+		return
+	_leave_place(p)
+	if p.state != "inside" and p.state != "car":
+		_body.take(id)
+	by_id.erase(id)
+	all.erase(p)
+
+
+func _dwells(p: Person) -> bool:
+	return dwellers != null and dwellers.homes.has(p.home)
+
+
+## At home and nobody has got in: whoever is so keeps quiet, whatever goes on outside.
+func _is_home(p: Person) -> bool:
+	if not _dwells(p):
+		return false
+	var r: Rect2 = dwellers.homes[p.home].house
+	return r.has_point(p.at) and not (p.threat != Vector2.INF and time - p.threat_at < 4.0 and r.has_point(p.threat))
+
+
+## A door that was in the way is open now.
+func again(p: Person) -> void:
+	p.still = 0.0
+	_body.go(p.id, p.goal, _pace(p))
+
+
 ## A person who sits in a car. The car's rules call it.
 func in_car(car: String, at: Vector2, id := "") -> String:
 	var p := _new(id, at)
@@ -318,11 +367,11 @@ func tick(dt: float) -> void:
 				if c:
 					p.at = c.at
 					p.way = c.nose
-			if p.mood == 0 and p.state != "held" and p.plan != "story" and not _heroes.is_empty() and not _heroes_near(p.at, FAR):
+			if p.mood == 0 and p.state != "held" and p.plan != "story" and not _heroes.is_empty() and not _heroes_near(p.at, FAR if not _dwells(p) else RESTS_AT_HOME):
 				if turn % (EVERY * RESTS) == 0:
 					_live(p, dt * EVERY * RESTS, true)
 			else:
-				_live(p, dt * EVERY, turn % (EVERY * 2) == 0)
+				_live(p, dt * EVERY, turn % (EVERY * 2 if p.mood >= AFRAID or not _dwells(p) else EVERY * 6) == 0)
 
 
 func _live(p: Person, dt: float, looks: bool) -> void:
@@ -397,7 +446,7 @@ func _changes(p: Person, mood: int) -> void:
 			p.next_scream = time + _dice.randf_range(0.0, 1.5)
 		if p.state != "inside":
 			says(p.id, ["", "uneasy", "afraid", "panic"][mood], true)
-	elif mood <= UNEASY and was >= AFRAID and p.goes and p.plan in ["home", "away"]:
+	elif mood <= UNEASY and was >= AFRAID and p.goes and p.plan in ["home", "away"] and not _dwells(p):
 		# Nobody stops one step before their own door because they feel better
 		if p.plan == "away":
 			p.target = ""
@@ -447,7 +496,7 @@ func _look(p: Person) -> void:
 	var most := 0.0
 	var who: Person = null
 	var reach: float = f.faces * f.faces
-	for q in all:
+	for q: Person in (all if not _is_home(p) else dwellers.homes[p.home].who.map(func(id): return by_id.get(id)).filter(func(q): return q != null)):
 		if q == p or q.state == "inside" or q.state == "car" and q.mood < PANIC:
 			continue
 		var w := q.fear
@@ -481,6 +530,8 @@ func _frighten(p: Person, to: float, from: Vector2, own := true) -> void:
 	if not p.knows and not _it_is_real:
 		to = minf(to, 68.0)                # nobody has seen one yet: afraid at most
 	to = minf(to, 100.0)
+	if to > _d.fear.up[1] - 1.0 and _is_home(p) and p.at.distance_to(from) > AT_THE_WINDOW and not (dwellers.homes[p.home].house as Rect2).has_point(from):
+		to = _d.fear.up[1] - 1.0          # behind their own walls: they look out and keep quiet
 	if to > p.fear:
 		p.fear = to
 	if to > 25.0:
@@ -498,7 +549,7 @@ func heard(kind: String, at: Vector2, loud: float, by := "") -> void:
 		if p.id == by or p.state == "down" or p.state == "held":
 			continue
 		var d := p.at.distance_to(at)
-		var carries := loud * (0.6 if p.state == "inside" else 1.0)
+		var carries := loud * (0.6 if p.state == "inside" or _is_home(p) else 1.0)
 		if d > carries:
 			continue
 		if kind == "shot":
@@ -630,6 +681,8 @@ func _loud(p: Person, metres: float, seconds: float) -> void:
 
 
 func _scream(p: Person) -> void:
+	if _is_home(p):
+		return
 	if time < p.next_scream or time < _next_scream or p.fallen > 0.0:
 		return
 	p.next_scream = time + _between(_d.panic.screams_again)
@@ -737,12 +790,14 @@ func _spot(p: Person, n) -> Vector2:
 		return _v(n)
 	if not _places.has(n):
 		return p.at
-	var from: Array = _places[n]
+	var from: Array = _places[n] if _walks == INF else _places[n].filter(func(a): return a.distance_to(p.at) <= _walks)
+	if from.is_empty():
+		return p.at
 	if from.size() == 1:
 		return from[0] + Vector2(_dice.randf_range(-1, 1), _dice.randf_range(-1, 1)) * (0.0 if n == "" else 0.8)
 	var start := _dice.randi() % from.size()
 	for i in from.size():
-		var k := "%s/%d" % [n, (start + i) % from.size()]
+		var k := "%s/%d" % [n, _places[n].find(from[(start + i) % from.size()])]
 		if not _taken.has(k):
 			_taken[k] = p.id
 			p.place = k
@@ -878,7 +933,12 @@ func _vanish(p: Person) -> void:
 func _far_away(p: Person) -> Vector2:
 	if _away.is_empty():
 		return p.at
-	return _pick(_away)
+	var near := _away.filter(func(a): return a.distance_to(p.at) <= _walks)
+	if near.is_empty():
+		near = _away.duplicate()
+		near.sort_custom(func(a, b): return a.distance_squared_to(p.at) < b.distance_squared_to(p.at))
+		return near[0]
+	return _pick(near)
 
 
 func _some_home(p: Person, n: String, shop: bool) -> String:
@@ -888,7 +948,7 @@ func _some_home(p: Person, n: String, shop: bool) -> String:
 		return p.home
 	var good := []
 	for id in _homes:
-		if _homes[id].shop == shop and _homes[id].in.size() < _homes[id].room and not _homes[id].barred:
+		if _homes[id].shop == shop and _homes[id].in.size() < _homes[id].room and not _homes[id].barred and _homes[id].at.distance_to(p.at) <= _walks:
 			good.append(id)
 	return _pick(good) if not good.is_empty() else ""
 
@@ -899,6 +959,10 @@ func _grow_uneasy(p: Person, dt: float) -> void:
 	if time < p.next_plan:
 		return
 	p.next_plan = time + _dice.randf_range(3.0, 8.0)
+	if _dwells(p):
+		if not p.goes:
+			_look_round(p)
+		return
 	var roll := _dice.randf()
 	if roll < 0.35:
 		if not p.goes:
@@ -924,6 +988,10 @@ func _look_round(p: Person) -> void:
 
 func _unsettled(p: Person) -> void:
 	if p.goes:
+		return
+	if _dwells(p):
+		p.plan = "day"
+		p.until = 0.0
 		return
 	if p.plan == "gather":
 		if time >= p.until:
@@ -966,7 +1034,56 @@ func _check(p: Person) -> void:
 
 # Afraid and in panic ---------------------------------------------------------
 
+## Whoever lives here goes into the farthest corner and keeps still. Only if one of them is in the same house do they run, to the
+## neighbours if they can, and stay with them. False if they have nowhere to go.
+func _hides_at_home(p: Person) -> bool:
+	var h: Dictionary = dwellers.homes[p.home]
+	var hunted: bool = p.threat != Vector2.INF and time - p.threat_at < 4.0 and p.at.distance_to(p.threat) < 14.0
+	if hunted and h.house.grow(0.3).has_point(p.threat) or hunted and not h.house.has_point(p.at) and _toward(p, h.hide) > 0.6:
+		if p.goes and time < p.next_plan:
+			return true
+		var best := 90.0
+		var to := ""
+		for id in dwellers.homes:
+			var o: Dictionary = dwellers.homes[id]
+			if id == p.home or o.house == h.house:
+				continue
+			var cost: float = p.at.distance_to(o.hide) + 45.0 * _toward(p, o.hide)
+			if cost < best:
+				best = cost
+				to = id
+		if to == "":
+			return false
+		dwellers.moved(p.id, to)
+		p.home = to
+		h = dwellers.homes[to]
+		p.day = dwellers.day(h)
+		p.step = -1
+		p.goes = false
+	p.next_plan = time + _dice.randf_range(3.0, 6.0)
+	if p.at.distance_to(h.hide) > 1.6 and not (p.plan == "home" and p.there and p.goal == h.hide):
+		if not p.goes:
+			p.steps_n += 1
+			if p.steps_n > 14:                 # no way there
+				p.steps_n = 0
+				return false
+			p.plan = "home"
+			p.target = ""
+			_go(p, dwellers.on_the_way(p, h))
+		return true
+	p.steps_n = 0
+	if p.plan != "cower":
+		p.plan = "cower"
+		p.goes = false
+		p.until = time + _dice.randf_range(8.0, 16.0)
+		_body.stop(p.id)
+		_do(p, "cower")
+	return true
+
+
 func _get_away(p: Person) -> void:
+	if _dwells(p) and _hides_at_home(p):
+		return
 	var near := p.threat != Vector2.INF and time - p.threat_at < 4.0
 	if p.goes and time < p.next_plan:
 		if p.plan == "family":
@@ -995,6 +1112,12 @@ func _get_away(p: Person) -> void:
 					return
 			"away":
 				_vanish(p)
+				return
+			"soldiers":
+				p.plan = "cower"
+				p.until = time + _dice.randf_range(5.0, 10.0)
+				_body.stop(p.id)
+				_do(p, "cower")
 				return
 			"car":
 				if _get_in(p, p.target):
@@ -1080,6 +1203,14 @@ func _choose_refuge(p: Person, near: bool) -> void:
 			plan = "away"
 			to = a
 			target = ""
+	for a: Vector2 in (_parts.havens.call() if _parts.has("havens") else []):
+		# with soldiers it is safe, but not right before their guns
+		var cost := p.at.distance_to(a) * 0.8 + 45.0 * _toward(p, a) + _dice.randf_range(0.0, 14.0)
+		if cost < best and p.at.distance_to(a) < 60.0:
+			best = cost
+			plan = "soldiers"
+			to = a + ((a - p.threat).normalized() if p.threat != Vector2.INF else Vector2.from_angle(_dice.randf() * TAU)).rotated(_dice.randf_range(-0.6, 0.6)) * _dice.randf_range(2.0, 4.0)
+			target = ""
 	p.steps_n += 1
 	if plan == "" or p.steps_n > 12:
 		p.steps_n = 0
@@ -1128,9 +1259,14 @@ func _enter(p: Person, home: String) -> bool:
 	_body.take(p.id)
 	if p.mood >= AFRAID:
 		_noise("door", h.at, _d.loud.door, p.id)
-		if p.mood == PANIC or _dice.randf() < 0.5:
+		if (p.mood == PANIC or _dice.randf() < 0.5) and not _more_come(home, h.at):
 			_bar(h, true, p.id)
 	return true
+
+
+## Whether somebody else runs for the same door and is nearly there: then it stays open for them.
+func _more_come(home: String, at: Vector2) -> bool:
+	return all.any(func(q: Person) -> bool: return q.state == "up" and q.goes and q.plan == "home" and q.target == home and q.at.distance_to(at) < _d.waits_for)
 
 
 func _bar(h: Dictionary, on: bool, by: String) -> void:

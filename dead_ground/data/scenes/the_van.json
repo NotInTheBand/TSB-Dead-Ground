@@ -9,6 +9,7 @@
   {"id": "garage_fire", "kind": "fire", "at": [12.2, 241.8], "high": 0.8, "reach": 6}],
 "start": [[4.5, 202.5, 1.571], [5.8, 203.5, 1.571], [3.2, 202, 1.571], [6.4, 202, 1.571]],
 "kit": ["spade", "pistol", "torch"],
+"their_car": "post_van",
 "ground": [
   {"kind": "grass", "rect": [-62, 143, 124, 457]},
   {"kind": "yard", "rect": [-9, 200, 18, 13]},
@@ -229,7 +230,7 @@
   {"id": "garage_bench_1", "kind": "bench", "at": [25.4, 236], "label": "Workbench", "seconds": 6, "holds": [], "for_each_two": false, "loud": 8},
   {"id": "garage_stove_1", "kind": "stove", "at": [12.2, 241.8], "label": "Stove", "seconds": 6, "holds": [], "for_each_two": false},
   {"id": "garage_shelf", "kind": "search", "at": [22.5, 242], "label": "Tins and rags", "seconds": 4, "holds": [{"thing": "parts", "count": 1}, {"thing": "bottle", "count": 2}], "for_each_two": false},
-  {"id": "mill_car", "kind": "search", "at": [27.6, 220.6], "label": "Boot of the car", "seconds": 4, "holds": [{"thing": "tin", "count": 1}, {"thing": "pistol_rounds", "count": 6}], "for_each_two": false, "loud": 5}],
+  {"id": "mill_car", "kind": "search", "at": [27.6, 220.6], "label": "Boot of the car", "seconds": 4, "holds": [{"thing": "tin", "count": 1}, {"thing": "pistol_rounds", "count": 6}], "for_each_two": false, "loud": 5, "boot": 6}],
 "infected": [
   {"id": "tied", "kind": "tied", "at": [-13.4, 159.4], "facing": -1.571, "lying": false, "players": 1, "look": {"clothes": "soldier"}},
   {"id": "street_1", "kind": "stander", "at": [-20, 222.5], "facing": 3.142, "lying": false, "players": 1, "look": {"clothes": "coat_grey"}},

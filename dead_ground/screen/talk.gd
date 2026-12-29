@@ -10,6 +10,7 @@ const SHINES := 2.0         # seconds: the edge of a new goal
 var s
 var p                       # talk
 var g                       # all goals
+var k                       # draws that
 var what                    # what to do now, one line
 var below := 0.0            # what else stands there at the top, such as the lines of the first minute, ends here
 var t                       # short notes above the card: found, no
@@ -22,6 +23,8 @@ var _last_talk := []
 var _last_goals := []
 var _last_what := []
 var _what := ""
+var _place_raw := []
+var _place := ""
 var _raw := ""
 var _tamed := ""
 var _shines := 0.0
@@ -36,6 +39,7 @@ func setup(screen) -> void:
 	p = s.new_sheet()
 	g = s.new_sheet()
 	what = s.new_sheet()
+	k = s._lib.of("screen/kit").new(s)
 	what.pressed.connect(func(_id: String, button: int) -> void:
 		if button == MOUSE_BUTTON_LEFT:
 			show_goals()
@@ -101,34 +105,53 @@ func _now(fresh: bool) -> void:
 	if text != _what:
 		_shines = s.real + SHINES if text != "" and _what != "" else 0.0
 		_what = text
-	var now := [text, s.real < _shines, what.hovered]
+	var here: Vector2 = look.place(s.me.get("at"))
+	var there: Vector2 = look.place(s.goal().get("at"))
+	var now := [text, s.real < _shines, what.hovered, rounded(here.distance_to(there) + look.num(s.goal(), "on")) if here.is_finite() and there.is_finite() else 0]
 	if not fresh and now == _last_what:
 		return
 	_last_what = now
 	if text == "":
 		what.close()
 		return
-	var m: Dictionary = look.m
-	var d: int = m.sign + 8
-	var most: int = m.w - 2 * roundi(m.frw * 1.2 + m.gap)
-	var w: int = mini(ceili((m.pad + d + 10 + look.wide(text, m.name) + m.pad + 4) / 2.0) * 2, most)
-	var x := roundi((m.w - w) / 2.0)
-	what.begin(Rect2(x, m.gap, w, m.goal))
-	what.plate(x, m.gap, w, m.goal, look.CARD, look.GOAL if now[1] else look.CAN if what.hovered != "" else look.CARD_EDGE, {"line": 2 if now[1] else 1, "which": "bl br"})
-	what.icon("goal-mark", x + m.pad, m.gap + roundi((m.goal - d) / 2.0), d, Color.WHITE, 32.0)
-	what.text("goal.line", x + m.pad + d + 10, m.gap, w - 2 * m.pad - d - 14, m.goal, text, m.name)
-	what.spot("goal", x, m.gap, w, m.goal)
-	what.done()
+	k.begin(what, s.b)
+	var up: float = k.north()
+	var mid: float = s.size.x / s.b / 2.0
+	var far := ""
+	if now[3] > 0:
+		far = look.say("goals.metres", {"n": now[3]})
+	var most: float = 2.0 * (mid - s.friends.reach() / s.b - 10)
+	var said_ := [[text, true, look.TEXT]]
+	if far != "":
+		said_.append([far, true, look.DOWN])
+	var w := minf(k._parts_wide(said_, k.px(20.0, 38.0)) + 50, most)
+	k.turn(-0.3, mid, up + 20)
+	k.dark(mid - w / 2.0, up - 6, w, 52)
+	k.turn(-0.3, mid, up + 20)
+	var fw: float = k.wide(far, k.px(20.0, 38.0), {"bold": true}) + 12 if far != "" else 0.0
+	k.text("goal.line", mid - w / 2.0 + 24, up + 3, w - 48 - fw, 38, text, 20.0, {"bold": true, "c": look.CAN if what.hovered != "" else look.TEXT})
+	if far != "":
+		k.text("goal.far", mid + w / 2.0 - 24 - fw + 10, up + 3, fw - 8, 38, far, 20.0, {"bold": true, "c": look.DOWN})
+	if now[1]:
+		k.stroke(mid - w / 2.0 + 22, up + 41, w - 44, look.GOAL)
+	k.spot("goal", mid - w / 2.0, up, w, 46)
+	k.turn(0)
+	k.done()
+
+
+## Metres as somebody would say them.
+static func rounded(far: float) -> int:
+	return maxi(1, roundi(far)) if far < 20.0 else roundi(far / 5.0) * 5 if far < 200.0 else roundi(far / 50.0) * 50
 
 
 ## Where the middle of the top is free again.
 func under_goal() -> float:
-	return s.look.m.gap + (s.look.m.goal + 8 if what.visible else 0)
+	return 58.0 * s.b if what.visible else s.look.m.gap
 
 
 func _talk(fresh: bool) -> void:
 	said = said.filter(func(l: Dictionary) -> bool: return l.until > s.now)
-	var y := roundi(maxf(maxf(under_goal(), below), s.look.m.fy))
+	var y := roundi(maxf(maxf(under_goal(), maxf(below, maxf(s.camps.bottom, s.many.bottom()))), int(120 * s.b)))
 	var now: Array = said.map(func(l: Dictionary) -> int: return l.id) + [y]
 	if not fresh and now == _last_talk:
 		return
@@ -139,7 +162,7 @@ func _talk(fresh: bool) -> void:
 	var look = s.look
 	var m: Dictionary = look.m
 	# between the friends on the left and the goals on the right
-	var most: int = mini(m.w - 2 * roundi(m.frw * 1.5 + 24), m.name * 42)
+	var most: int = mini(m.w - 2 * roundi(maxf(s.friends.reach(), 380.0 * s.b if not s.men().is_empty() else 0.0) + 24), m.name * 42)
 	p.begin(Rect2((m.w - most) / 2, y, most, m.H * 0.4))
 	for i in said.size():
 		var l: Dictionary = said[i]
@@ -174,7 +197,11 @@ func _talk(fresh: bool) -> void:
 func _goals(fresh: bool) -> void:
 	var look = s.look
 	var goals: Array = look.list(s.view, "goals")
-	var place: String = look.tame(s.view.get("place"), 60)
+	var named := [s.view.get("place")]
+	if fresh or _place_raw != named:		# taming costs more than the rest
+		_place_raw = named		# in a list, because two kinds of value can't be compared by themselves
+		_place = look.tame(named[0], 60)
+	var place := _place
 	var now := [goals, place]
 	if goals.is_empty() and place == "":
 		g.close()
@@ -218,8 +245,8 @@ func _draw_goals(goals: Array, place: String) -> void:
 		r.append(mini(look.high(r[0], m.small, inner - d - 8), look.high("a\na\na", m.small, inner)))
 		h += r[2] + 4
 	h += roundi(m.pad / 2.0)
-	var x: int = m.w - most
-	var y: int = m.fy
+	var x: int = m.w - most - (roundi(362 * s.b) if s.own.p.visible and not s.men().is_empty() else 0)		# beside the list of one's people
+	var y: int = maxi(roundi(120 * s.b), roundi(s.purse.bottom()) + 8)
 	g.begin(Rect2(x, y, most, h))
 	g.plate(x, y, most, h, Color(look.CARD, 0.92), look.CARD_EDGE, {"line": 1, "cut": roundi(m.cut * 0.66), "which": "tl bl", "tile": "metal"})
 	x += m.pad
@@ -243,10 +270,8 @@ func _offers(fresh: bool) -> void:
 	var rows: Array = s.offers()
 	var hidden: bool = s.tip.p.visible and not s.tip.above_card
 	# they stand over the hints, and over whatever stands there
-	var under: int = s.top if s.is_folded or s.who_shows() == "" else s.orders.top()
-	if s.fresh_thing.up > 0:
-		under = mini(under, s.fresh_thing.up)
-	var now := [rows, hidden, under]
+	var under: int = s.orders.top()
+	var now := [rows, hidden, under, s.men().is_empty()]
 	if not fresh and now == _last_offers:
 		return
 	_last_offers = now.duplicate(true)
@@ -263,13 +288,14 @@ func _offers(fresh: bool) -> void:
 		highs.append(maxi(look.lh(m.key), mini(look.high(r.label, m.body, tw), look.high("a\na", m.body, tw))) + m.pad)
 		h += highs[-1] + 4
 	var y: int = under - 6 - h
-	o.begin(Rect2(s.ox, y, w, h))
+	var left: int = s.ox - (roundi(362 * s.b) if not s.men().is_empty() else 8)		# beside the list of one's people
+	o.begin(Rect2(left, y, w, h))
 	for i in rows.size():
-		o.plate(s.ox, y, w, highs[i], look.CAN_FILL if i == 0 else look.CELL, look.CAN if i == 0 else look.CELL_EDGE, {"line": 1, "cut": roundi(m.cut / 2.0), "which": "tl"})
+		o.plate(left, y, w, highs[i], Color(look.CARD, 0.95), look.CAN if i == 0 else look.CARD_EDGE, {"line": 1})
 		if i == 0:
-			o.key("offer.key", s.ox + m.pad, y + roundi((highs[i] - look.lh(m.key)) / 2.0), s.key_name("offer"), {"edge": look.CAN, "c": look.CAN})
-		o.lines("offer.%d" % i, s.ox + m.pad + k + 10, y + roundi(m.pad / 2.0), tw, rows[i].label, m.body, {"most": 2})
-		o.spot("offer." + rows[i].id, s.ox, y, w, highs[i])
+			o.key("offer.key", left + m.pad, y + roundi((highs[i] - look.lh(m.key)) / 2.0), s.key_name("offer"), {"edge": look.CAN, "c": look.CAN})
+		o.lines("offer.%d" % i, left + m.pad + k + 10, y + roundi(m.pad / 2.0), tw, rows[i].label, m.body, {"most": 2})
+		o.spot("offer." + rows[i].id, left, y, w, highs[i])
 		y += highs[i] + 4
 	o.done()
 

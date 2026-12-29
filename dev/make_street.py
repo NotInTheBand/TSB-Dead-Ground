@@ -6,6 +6,8 @@ forty walls, so the walls are worked out here. Change the street here, not in th
 """
 from houses import *
 
+things = []
+
 # ---------------------------------------------------------------- the ground
 floor("grass", -46, -22, 46, 216)
 floor("yard", -15, -15, 15, 15)
@@ -46,10 +48,11 @@ prop("wash_trough", 13.8, -5.5, 1.2, 4.0, 0.9)
 prop("crates", -13.4, 10.5, 1.8, 2.4, 1.5, blocks="both")
 prop("handcart", -6.5, 11.5, 1.4, 2.4, 0.9, turn=0.5)
 prop("table", 9, 6, 2.4, 1.0, 0.9, id="pocket_table")
-prop("bench", 13.9, 8, 0.7, 2.2, 0.5)
+prop("bench", 4.4, 11.2, 0.7, 2.2, 0.5)
 prop("bins", 5.5, 14.0, 2.4, 1.0, 1.2)
 spot("spade_wall", "search", -14.2, 2, "Trench spade", 1, [("spade", 1)], for_each=True, looks="spade")
-spot("belts", "search", 13.6, 8, "Belts on the bench", 3, [("pistol", 1)], for_each_two=True,
+# on the way to the gate, where nobody walks past it without seeing it
+spot("belts", "search", 4.0, 11.2, "Pistol on the bench", 2, [("pistol", 1)], for_each_two=True, looks="pistol", lies=[4.4, 11.2, 0.56],
      by_level={"easy": [{"thing": "pistol_rounds", "count": 16}], "normal": [{"thing": "pistol_rounds", "count": 4}]})
 spot("pockets", "search", 9, 6, "What was in their pockets", 3,
      [("torch", 1), ("overshoes", 1), ("dressing", 1), ("bottle", 2), ("tin", 1)], choose=2)
@@ -118,7 +121,7 @@ for x, z, w, d in ((35.8, 48, 1.8, 3), (32.6, 66, 1.6, 2.4), (35.9, 84, 1.6, 4),
     prop("shed" if d > 2.9 else "crates", x, z, w, d, 2.2 if d > 2.9 else 1.6, blocks="both")
 prop("bins", 27, 53, 2.4, 1.2, 1.2)
 prop("laundry_line", 28, 108, 5.5, 0.15, 1.9, blocks="none", hangs=False)
-spot("lane_shed", "search", 35, 124, "Coal shed", 4, [("bottle", 2), ("tin", 1)])
+spot("lane_shed", "search", 35, 124, "Coal shed", 4, [("bottle", 2), ("tin", 1), ("mountain_pack", 1)])
 spot("lane_crates", "search", 32.7, 137, "Crates", 4, [("dressing", 1)])
 spot("yard_crates", "search", 32.7, 98, "Crates", 3, [("pistol_rounds", 3)])
 
@@ -168,7 +171,7 @@ spot("table_7", "read", -11.5, 77, "A laid table", 1, reads="table_no_7")
 spot("note_7", "read", -19, 81.9, "A note", 1, reads="note_no_7")
 spot("cupboard_7", "search", -13.9, 74.2, "Cupboard", 4, [("tin", 1)])
 spot("sideboard_7", "search", -11.5, 86.3, "Sideboard", 3, [("dressing", 1)])
-spot("bed_7", "search", -22.9, 74.6, "Kit under the bed", 4, [("parts", 1)], loud=5)
+spot("bed_7", "search", -22.9, 74.6, "Kit under the bed", 4, [("parts", 1), ("rucksack", 1)], loud=5)
 spot("key_7", "search", -20, 86.7, "Key on a blue ribbon", 1, [("chemist_key", 1)])
 
 # the chemist
@@ -228,11 +231,11 @@ for i, (x, z, n) in enumerate(((33.4, 53.4, 1), (34.2, 55.2, 1), (33.0, 56.2, 1)
     dead("alley_%d" % (i + 1), x, z, N, players=n, clothes=["coat_brown", "work_yellow", "coat_white", "soldier", "coat_grey", "work_blue"][i])
 # the chemist never left
 dead("chemist_1", -11.2, 121.0, W, clothes="coat_white")
-spot("car_1", "search", 5.0, 62.4, "Boot of the car", 4, [("bottle", 1), ("tin", 1)], loud=5)
+spot("car_1", "search", 5.0, 62.4, "Boot of the car", 4, [("bottle", 1), ("tin", 1)], loud=5, boot=6)
 spot("car_2", "search", -5.2, 78.6, "Glove box", 3, [("dressing", 1)])
 spot("truck", "search", 3.0, 96.6, "Truck", 4, [("pistol_rounds", 8), ("bottle", 1)], loud=6)
 spot("truck_tools", "search", 6.2, 96.6, "Toolbox under the truck", 3, [("crowbar", 1)], loud=6)
-spot("car_3", "search", -5.4, 139.4, "Boot of the car", 4, [("pistol_rounds", 6)], loud=5)
+spot("car_3", "search", -5.4, 139.4, "Boot of the car", 4, [("pistol_rounds", 6)], loud=5, boot=6)
 
 # ---------------------------------------------------------------- the field kitchen and the queue
 prop("field_kitchen", 6, 150, 1.8, 3.0, 1.9, id="field_kitchen", blocks="both", light=False)
@@ -274,7 +277,7 @@ inside = lambda id: {"enters": ["any", id]}
 scene = {
     "id": "cooper_street", "name": "Bondarnaya Street", "size": [-46, -22, 46, 216], "light": {"hour": 17.5, "dark": 0.45, "night": True}, "lights": lights,
     "start": [[0, -13, S], [-1.6, -13.2, S], [1.6, -13.2, S], [3.2, -13, S]],
-    "ground": ground, "walls": walls, "windows": windows, "buildings": buildings, "doors": doors, "props": props, "spots": spots,
+    "ground": ground, "walls": walls, "windows": windows, "buildings": buildings, "doors": doors, "props": props, "spots": spots, "things": things,
     "infected": infected, "people": [], "cars": [],
     "places": {
         "laundry_yard": {"rect": [-15, -15, 30, 30], "name": "Laundry yard"},
@@ -296,11 +299,12 @@ scene = {
     "tide": {"budget": 0}, "next": "the_van", "crew": {},
     "course": [
         {"id": "begin", "when": {"start": True}, "do": [{"talk": "wake"}, {"goal": "get_up", "spot": "spade_wall", "spot_after": "spade_told"}]},
-        {"id": "armed", "when": {"armed": True}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, STREET]},
+        {"id": "armed", "when": {"armed": True}, "do": [{"flag": "sheet"}, {"goal_done": "get_up"}, {"flag": "gun_next"}, {"goal": "gun", "at": [4.0, 11.2]}]},
+        {"id": "gun", "when": {"flag": "gun_next", "has": "pistol"}, "do": [{"goal_done": "gun"}, STREET]},
+        {"id": "too_late", "when": inside("crossroads"), "do": [{"goal_gone": "gun"}]},
         # whoever finds nothing remembers it, and later the marks point there
         {"id": "no_weapon", "when": {"after": 60, "armed": False}, "do": [{"talk": "spade"}]},
         {"id": "still_none", "when": {"after": 120, "armed": False}, "do": [{"flag": "spade_told"}, {"talk": "spade_again"}]},
-        {"id": "table", "when": {"done": "pockets"}, "do": [STREET]},
         {"id": "walked_out", "when": inside("cooper_street"), "do": [STREET]},
         {"id": "waited", "when": {"after": 40, "level": ["hard"]}, "do": [{"flag": "sheet"}]},
         {"id": "sheet", "when": {"flag": "sheet"}, "do": [{"rise": "number_35"}, {"talk": "sheet"}]},

@@ -73,6 +73,31 @@ func roll() -> float:
 	return dice.randf()
 
 
+var purse = load("res://dead_ground/rules/purse.gd")
+var purses := {}
+var earned := 0
+
+
+func purse_of(hero: String) -> Dictionary:
+	if not purses.has(hero):
+		purses[hero] = purse.fresh()
+	return purses[hero]
+
+
+func money(hero: String, kind: String, more: int, why: String, from := "") -> bool:
+	earned += more if why == "job" else 0
+	return purse.change(purse_of(hero), kind, more, why, from, time)
+
+
+func all_rubles() -> int:
+	return heroes().reduce(func(n, h): return n + int(purse_of(h).rub), 0)
+
+
+## A shot to look at, which nobody does here.
+func shows(_by: String, _target: String, _to: Vector2, _does: bool, _burst := 1) -> void:
+	pass
+
+
 func has_place(name: String) -> bool:
 	return places.has(name)
 
@@ -111,6 +136,19 @@ func at(id: String) -> Vector2:
 
 func look(id: String) -> float:
 	return who[id].look
+
+
+## To whom somebody is seen to belong: "west", "ru" or "town".
+func faction(id: String) -> String:
+	return "west" if who[id].side == "hero" else who[id].side
+
+
+func pose(id: String, how: String) -> void:
+	who[id].pose = how
+
+
+func does(id: String, what: String, _seconds := 0.0) -> void:
+	who[id].pose = what
 
 
 ## Where somebody is walking to, or looking if they stand.

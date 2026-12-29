@@ -18,7 +18,7 @@
  "hides_for": [60, 140],
  "stays_in": 60,
  "stays_in_after": 240,
- "lets_in": 0.3,
+ "waits_for": 12, "lets_in": 0.3,
  "panic": {"freezes": 0.12, "falls": 0.05, "falls_for": [1.4, 2.6], "screams_again": [5, 11], "family_far": 16, "too_near": 6.5},
  "bitten": {"held": [1.8, 3.6], "tears_free": 0.2, "torn_falls": [35, 90], "rises": [5, 22], "limps": 0.35},
  "car_hurts": 11,

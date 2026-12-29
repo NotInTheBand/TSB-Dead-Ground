@@ -47,7 +47,7 @@ func start(heroes := 1, seed_ := 1) -> void:
 	jobs = load(DIR + "rules/jobs.gd").new()
 	jobs.setup(w, read("jobs_echo"), words.talks)
 	hiring = load(DIR + "rules/hiring.gd").new()
-	hiring.setup(w, jobs, men.men)
+	hiring.setup(w, men.men)
 	barks = load(DIR + "rules/barks.gd").new()
 	barks.setup(w, words.barks)
 	hired = load(DIR + "rules/hired.gd").new()
@@ -107,7 +107,7 @@ func said(text: String) -> bool:
 
 
 func hire(money: int, men: Array, to := {}) -> Dictionary:
-	jobs.found(money)
+	jobs.earn(money)
 	for man in men:
 		hiring.pick("p1", man, true)
 	for man in to:
@@ -124,8 +124,8 @@ func test_data() -> void:
 	var pay := 0
 	for id in jobs.jobs:
 		pay += int(jobs.jobs[id].pay)
-	ok(pay == hiring.price(hiring.waiting()), "all jobs once pay for all four men (%d)" % pay)
-	for man in hired.men:
+	ok({"rub": pay} == hiring.price(hiring.waiting()), "all jobs once pay for all four men (%d)" % pay)
+	for man in hiring.waiting():
 		for about in ["hired", "come", "hold", "watch", "fire", "hold_fire", "left", "right", "ahead", "behind", "last_rounds", "hurt", "down", "player_down", "idle", "get_in"]:
 			ok(not barks.lines[man].get(about, []).is_empty(), "%s has nothing to say for %s" % [man, about])
 	for id in jobs.jobs:
@@ -155,9 +155,9 @@ func test_soup() -> void:
 	ok(go("p1", w.place("ru_tents"), 2.0), "carries it over")
 	run(0.2)
 	ok(said("Спасибо. Садись."), "somebody there thanks them")
-	ok(jobs.m.jobs.soup.is == "done" and jobs.m.rubles == 100, "paid once: %d" % jobs.m.rubles)
+	ok(jobs.m.jobs.soup.is == "done" and w.all_rubles() == 100, "paid once: %d" % w.all_rubles())
 	run(5.0)
-	ok(jobs.m.rubles == 100, "and not again")
+	ok(w.all_rubles() == 100, "and not again")
 	go("p1", w.at("cook"), 2.0)
 	ok(offer("p1", "ask").is_empty(), "the soup is done with")
 
@@ -206,7 +206,7 @@ func test_wire_together() -> void:
 		while jobs.m.jobs.wire.is != "done" and w.time < began + 60.0:
 			run(0.25)
 		took.append(w.time - began)
-		ok(jobs.m.rubles == 250, "paid")
+		ok(w.all_rubles() == 250, "paid")
 	ok(took[1] < took[0] * 0.65, "two are quicker: %s" % str(took))
 
 
@@ -261,7 +261,7 @@ func test_mother() -> void:
 		w.walk("p1", w.place("medic_tent"), 1.0)
 		run(0.25)
 	ok(jobs.m.jobs.medic.is == "done", "she gets there")
-	ok(jobs.m.rubles == 300, "paid")
+	ok(w.all_rubles() == 300, "paid")
 
 
 func test_mother_lost() -> void:
@@ -285,7 +285,7 @@ func test_watch_again() -> void:
 		ok(jobs.m.jobs.watch.is == "done", "over after two minutes")
 		ok(offer("p1", "ask").is_empty(), "not at once again")
 		run(121.0)
-	ok(jobs.m.rubles == 400, "paid twice")
+	ok(w.all_rubles() == 400, "paid twice")
 	ok(w.news.filter(func(n): return n.what == "send_foe").size() == 8, "never more than four at a time")
 
 
@@ -302,7 +302,7 @@ func test_names() -> void:
 	ok(jobs.m.jobs.names.is == "open", "waits for the roll")
 	jobs.happened("roll_heard", ["p1"])
 	run(0.2)
-	ok(jobs.m.jobs.names.is == "done" and jobs.m.rubles == 500, "brought back")
+	ok(jobs.m.jobs.names.is == "done" and w.all_rubles() == 500, "brought back")
 
 
 func test_wishes_are_checked() -> void:
@@ -310,10 +310,10 @@ func test_wishes_are_checked() -> void:
 	for what in [{"do": "take", "job": "soup"}, {"do": "lift", "job": "soup"}, {"do": "lift", "job": "nothing"}, {}, {"do": "tick"}, {"do": "ask", "job": "soup"}]:
 		ok(not jobs.wish("p1", what), "refused from afar: %s" % str(what))
 	ok(not jobs.wish("nobody", {"do": "ask", "job": "soup"}), "somebody who isn't there")
-	ok(not jobs.pay(1) and not jobs.pay(-5), "no debts")
-	jobs.found(-100)
-	ok(jobs.m.rubles == 0, "nothing found, nothing lost")
-	jobs.found(2000)
+	ok(not w.money("p1", "rub", -1, "hire") and w.all_rubles() == 0, "no debts")
+	jobs.earn(-100)
+	ok(w.all_rubles() == 0, "nothing found, nothing lost")
+	jobs.earn(2000)
 	ok(not hiring.pick("p2", "timur", true), "only the host buys")
 	ok(hiring.buy("p1").is_empty(), "nobody chosen, nothing bought")
 
@@ -326,27 +326,26 @@ func test_split() -> void:
 		ok(got.size() == 4, "%d players: hired all" % heroes)
 		for hero in w.heroes():
 			ok(hiring.men_of(hero).size() == 4 / heroes, "%d players: even" % heroes)
-		ok(jobs.m.rubles == 0, "paid")
+		ok(w.all_rubles() == 0, "paid")
 	start(3)
-	jobs.found(2000)
+	jobs.earn(2000)
 	for man in all:
 		hiring.pick("p1", man, true)
-	ok(hiring.view().to_place.size() == 1, "three players: one is left for the host")
-	ok(hiring.buy("p1").is_empty() and jobs.m.rubles == 2000, "nobody pays before he has a place")
-	var last: String = hiring.view().to_place[0]
-	ok(hiring.give("p1", last, "p3"), "the host places him")
+	ok(hiring.view().draft.values().count("p1") == 2, "three players: the host gets the one that is left")
+	var last: String = hiring.view().draft.find_key("p1")
+	ok(hiring.give("p1", last, "p3"), "unless the host gives him away")
 	ok(hiring.buy("p1").size() == 4 and hiring.men_of("p3").size() == 2, "with the third player")
 
 
 func test_split_one_by_one() -> void:
 	start(2)
-	jobs.found(500)
+	jobs.earn(500)
 	ok(hiring.pick("p1", "lyosha", true), "money for one")
 	ok(not hiring.pick("p1", "timur", true), "not for two")
-	ok(hiring.view().to_place == ["lyosha"], "the first one: the host says")
+	ok(hiring.view().draft == {"lyosha": "p1"}, "the first one goes to the host")
 	hiring.give("p1", "lyosha", "p2")
 	ok(hiring.buy("p1") == {"lyosha": "p2"}, "to the other player")
-	jobs.found(500)
+	jobs.earn(500)
 	hiring.pick("p1", "timur", true)
 	ok(hiring.view().draft == {"timur": "p1"}, "the second goes to whoever has none, by itself")
 	hiring.give("p1", "timur", "p2")
@@ -360,11 +359,14 @@ func test_somebody_leaves() -> void:
 	w.who.p2.at = w.at("p3") + Vector2(2, 0)
 	w.who[his[0]].at = w.at("p3")
 	jobs.gone("p2")
-	var moved: Dictionary = hiring.left("p2")
+	ok(hiring.left("p2") == his, "all of theirs")
 	w.who.erase("p2")
-	ok(moved.get(his[0]) == "p3", "goes to the nearest")
-	run(2.0)
-	ok(hiring.men_of("p3").size() == 2, "and follows him")
+	ok(his.all(func(man): return hiring.m.hired[man] == "p1"), "are the host's now, whoever is nearest")
+	for man in his:
+		hired.wait(man)
+	var was: Vector2 = w.at(his[0])
+	run(5.0)
+	ok(w.at(his[0]).distance_to(was) < 1.0, "and wait where they are until somebody comes for them")
 
 
 func test_follow_and_orders() -> void:
@@ -469,13 +471,13 @@ func test_fight() -> void:
 	hire(2000, ["zakhar", "timur", "lyosha", "kostya"])
 	w.who.p1.at = Vector2(0, 38)
 	var i := 0
-	for man in hired.men:
+	for man in hired.m:
 		w.who[man].at = Vector2(-3 + 2 * i, 40)
 		i += 1
-	hired.order("p1", hired.men.keys(), "hold")
+	hired.order("p1", hired.m.keys(), "hold")
 	for j in 10:
 		w.put("f%d" % j, Vector2(-18 + 4 * j, 62 + j % 3), "foe")
-	for man in hired.men:
+	for man in hired.m:
 		hired.m[man].look = PI / 2
 		hired.m[man].watch = true
 	run(40.0)
@@ -483,7 +485,7 @@ func test_fight() -> void:
 	ok(left == 0, "four men stop ten (%d left)" % left)
 	ok(w.noises.filter(func(n): return n.kind == "shot").all(func(n): return n.reach >= 90.0), "and everybody hears it")
 	var spent := 0
-	for man in hired.men:
+	for man in hired.m:
 		spent += int(hired.kind(man).rounds) - int(hired.m[man].rounds)
 	ok(spent > 0 and spent < 300, "rounds spent: %d" % spent)
 
@@ -504,6 +506,13 @@ func test_never_through_a_friend() -> void:
 	w.who.p1.at = Vector2(4, 30)
 	run(4.0)
 	ok(w.noises.any(func(n): return n.kind == "shot"), "and shoots once they are out of it")
+	w.who.zakhar.at = Vector2(0, 30)
+	w.who.p1.at = Vector2(0.3, 35)
+	w.who.foe.at = Vector2(0, 42)
+	w.noises.clear()
+	hired.order("p1", ["zakhar"], "attack", Vector2(0, 42), "foe")
+	run(6.0)
+	ok(absf(w.at("zakhar").x) < 6.0 and w.at("zakhar").distance_to(Vector2(0, 30)) > 0.5 and w.noises.any(func(n): return n.kind == "shot"), "sent to shoot, he steps aside for it: %s" % w.at("zakhar"))
 
 
 func test_down_up_dead() -> void:
@@ -561,7 +570,7 @@ func test_random_wishes() -> void:
 		start(3, seed_)
 		var dice := RandomNumberGenerator.new()
 		dice.seed = seed_
-		jobs.found(1500)
+		jobs.earn(1500)
 		for i in 500:
 			var hero := "p%d" % dice.randi_range(1, 3)
 			var offers: Array = jobs.offers(hero)
@@ -569,7 +578,7 @@ func test_random_wishes() -> void:
 				jobs.wish(hero, offers[dice.randi() % offers.size()])
 			elif dice.randf() < 0.5:
 				w.walk(hero, w.places.values()[dice.randi() % 16], 4.0)
-			var man: String = hired.men.keys()[dice.randi() % 4]
+			var man: String = ["zakhar", "timur", "lyosha", "kostya"][dice.randi() % 4]
 			hiring.pick("p1", man, dice.randf() < 0.7)
 			hiring.give("p1", man, hero)
 			if dice.randf() < 0.1:
@@ -580,9 +589,9 @@ func test_random_wishes() -> void:
 			if dice.randf() < 0.01 and hired.m.has(man):
 				hired.hurt(man, 60.0)
 			run(0.5)
-			ok(jobs.m.rubles >= 0, "never in debt")
+			ok(w.all_rubles() >= 0, "never in debt")
 			var spent: int = 500 * hiring.m.hired.size()
-			if jobs.m.rubles != jobs.m.earned - spent:
+			if w.all_rubles() != w.earned - spent:
 				ok(false, "rubles add up")
 				return
 
@@ -663,7 +672,7 @@ func test_does_everything() -> void:
 	ask.call("ru_guard", "watch")
 	run(121.0)
 	ok(jobs.m.jobs.values().all(func(x): return x.is == "done"), "every job is done")
-	ok(jobs.m.rubles == 2000, "%d rubles, enough for four" % jobs.m.rubles)
+	ok(w.all_rubles() == 2000, "%d rubles, enough for four" % w.all_rubles())
 	for man in ["zakhar", "timur", "lyosha", "kostya"]:
 		ok(hiring.pick("p1", man, true), "chooses %s" % man)
 	for man in hiring.buy("p1"):
@@ -680,7 +689,7 @@ func test_skips_everything() -> void:
 	start()
 	w.who.p1.at = w.place("gate_town") + Vector2(3, 0)
 	ok(go("p1", w.place("gate_south") + Vector2(6, 2), 1.0), "through and out")
-	ok(jobs.m.rubles == 0 and jobs.m.done == 0 and hiring.m.hired.is_empty(), "with nothing done")
+	ok(w.all_rubles() == 0 and jobs.m.done == 0 and hiring.m.hired.is_empty(), "with nothing done")
 	print("  straight through the safehouse: %d s" % w.time)
 
 

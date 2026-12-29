@@ -20,6 +20,7 @@ var _held := ""
 
 func _init() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	focus_mode = Control.FOCUS_NONE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
@@ -71,7 +72,7 @@ func move_to(at: Vector2) -> void:
 func covers(at: Vector2) -> bool:
 	if visible:
 		for r in solid:
-			if r.has_point(at):
+			if r.size.x > 0.0 and r.size.y > 0.0 and r.has_point(at):
 				return true
 	return false
 
@@ -90,6 +91,9 @@ func plate(x: float, y: float, w: float, h: float, fill_with: Color, edge: Color
 	if not o.get("open", false):
 		solid.append(r)
 	r.position -= _at
+	if fill_with.r == look.CARD.r or fill_with.r == look.LAM.r or fill_with.a < 1.0 and fill_with.r == look.INK.r:
+		_paper(r, fill_with, edge, line, o)
+		return
 	_do.append([0, look.box(fill_with, edge, line, cut, which), r])
 	if o.has("tile"):
 		var t = look.tile(o.tile)
@@ -97,6 +101,23 @@ func plate(x: float, y: float, w: float, h: float, fill_with: Color, edge: Color
 			_do.append([1, _corners(r.grow(-line), cut, which), t])
 	if o.has("lit"):
 		_do.append([2, Rect2(r.position + Vector2((cut if which.contains("tl") else 0) + line + 1, line), Vector2(r.size.x - 2 * line - 2 - (cut if which.contains("tl") else 0) - (cut if which.contains("tr") else 0), look.m.one)), o.lit])
+
+
+## A piece of dark paper, as everything on the street is written on. Only an edge that says something is drawn.
+func _paper(r: Rect2, fill_with: Color, edge: Color, line: int, o: Dictionary) -> void:
+	var deep: float = clampf(r.size.y * 0.09, 2.0, 7.0) * look.m.one
+	for i in 3:
+		_do.append([2, r.grow(deep * i / 3.0), Color(0, 0, 0, 0.15)])
+	var t: Texture2D = look.paint("grounds/paper_dark")
+	var off := minf(3.0, r.size.y * 0.03)
+	var points := PackedVector2Array([r.position + Vector2(off, 0), Vector2(r.end.x, r.position.y + off * 0.6), r.end - Vector2(off, 0), Vector2(r.position.x, r.end.y - off * 0.8)])
+	var uv := PackedVector2Array()
+	for q in points:
+		uv.append((q + _at) / (512.0 * maxf(1.0, look.m.H / 1080.0)))
+	var c := Color.WHITE if fill_with.r != look.LAM.r else Color(0.9, 0.9, 0.9)
+	_do.append([7, Transform2D.IDENTITY, ["ground", points, PackedColorArray([c, c, c, c]), uv, t]])
+	if edge in [look.CAN, look.DOWN, look.GOAL]:
+		_do.append([3, r, edge, line])
 
 
 static func _corners(r: Rect2, cut: int, which: String) -> PackedVector2Array:
@@ -183,8 +204,12 @@ func text(id: String, x: float, y: float, w: float, h: float, s: String, letters
 
 ## Several lines. Gives back how high they are.
 func lines(id: String, x: float, y: float, w: float, s: String, letters: int, o := {}) -> int:
-	var h: int = look.high(s, letters, w, o.get("most", -1))
-	_label(id, x, y, w, h, s, letters, o, true)
+	var f: Font = look.bold if o.get("bold", false) else look.normal
+	var h := ceili(f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, w - 2.0, letters, o.get("most", -1), look.WRAP).y)
+	# a Label counts its lines a little higher and leaves out one that doesn't fit by half a pixel
+	var l := _label(id, x, y, w, h, s, letters, o, true)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	l.size.y = h + 2 + 2 * ceili(h / f.get_height(letters))
 	return h
 
 
@@ -220,8 +245,14 @@ func _label(id: String, x: float, y: float, w: float, h: float, s: String, lette
 	var need := maxf(h, ceilf((look.bold if thick else look.normal).get_height(letters)))
 	l.position = Vector2(x, y - floorf((need - h) / 2.0)) - _at
 	l.size = Vector2(maxf(w, 1.0), need)
+	l.rotation = 0.0
 	l.visible = true
 	return l
+
+
+## Whatever screen/kit.gd draws: [what, ...], in the window, turned and moved by `t`.
+func add(d: Array, t := Transform2D.IDENTITY) -> void:
+	_do.append([7, t.translated(-_at), d])
 
 
 ## The little cap with a key's name. Gives back its width.
@@ -285,6 +316,23 @@ func _draw() -> void:
 					draw_rect(Rect2(d[1][0], Vector2.ZERO).expand(d[1][1]).grow_individual(half.x, half.y, half.x, half.y), Color(k[0], k[2]))
 					draw_rect(Rect2(d[1][2], Vector2.ZERO).expand(d[1][1]).grow_individual(half.x, half.y, half.x, half.y), Color(k[0], k[2]))
 			6: draw_colored_polygon(d[1], d[2])
+			7: _kit(d[1], d[2])
+
+
+func _kit(t: Transform2D, d: Array) -> void:
+	draw_set_transform_matrix(t)
+	match d[0]:
+		"ground": draw_polygon(d[1], d[2], d[3], d[4])
+		"picture": draw_texture_rect(d[1], d[2], false, d[3])
+		"line": draw_polyline(d[1], d[2], d[3], true)
+		"thread": draw_multiline(d[1], d[2], d[3])
+		"box": draw_style_box(d[1], d[2])
+		"dot":
+			if d[4] > 0.0:
+				draw_arc(d[1], d[2], 0.0, TAU, 28, d[3], d[4], true)
+			else:
+				draw_circle(d[1], d[2], d[3], true, -1.0, true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 # ---------- the mouse

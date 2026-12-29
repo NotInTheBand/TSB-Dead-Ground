@@ -30,7 +30,10 @@ var _vehicles	# vehicles.gd
 var _model := ""		# its model there, "" for the one made of simple shapes
 var _others := []		# wheels and the like, which fade and get their shade with the body
 var _wheels := []		# [node, how it is turned from the start, does it steer]
-var _cover: MeshInstance3D		# the snow on one that has stood. Gone once it drives
+var _covers := []		# the snow on one that has stood. Gone once it drives
+var _boot := false		# somebody has it open
+var _lids := []			# [node, how it is shut, how it is open]
+var _swung := 0.0
 var _bonnet := false	# open, because something is missing under it
 var _rolled := 0.0
 var _steer := 0.0
@@ -57,7 +60,8 @@ func _make(state: String, open: bool) -> void:
 	K = _lib.of("body_yard/kit")
 	_others = []
 	_wheels = []
-	_cover = null
+	_covers = []
+	_lids = []
 	var front := Vector3(_size[0] * 0.36, _size[2] * 0.4, -_size[1] * 0.51)
 	var back := Vector3(_size[0] * 0.38, _size[2] * 0.42, _size[1] * 0.51)
 	if _model != "" and _put_model():
@@ -68,6 +72,12 @@ func _make(state: String, open: bool) -> void:
 	else:
 		_draw_one(state, open)
 	_put_lamps(front, back)
+	if _look.has("lean"):		# one that slid into the ditch: nose down, onto its right side, so far down
+		var l: Array = _look.lean
+		var way := Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(l[0])) * Basis(Vector3.BACK, -deg_to_rad(l[1])), Vector3(0, -float(l[2]), 0))
+		for c in get_children():
+			if not c.is_queued_for_deletion():
+				c.transform = way * c.transform
 
 
 ## The one made of simple shapes, for kinds without a model.
@@ -91,6 +101,12 @@ func _put_model() -> bool:
 	var frame_ := Node3D.new()
 	frame_.scale = _vehicles.scale_to(_model, _size[0], _size[1])
 	add_child(frame_)
+	if _look.has("on_roof") and its.has("roof") and _state != "burnt":
+		var top_ = _lib.of("body_yard/things").of(_lib).standing({"kind": _look.on_roof, "size": [1.3, 2.0], "height": 0.5}, Vector2(0, -1))
+		if top_ != null:
+			top_.position = Vector3(0, its.roof[0], its.roof[1])
+			frame_.add_child(top_)
+			_others.append(top_)
 	var props = _lib.of("body_yard/props")
 	var coat: Color = props.coat_of(_look.paint) if _look.has("paint") and its.has("paint") else Color(0, 0, 0, 0)
 	for p in parts:
@@ -99,7 +115,9 @@ func _put_model() -> bool:
 		m.material_override = _vehicles.material(_model, how)
 		if p in ["engine", "lid"]:
 			m.name = "Bonnet_" + p
-		m.transform = _vehicles.door(_model, p, parts[p][2], null if _state == "burnt" else _open)
+		m.transform = _vehicles.door(_model, p, parts[p][2], null if _state == "burnt" else _open and (not _look.has("doors") or p in _look.doors))
+		if _state != "burnt" and _vehicles.swings(_model).has(p):
+			_lids.append([m, m.transform, _vehicles.door(_model, p, parts[p][2], null, true)])
 		frame_.add_child(m)
 		K.put(m, "coat", coat)
 		if p == "body":
@@ -110,12 +128,19 @@ func _put_model() -> bool:
 			if _state != "burnt":
 				m.basis = Basis(Vector3.UP, PI if p.ends_with("r") else 0.0)
 			_wheels.append([m, m.basis, p.begins_with("wheel_f")])
-	if _look.get("stood", false) and _state != "burnt" and _vehicles.cover(_model) != null:
-		_cover = MeshInstance3D.new()
-		_cover.mesh = _vehicles.cover(_model)
-		_cover.material_override = _vehicles.white_paint(float(its.bonnet) if how == "open" else -100.0)
-		frame_.add_child(_cover)
-		_others.append(_cover)
+	if _look.get("stood", false) and _state != "burnt":
+		var white: Dictionary = _vehicles.cover(_model)
+		for p in white:
+			if p == "snow_boot" and _look.get("boot_shaken", false):
+				continue
+			var c := MeshInstance3D.new()
+			c.name = p
+			c.mesh = white[p]
+			c.material_override = _vehicles.white_paint(float(its.bonnet) if how == "open" else -100.0)
+			frame_.add_child(c)
+			_covers.append(c)
+			_others.append(c)
+	_swing()
 	for m in [_body] + _others:
 		K.put(m, "reach", -1.0)
 		K.put(m, "ghost", _ghost)
@@ -153,10 +178,32 @@ func show_state(e: Dictionary) -> void:
 	if state != _state or open != _open or (_bonnet and drives):
 		_bonnet = _bonnet and not drives		# whoever starts it has shut it
 		_make(state, open)
+	open_boot(e.get("boot", false))
 	_alarm = e.get("alarm", false)
 	_brakes = e.get("brakes", false)
 	_lamps.visible = (e.get("lights", e.get("engine", false)) or _alarm) and state != "burnt"
 	K.put(_stop, "glow", 1.0 if _brakes else -1.6)
+
+
+## Opens or shuts the boot. What lay on its lid falls off and stays off.
+func open_boot(yes: bool) -> void:
+	if yes and not _boot:
+		_look.boot_shaken = true
+		_drop(_covers.filter(func(c): return c.name == "snow_boot"))
+	_boot = yes
+
+
+func _drop(covers: Array) -> void:
+	for c in covers:
+		_covers.erase(c)
+		_others.erase(c)
+		c.queue_free()
+
+
+func _swing() -> void:
+	var far := smoothstep(0.0, 1.0, _swung)
+	for l in _lids:
+		l[0].transform = l[1].interpolate_with(l[2], far)
 
 
 func shines() -> bool:
@@ -179,7 +226,7 @@ func stand_at(at: Vector2, new_facing: float) -> void:
 	if _placed and not _wheels.is_empty():
 		_roll(at - Vector2(position.x, position.z), angle_difference(facing, new_facing))
 	_placed = true
-	position = Vector3(at.x, 0.0, at.y)
+	position = Vector3(at.x, position.y, at.y)
 	facing = new_facing
 	rotation.y = -facing - PI / 2
 
@@ -189,10 +236,8 @@ func _roll(gone: Vector2, turned: float) -> void:
 	var far := gone.dot(Vector2.from_angle(facing))
 	if absf(far) < 0.0005 or gone.length() > 3.0 or _state == "burnt":
 		return
-	if _cover != null:
-		_others.erase(_cover)
-		_cover.queue_free()
-		_cover = null
+	if not _covers.is_empty():
+		_drop(_covers.duplicate())
 		_look.erase("stood")
 		for m in [_body] + _others:
 			K.put(m, "snow", 0.0)
@@ -225,6 +270,10 @@ func top() -> Vector3:
 
 func frame(dt: float) -> void:
 	_time += dt
+	var swung := move_toward(_swung, 1.0 if _boot else 0.0, dt * 2.2)
+	if swung != _swung:
+		_swung = swung
+		_swing()
 	var g := move_toward(_ghost, 0.0 if _gone else 1.0, dt * 5.0)
 	if g != _ghost:
 		_ghost = g

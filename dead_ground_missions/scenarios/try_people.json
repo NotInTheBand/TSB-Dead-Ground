@@ -1,0 +1,128 @@
+{
+	"format": 1,
+	"version": "0.1",
+	"difficulty": "none",
+	"title": "@people.title",
+	"about": "@people.about",
+	"minutes": 3,
+	"tried_with": [],
+	"needs": [],
+	"note": "For trying Dead Ground's own people, infected and cars in the game: no soldier of the game is below them. They are all in the mod's part.",
+	"map": {
+		"code": "W3-0C7T-R0H0W2-F-3PWJI",
+		"game": "0.1.261"
+	},
+	"sides": {
+		"west": {
+			"led_by": "players"
+		},
+		"east": {
+			"led_by": "story"
+		}
+	},
+	"seats": {
+		"first": {
+			"side": "west",
+			"name": "@try.seat"
+		}
+	},
+	"places": {
+		"yard": {
+			"at": [
+				42,
+				-368
+			],
+			"radius": 40
+		},
+		"start": {
+			"at": [
+				42,
+				-336
+			],
+			"radius": 4
+		},
+		"men": {
+			"at": [
+				46,
+				-345
+			],
+			"radius": 3
+		}
+	},
+	"groups": {
+		"hero": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start",
+			"seat": "first",
+			"owner": "player"
+		},
+		"men": {
+			"side": "west",
+			"units": [
+				"rifles:4"
+			],
+			"at": "men",
+			"owner": "frozen"
+		}
+	},
+	"values": {
+		"dead_ground_done": {
+			"type": "switch",
+			"start": false
+		},
+		"dead_ground_runs": {
+			"type": "switch",
+			"start": false
+		}
+	},
+	"ends_by": "events",
+	"wiped_out": "goes_on",
+	"events": {
+		"through": {
+			"when": {
+				"value": "dead_ground_done",
+				"equals": true
+			},
+			"do": [
+				{
+					"end": "won",
+					"why": "@try.done"
+				}
+			]
+		},
+		"missing": {
+			"when": {
+				"all": [
+					{
+						"after": "0:05"
+					},
+					{
+						"value": "dead_ground_runs",
+						"equals": false
+					}
+				]
+			},
+			"do": [
+				{
+					"end": "lost",
+					"why": "@try.missing"
+				}
+			]
+		}
+	},
+	"with_mods": {
+		"dead_ground": {
+			"scene": "try_people",
+			"at": "yard",
+			"heroes": {
+				"first": "hero"
+			},
+			"level": "easy",
+			"models": true
+		}
+	},
+	"saved_as": "notes"
+}

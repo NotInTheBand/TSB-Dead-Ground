@@ -3,6 +3,7 @@ extends RefCounted
 ## nothing of either, so each can be tried in a small made-up world (dev/tests/small_world.gd), which answers the same.
 ## Whoever belongs to the crew (soldiers of both armies, hired men, the woman to be walked across) stands in `men`.
 
+const SIGNS := ["stand", "kneel", "halt", "warn", "lower", "wave_off", "beckon", "hands_up"]  ## what somebody tells others without a word
 const TRAIL := 60  ## points a player leaves behind, half a metre apart
 const REACHES := {"whisper": 8.0, "say": 22.0, "shout": 45.0}
 
@@ -68,6 +69,21 @@ func roll() -> float:
 	return w.rng.randf()
 
 
+## ---- Money (rules/purse.gd)
+
+var purse:
+	get:
+		return w.purse
+
+
+func purse_of(hero: String) -> Dictionary:
+	return w.s.heroes[hero].purse
+
+
+func money(hero: String, kind: String, more: int, why: String, from := "") -> bool:
+	return w.money(w.s.heroes[hero], kind, more, why, crew.words.jobs.get(from, from) if why == "job" else from)
+
+
 func has_place(name: String) -> bool:
 	return _points.has(name)
 
@@ -84,11 +100,53 @@ func host() -> String:
 	return str(w.players[0].id)
 
 
+## ---- Soldiers who live by themselves (rules/soldiers.gd) and stand in a camp. In Defilade they are the game's own.
+
+func _soldier(id: String) -> Variant:
+	return w.s.soldiers.men.get(id) if w.s.has("soldiers") else null
+
+
+func _soldiers():
+	for g in w.guests:
+		if g.get("KIND") == "soldiers":
+			return g
+	return null
+
+
+func is_soldier(id: String) -> bool:
+	return _soldier(id) != null
+
+
+func is_against(id: String) -> bool:
+	var m = _soldier(id)
+	return m != null and _soldiers().is_against(m)
+
+
+## Weapons up at this place, or down again with INF.
+func aims(id: String, at_: Vector2) -> void:
+	if at_.is_finite():
+		_soldiers().raise([id], at_)
+	else:
+		_soldiers().lower([id])
+
+
+## They become enemies, and stay it. Never somebody whom a player leads. false: they can't.
+func turn_against(ids: Array) -> bool:
+	return _soldiers().turn_against(ids.filter(func(id): return not crew.hired.m.has(id)))
+
+
+func is_turning(id: String) -> bool:
+	var m = _soldier(id)
+	return m != null and m.turns >= 0.0
+
+
 func is_there(id: String) -> bool:
-	return men.has(id) or w.s.heroes.has(id) or w.s.infected.has(id)
+	return is_soldier(id) or men.has(id) or w.s.heroes.has(id) or w.s.infected.has(id)
 
 
 func is_up(id: String) -> bool:
+	if is_soldier(id):
+		return _soldier(id).up
 	if men.has(id):
 		return men[id].up
 	var h = _hero(id)
@@ -119,6 +177,8 @@ func help(by: String, id: String, seconds: float) -> bool:
 
 
 func at(id: String) -> Vector2:
+	if is_soldier(id):
+		return _soldier(id).at
 	for part in [men, w.s.heroes, w.s.infected]:
 		if part.has(id):
 			return part[id].at
@@ -126,6 +186,8 @@ func at(id: String) -> Vector2:
 
 
 func look(id: String) -> float:
+	if is_soldier(id):
+		return _soldier(id).facing
 	for part in [men, w.s.heroes, w.s.infected]:
 		if part.has(id):
 			return part[id].facing
@@ -135,6 +197,11 @@ func look(id: String) -> float:
 ## Where somebody is walking to, or looking if they stand.
 func heading(id: String) -> float:
 	return w.s.crew.ways.get(id, look(id))
+
+
+## Whether somebody sits by a stove that keeps them safe.
+func by_stove(id: String, near: float) -> bool:
+	return w.s.stoves.keys().any(func(x): return w.s.spots.has(x) and w.s.spots[x].at.distance_to(at(id)) <= near)
 
 
 func pace(id: String) -> float:
@@ -148,7 +215,32 @@ func pace(id: String) -> float:
 func side(id: String) -> String:
 	if w.s.heroes.has(id):
 		return "west"
+	if is_soldier(id):
+		return "ru" if _soldier(id).side == "east" else "west"
 	return men[id].side if men.has(id) and men[id].side in ["west", "ru"] else ""
+
+
+## The same, with "town" for whoever belongs to neither army.
+func faction(id: String) -> String:
+	var of := side(id)
+	return of if of != "" else "town"
+
+
+## How somebody stands who has nothing else to do. "": as always.
+## `how`: one of SIGNS, "" for just standing there.
+func pose(id: String, how: String) -> void:
+	if men.has(id) and men[id].up and not w.body.is_going(id) and w.acting(id) in SIGNS and w.acting(id) != ("stand" if how == "" else how):
+		w.act(id, "stand" if how == "" else how)
+
+
+func acting(id: String) -> String:
+	return w.acting(id)
+
+
+## A movement for a moment, or for good without `seconds`.
+func does(id: String, what: String, seconds := 0.0) -> void:
+	if is_up(id):
+		w.act(id, what, seconds)
 
 
 ## Players and the men they lead.
@@ -158,7 +250,7 @@ func party() -> Array:
 
 func name_of(id: String) -> String:
 	var h = _hero(id)
-	return h.name if h != null else str(men.get(id, {}).get("name", ""))
+	return h.name if h != null else str(_soldier(id).name if is_soldier(id) else men.get(id, {}).get("name", ""))
 
 
 func carries(id: String, what: String) -> bool:
@@ -181,6 +273,8 @@ func trail(id: String, back: float) -> Vector2:
 ## ---- Moving
 
 func turn(id: String, to: float, _dt: float) -> void:
+	if is_soldier(id) and (not _soldier(id).knows.is_empty() or w.body.is_going(id)):
+		return      # he has something better to look at
 	w.body.turn(id, to, deg_to_rad(240.0))
 
 
@@ -385,6 +479,11 @@ func noise(p: Vector2, reach: float, kind: String, by: String) -> void:
 	w.noise.make(w, kind, p, reach, by, kind != "voice")
 
 
+## A shot to look at. The noise and the wound are extra.
+func shows(by: String, target: String, to: Vector2, does: bool, burst := 1) -> void:
+	w.shot(by, at(by), target, to, does, burst)
+
+
 func hit(id: String, damage: float, by: String) -> void:
 	if w.s.infected.has(id):
 		w.infected.hurt(w, w.s.infected[id], damage, at(by) if by != "" else at(id), by, 0.45, 0.25)
@@ -392,15 +491,21 @@ func hit(id: String, damage: float, by: String) -> void:
 		harm(id, damage, by)
 
 
-## Hurts whoever it is, by the rules for them.
+## A bullet hits whoever it is, by the rules for them. Plates stop some of it: whatever isn't a bullet doesn't come this way.
 func harm(id: String, damage: float, by: String) -> void:
 	var h = _hero(id)
 	if h != null:
-		w.hero.hurt(w, h, damage, by)
+		w.hero.hurt(w, h, w.vest.stops(w, h, damage, at(by)) if by != "" else damage, by)
 	elif men.has(id):
-		crew.hurt(id, damage)
+		crew.hurt(id, _through_plates(id, damage, at(by)) if by != "" else damage)
 	elif w.s.infected.has(id):
 		hit(id, damage, by)
+
+
+func _through_plates(id: String, damage: float, from: Vector2) -> float:
+	if crew.gear != null and crew.gear.m.has(id):
+		return crew.gear.stops(id, damage, heading(id), at(id), from)
+	return w.vest.stops_man(w, id, damage, heading(id), at(id), from)
 
 
 func say(id: String, words: String, small: String, how: String, _pause := 0.9) -> void:

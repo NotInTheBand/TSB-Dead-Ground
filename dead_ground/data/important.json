@@ -1,0 +1,7 @@
+{
+"about": "What nobody may miss who comes into the open world (rules/important.gd). `each`: on everybody who skipped map 1 or came later. Whoever played it keeps what they carry, and what they lack of this lies in the store. Map 1 is tried against this list. `store`: in the store once for the whole group, `store_each` once for each player. `as`: what counts as the same.",
+"each": [["satchel", 1], ["carrier", 1], ["pistol", 1], ["spade", 1], ["torch", 1], ["pistol_rounds", 24], ["dressing", 2], ["triage_kit", 1]],
+"store": [["plate", 2]],
+"store_each": [["tin", 1], ["dressing", 1]],
+"as": {"spade": ["spade", "crowbar"]}
+}

@@ -16,14 +16,14 @@ func setup(screen) -> void:
 func show(fresh: bool) -> void:
 	var look = s.look
 	var id := ""
-	for part in [s.card, s.pockets, s.orders, s.hints]:
+	for part in [s.card, s.pockets, s.pack, s.vest, s.boot, s.orders, s.hints]:
 		if part.p.hovered != "":
 			id = part.p.hovered
 	if id == "" and s.traits_open:
 		id = "traits"
 	if id in ["ability", "name"] and s.who_shows() == s.my_id():
 		id = "traits"
-	elif id in ["now.torch", "now.swap", "men.follow", "men.fire", "fold", "face", "follow"] or id.begins_with("help."):
+	elif id in ["now.torch", "now.swap", "men.follow", "men.fire", "fold", "face", "follow"] or id.begins_with("key.") or id.begins_with("help."):
 		id = ""
 	if s.pockets.is_dragged() or s.window.kind in ["chat", "ways", "choice"] and not id.begins_with("order."):
 		id = ""
@@ -32,6 +32,26 @@ func show(fresh: bool) -> void:
 		var bag: Array = look.list(s.me, "bag")
 		var n := int(id.get_slice(".", 1)) - 1
 		of = bag[n] if n < bag.size() else null
+	elif id == "back":
+		of = [s.pack.worn(), s.pack.open]
+	elif id == "chest":
+		of = [s.vest.worn(), s.vest.plates()]
+	elif id in ["vest.front", "vest.back"]:
+		of = [s.vest.plates()[int(id == "vest.back")], s.vest.has_spare()]
+	elif id in ["vest.fit", "vest.drop"]:
+		id = ""
+	elif id.begins_with("vest."):
+		of = s.vest.holds()[int(id.get_slice(".", 1))]
+	elif id in ["pack.shut", "pack.drop"]:
+		id = ""
+	elif id.begins_with("pack."):
+		var n := int(id.get_slice(".", 1))
+		of = s.pack.holds()[n] if n < s.pack.holds().size() else null
+	elif id in ["boot.shut", "boot.all", "boot.share"]:
+		id = ""
+	elif id.begins_with("boot."):
+		var n := int(id.get_slice(".", 1))
+		of = s.boot.holds()[n] if n < s.boot.holds().size() else null
 	elif id.begins_with("order."):
 		of = [s.orders.states.get(id.trim_prefix("order.")), s.orders.word_of(id.trim_prefix("order."))]
 	elif id != "":
@@ -41,7 +61,7 @@ func show(fresh: bool) -> void:
 		return
 	_last = now.duplicate(true)
 	above_card = not id.begins_with("order.")
-	var up: int = s.roof - 10 if above_card else s.orders.top() - 8 if not s.is_folded else s.top - 8
+	var up: int = s.roof - 10 if above_card else s.orders.top() - 8
 	var m: Dictionary = look.m
 	var x: int = s.x1 - 8
 	var title := ""
@@ -49,8 +69,27 @@ func show(fresh: bool) -> void:
 	var rows := []              # [text, colour]
 	var keys := []              # [key, word]
 	var wide := roundi(m.body * 21 / 4.0) * 4
-	match id.get_slice(".", 0):
-		"pocket":
+	match id.get_slice(".", 0) if id not in ["vest.front", "vest.back"] else "plate":
+		"plate":
+			x = s.px
+			title = look.say(id)
+			note = look.say("vest." + of[0])
+			rows.append([look.say("vest.stops"), look.TEXT])
+			if of[0] != "whole":
+				rows.append([look.say("vest.fit" if of[1] else "vest.none_spare"), look.CAN if of[1] else look.WARN])
+		"chest":
+			title = look.thing_name(of[0]) if of[0] != "" else look.say("vest.none")
+			rows.append([look.thing_hint(of[0]) if of[0] != "" else look.say("vest.none_more"), look.TEXT])
+			if of[0] != "":
+				rows.append(["%s: %s. %s: %s." % [look.say("vest.front"), look.say("vest." + of[1][0]).to_lower(), look.say("vest.back"), look.say("vest." + of[1][1]).to_lower()], look.TEXT])
+				keys = [[look.say("keys.click"), look.say("pack.shut" if s.vest.open else "pack.open")]]
+		"back":
+			x = s.px
+			title = look.thing_name(of[0]) if of[0] != "" else look.say("pack.none")
+			rows.append([look.thing_hint(of[0]) if of[0] != "" else look.say("pack.none_more"), look.TEXT])
+			if of[0] != "":
+				keys = [[s.key_name("pack"), look.say("pack.shut" if of[1] else "pack.open")]]
+		"pocket", "pack", "boot", "vest":
 			x = s.px
 			var thing: String = look.text(of, "thing")
 			if thing != "":
@@ -65,7 +104,25 @@ func show(fresh: bool) -> void:
 					rows.append([look.say("things.%s.but" % thing), look.WARN])
 				if rows.is_empty():
 					rows.append([look.thing_hint(thing), look.TEXT])
-				keys = [[id.get_slice(".", 1), look.say("thing_window.use")], [s.key_name("drop"), look.say("thing_window.drop")]]
+				# always the same: left uses, right moves it to the other side
+				var click: String = look.say("keys.click")
+				var over: String = look.say("boot.put" if s.boot.kit().is_empty() else "gear.hand") if s.boot.is_open() else look.say("vest.fit") if thing == s.vest.SPARE and s.vest.wants(thing) else look.say("vest.put") if s.vest.wants(thing) else look.say("pack.put") if s.pack.worn() != "" else ""
+				if id.begins_with("vest."):
+					keys = [[click, look.say("vest.load")], [look.say("keys.right_click"), look.say("pack.take")]]
+				elif id.begins_with("boot.") and s.boot.is_his(s.boot.id()):
+					var place := int(id.get_slice(".", 1))
+					keys = [[click, look.say("gear.swap" if place in [0, 1, 4] else "gear.fit" if place in [2, 3] else "gear.use")], [look.say("keys.right_click"), look.say("gear.hand")]]
+				elif id.begins_with("boot.") and s.boot.is_dead():
+					keys = [[click, look.say("boot.take")]]
+				elif id.begins_with("boot."):
+					keys = [[look.say("keys.right_click"), look.say("boot.take")]]
+					if thing in ["dressing", "tin", "torch"] or look.WEAPONS.has(thing):
+						keys.push_front([click, look.say("thing_window.use")])
+				elif id.begins_with("pack."):
+					keys = [["1 - 6", look.say("pack.take")]] if s.pack.swaps >= 0 else [[click, look.say("thing_window.use")], [look.say("keys.right_click"), over if s.boot.is_open() or s.vest.wants(thing) else look.say("pack.take")]]
+				else:
+					keys = [[click, look.say("thing_window.use")]]
+					keys.append([look.say("keys.right_click"), over] if over != "" else [look.say("keys.drag"), look.say("thing_window.drop")])
 		"order":
 			x = s.ox if not s.is_folded else s.hx
 			title = look.say("orders.%s.name" % of[1])
@@ -75,7 +132,7 @@ func show(fresh: bool) -> void:
 			if why != "" and look.text(of[0], "state") == "off":
 				rows.append([why, look.WARN])
 		"weapon":
-			x = s.x1 + m.c1 + 20 - 8
+			x = roundi((s.bar.gun + 8) * s.b)
 			var weapon: Dictionary = look.dict(s.me, "weapon")
 			var called: String = look.text(weapon, "id")
 			if called != "" and called != "hands":
@@ -101,7 +158,11 @@ func show(fresh: bool) -> void:
 		return
 	if rows.is_empty() and keys.is_empty():
 		return _line(title, s.card.p.spots[id].position.x - 8 if s.card.p.spots.has(id) else x)
-	var w := wide
+	# as wide as its keys need
+	var row_wide: int = 2 * m.pad - 18
+	for k in keys:
+		row_wide += p.key("", 0, 0, k[0], {"measure": true}) + 8 + look.wide(k[1], m.small) + 22
+	var w := maxi(wide, ceili(row_wide / 4.0) * 4)
 	var nh: int = look.lh(m.name)
 	var l: int = m.L + 2
 	var high: int = m.pad * 2 + nh + (4 if not rows.is_empty() else 0)
@@ -168,7 +229,7 @@ func _traits() -> void:
 	var nh: int = look.lh(m.name)
 	var ch: int = maxi(m.L, look.high(can, m.body, inner))
 	var whole: String = look.tame(s.me.get("name"), 60)
-	if look.wide(whole, m.name, true) <= s.card.name_wide():
+	if s.card.name_fits():
 		whole = ""                      # it stands on the card
 	var why: String = look.tame(look.dict(s.me, "ability").get("why"), 120)
 	var high: int = 2 * m.pad + nh + (m.L if whole != "" else 0) + (m.L if why != "" else 0) + ch + 10 + (4 * row if not traits.is_empty() else 0)

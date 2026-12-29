@@ -1,6 +1,7 @@
 {
 "talks": {
   "marsh": [["marsh", "near", "From North? Good. I can use anybody who shoots."], ["marsh", "near", "I had the base for ten seconds an hour ago. They said stay inside. Then they said it again."], ["marsh", "near", "Something's coming up the road. Pick a side."]],
+  "marsh_no_gun": [["marsh", "near", "Where's your gun? ...Here. It's loaded. Stay close to somebody."]],
   "marsh_calls": [["marsh", "shout", "Стой! Stop there!"], ["marsh", "shout", "Stop. Please."]],
   "inside": [["marsh", "shout", "Behind you! Behind you, it's Doyle!"]],
   "prep_arms": [["marsh", "near", "Lieutenant Marsh. I've got eleven people and a fence."], ["marsh", "near", "Pistols and torches are on the table by the mast. Take one of each."]],

@@ -6,6 +6,10 @@ const IN_WORLD := ["hand", "doing", "held"]
 
 var s
 var p
+var laid := []				# the things of a choice where they lay at first, so that a number stays with its thing
+var _laid_for := ""
+var _asked := ""			# the choice in the last view
+var k                       # draws a choice between things: screen/kit.gd
 var typing: LineEdit
 var pick := 0
 var top := 0                # upper edge of the window, for whatever stands above it
@@ -19,6 +23,7 @@ var _plain_since := -1.0
 func setup(screen) -> void:
 	s = screen
 	p = s.new_sheet()
+	k = s._lib.of("screen/kit").new(s)
 	p.pressed.connect(_pressed)
 	p.over.connect(func(id: String) -> void:
 		if id.begins_with("answer."):
@@ -58,10 +63,11 @@ func show(fresh: bool) -> void:
 		want = "held"
 	elif not doing.is_empty():
 		want = "doing"
-	elif not hand.is_empty() and state == "up" and not me.has("counter") and not _is_in_the_way(hand, me):
+	elif not hand.is_empty() and state == "up" and s.table() == null and not me.has("counter") and not _is_in_the_way(hand, me):
 		want = "hand"
-	if want != kind:
+	if want != kind or want == "choice" and str(choice.get("id")) != _asked:
 		pick = 0
+	_asked = str(choice.get("id")) if want == "choice" else ""
 	var now := [want, pick, choice if want in ["choice", "others"] else null, hand if want == "hand" else null,
 		[doing.get("what"), doing.get("label"), snappedf(look.num(doing, "share"), 0.01)] if want == "doing" else null, s.ways() if want == "ways" else null, p.hovered if want == "hand" else "", s.roof, snappedf(look.num(me, "free"), 0.02) if want == "held" else 0.0]
 	if not fresh and now == _last:
@@ -82,10 +88,10 @@ func show(fresh: bool) -> void:
 		"hand": _hand(hand)
 
 
-## At the wheel of a car that drives, the window would lie over the road. And that one can give a job up or put something down
+## In a car the bar has all of it, and the window would lie over the road. And that one can give a job up or put something down
 ## needs no window for longer than a moment. The keys go on working.
 func _is_in_the_way(hand: Dictionary, me: Dictionary) -> bool:
-	if s.look.num(s.look.dict(me, "car"), "speed") > 0.8:
+	if not s.look.dict(me, "car").is_empty():
 		return true
 	var verbs: Array = s.look.list(hand, "verbs")
 	if verbs.is_empty() or not verbs.all(func(v): return v.get("how", "").get_slice(" ", 0) in ["leave", "put_down"] or v.get("how", "") == "post lower" or v.get("how", "") == "post raise"):
@@ -127,56 +133,62 @@ func _held() -> void:
 	var m: Dictionary = look.m
 	var words: String = look.say("hand.held")
 	var more: String = look.say("hand.free")
-	var k: int = p.key("", 0, 0, s.key_name("attack"), {"measure": true})
+	var k: int = p.key("", 0, 0, s.key_name("do"), {"measure": true})
 	var w: int = mini(_full(), maxi(look.wide(words, m.name, true), look.wide(more, m.small)) + k + 2 * m.pad + 14)
 	var at := _open(w, m.pad * 2 + look.lh(m.name) + m.LS + (6 + m.bar if s.me.has("free") else 0))
 	if s.me.has("free"):                    # how far they have fought themselves free
 		p.bar(at.x + m.pad, at.y + m.pad + look.lh(m.name) + m.LS + 6, w - 2 * m.pad, m.bar, look.num(s.me, "free"), look.DOWN, false)
-	p.key("held.key", at.x + m.pad, at.y + m.pad + 2, s.key_name("attack"), {"edge": look.CAN, "c": look.CAN})
+	p.key("held.key", at.x + m.pad, at.y + m.pad + 2, s.key_name("do"), {"edge": look.CAN, "c": look.CAN})
 	p.text("held", at.x + m.pad + k + 10, at.y + m.pad, w - k - 10 - 2 * m.pad, look.lh(m.name), words, m.name, {"bold": true, "c": look.DOWN})
 	p.text("held.more", at.x + m.pad + k + 10, at.y + m.pad + look.lh(m.name), w - k - 10 - 2 * m.pad, m.LS, more, m.small, {"c": look.SOFT})
+	p.spot("free", at.x, at.y, w, m.pad * 2 + look.lh(m.name) + m.LS)
 	p.done()
 
 
+## Small, because it hangs on one's person in the world: what it is, how far it has come, and the key that stops it.
 func _doing(doing: Dictionary) -> void:
 	var look = s.look
 	var m: Dictionary = look.m
 	var label: String = look.tame(doing.get("label"), 80)
 	if label == "":
 		label = look.say("doing." + look.text(doing, "what", "work"))
-	var stops: String = look.say("hand.stops")
 	var k: int = p.key("", 0, 0, s.key_name("hold"), {"measure": true})
+	var stops: String = look.say("hand.stops")
 	var sw: int = look.wide(stops, m.small)
-	var w := clampi(look.wide(label, m.body, true) + k + 8 + sw + 24 + 2 * m.pad, roundi(m.c1 * 1.4), _full())
-	var at := _open(w, m.pad * 2 + m.L + 6 + m.bar)
-	p.text("doing", at.x + m.pad, at.y + m.pad, w - 2 * m.pad - k - sw - 24, m.L, label, m.body, {"bold": true})
-	p.key("doing.key", at.x + w - m.pad - sw - 8 - k, at.y + m.pad + roundi((m.L - look.lh(m.key)) / 2.0), s.key_name("hold"))
-	p.text("doing.stops", at.x + w - m.pad - sw, at.y + m.pad, sw, m.L, stops, m.small, {"c": look.SOFT})
-	p.bar(at.x + m.pad, at.y + m.pad + m.L + 6, w - 2 * m.pad, m.bar, look.num(doing, "share"), look.CAN, false)
+	var pad := roundi(m.pad * 0.6)
+	var w := mini(look.wide(label, m.small, true) + k + sw + 26 + 2 * pad, _full())
+	var bar := maxi(4, roundi(m.bar * 0.6))
+	var at := _open(w, pad * 2 + m.LS + 5 + bar)
+	p.text("doing", at.x + pad, at.y + pad, w - 2 * pad - k - sw - 14, m.LS, label, m.small, {"bold": true})
+	p.key("doing.key", at.x + w - pad - sw - 6 - k, at.y + pad + roundi((m.LS - look.lh(m.key)) / 2.0), s.key_name("hold"))
+	p.text("doing.stops", at.x + w - pad - sw, at.y + pad, sw, m.LS, stops, m.small, {"c": look.SOFT})
+	p.bar(at.x + pad, at.y + pad + m.LS + 5, w - 2 * pad, bar, look.num(doing, "share"), look.CAN, false)
 	p.done()
 
 
-## Which key does which verb: E takes and searches, H helps, N is for what only this role can, V and B are for cars, T is for the first of the others, with Shift for
-## the second. Whatever is left can be clicked.
+## Which key does which verb: F the first that can be done, with Shift the second, N what only this role can. The others are clicked.
 func keys_for(verbs: Array) -> Array:
 	var got := []
-	var free := ["use", "+use"]
+	var free := ["do", "+do"]
 	for v in verbs:
+		var can: bool = v is Dictionary and not (v.get("can") is bool and not v.can)
 		if v is Dictionary and v.get("only_click") is bool and v.only_click:
 			got.append("")
-			continue
-		var how: String = s.look.text(v, "how")
-		var want := ""
-		if how in ["take", "search"]:       # the order Pick up is for whatever ends in a pocket
-			want = "take"
-		elif how in ["help", "ride", "drive", "in"]:
-			want = "ride" if how == "in" else how
-		elif how in s.ABILITY_VERBS:
-			want = "ability"
-		if want == "" or want in got:
-			want = free.pop_front() if not free.is_empty() else ""
-		got.append(want)
+		elif kind_of(v) == "ability" and not "ability" in got:
+			got.append("ability")
+		else:
+			got.append(free.pop_front() if can and not free.is_empty() else "")
 	return got
+
+
+## The one of the twelve orders to which a verb belongs.
+func kind_of(v) -> String:
+	var how: String = s.look.text(v, "how") if v is Dictionary else ""
+	if how in ["take", "search"]:       # the order Pick up is for whatever ends in a pocket
+		return "take"
+	if how in ["help", "ride", "drive"]:
+		return how
+	return "ride" if how == "in" else "ability" if how in s.ABILITY_VERBS else "use"
 
 
 func _hand(hand: Dictionary) -> void:
@@ -185,6 +197,8 @@ func _hand(hand: Dictionary) -> void:
 	var verbs: Array = look.list(hand, "verbs").slice(0, 5)
 	var keys := keys_for(verbs)
 	var label: String = look.tame(hand.get("label"), 60)
+	if verbs.size() == 1 and look.text(verbs[0], "label").to_lower().contains(label.to_lower()):
+		label = ""						# the one thing to do says it
 	var kw := 0
 	for k in keys:
 		kw = maxi(kw, p.key("", 0, 0, s.key_name(k), {"measure": true}) if k != "" else 0)
@@ -214,11 +228,12 @@ func _hand(hand: Dictionary) -> void:
 	if inner + 2 * m.pad > w:
 		wide_word = mini(wide_word, roundi((w - 2 * m.pad - kw - 30) * 0.55))
 	var row: int = maxi(m.L, look.lh(m.key)) + 6
-	var at := _open(w, m.pad * 2 + m.L + 4 + rows.size() * row)
+	var at := _open(w, m.pad * 2 + (m.L + 4 if label != "" else 0) + rows.size() * row)
 	var x: float = at.x + m.pad
 	var y: float = at.y + m.pad
-	p.text("hand", x, y, w - 2 * m.pad, m.L, label, m.body, {"c": look.SOFT})
-	y += m.L + 4
+	if label != "":
+		p.text("hand", x, y, w - 2 * m.pad, m.L, label, m.body, {"c": look.SOFT})
+		y += m.L + 4
 	for i in rows.size():
 		var can: bool = rows[i][2]
 		if p.hovered == "verb.%d" % i and can:
@@ -307,6 +322,9 @@ func _choice(choice: Dictionary) -> void:
 	var answers: Array = look.list(choice, "answers").slice(0, 6)
 	boxes = answers.size()
 	pick = clampi(pick, 0, maxi(0, boxes - 1))
+	if boxes > 0 and look.list(choice, "things").size() >= boxes:
+		_things(choice, answers)
+		return
 	var w := _full()
 	var left := ""
 	if look.num(choice, "left") > 0.0:
@@ -329,6 +347,44 @@ func _choice(choice: Dictionary) -> void:
 		y += row + 4
 	_foot(at, w, h, look.say("choice.take"), look.say("choice.later"))
 	p.done()
+
+
+## What lies there to choose from, side by side on a board above the bar: each with its picture, name and number key, and
+## what it is for of the one under the pointer. A click takes it.
+func _things(choice: Dictionary, answers: Array) -> void:
+	var look = s.look
+	var here: Array = look.list(choice, "things").slice(0, boxes)
+	if _laid_for != str(choice.get("id")) or not here.all(func(q): return q in laid):
+		_laid_for = str(choice.get("id"))
+		laid = here.duplicate()
+	for q in here:
+		s.fresh_thing.known[str(q)] = true		# what it is for stands here
+	k.begin(p, s.b)
+	var cell := 176.0
+	var w: float = maxf(cell * laid.size(), 640.0) + 48.0
+	var h := 262.0
+	var x: float = (s.size.x / s.b - w) / 2.0
+	var y: float = (s.roof - 8 - k.up) / s.b - h
+	k.ground("wood", x, y, w, h, {"size": 1100.0, "slack": 3.0, "shadow": 9.0, "low": 0.8})
+	var many := int(look.num(choice, "takes"))
+	k.label("choice.title", x + 20, y - 15, [[look.tame(choice.get("text"), 80), true]] + ([[look.say("choice.takes_one" if many == 1 else "choice.takes", {"n": many}), false]] if many > 0 else []), {"turn": -0.5, "most": w - 40.0})
+	var from := x + (w - cell * laid.size()) / 2.0
+	for i in boxes:
+		var id: String = look.tame(choice.things[i], 40)
+		var at_: int = laid.find(choice.things[i])
+		var mid := from + cell * (at_ + 0.5)
+		k.thing(id if id != "" else "rucksack", mid, y + 88, 112.0, {"high": 104.0, "lit": pick == i})
+		k.text("answer.%d.key" % i, mid - cell / 2.0 + 12, y + 28, 30, 30, str(at_ + 1), 20.0, {"bold": true, "c": look.CAN, "edge": true})
+		k.small_label("answer.%d" % i, mid, y + 154, answer_text(look, answers[i]), [], cell - 14.0)
+		if pick == i:
+			k.ring(mid - cell / 2.0 - 3, y + 20, cell + 6, 178)
+		k.spot("answer.%d" % i, mid - cell / 2.0, y + 20, cell, 172)
+	var over: String = look.tame(choice.things[pick], 40)
+	var later: float = k.label("choice.later", x + w - 20, y + 214, [[look.say("keys.esc"), true], [look.say("choice.later"), false]], {"right": true, "spot": "later"})
+	if over != "" and look.thing_hint(over) != "":
+		k.label("choice.hint", x + 20, y + 214, [[look.thing_hint(over), false]], {"most": w - later - 56.0})
+	k.done()
+	top = roundi(k.up + (y - 24) * s.b)
 
 
 ## Somebody else is being asked: one can read it, and wait.
@@ -370,6 +426,12 @@ func _chat() -> void:
 	p.done()
 
 
+## Which answer has this number key, -1 for none.
+func numbered(n: int) -> int:
+	var things: Array = s.look.list(s.look.dict(s.view, "choice"), "things")
+	return (things.find(laid[n]) if n < laid.size() else -1) if things.size() >= boxes else n if n < boxes else -1
+
+
 func send() -> void:
 	var said: String = s.look.tame(typing.text, 120)
 	s.end_chat()
@@ -389,6 +451,8 @@ func _pressed(id: String, button: int) -> void:
 			s.confirm()                  # a click on an answer is the answer; a weapon is for good, so there Enter or a second click
 		else:
 			s.refresh()
+	elif id == "free":
+		s.do_it()
 	elif id == "take":
 		s.confirm()
 	elif id == "later":

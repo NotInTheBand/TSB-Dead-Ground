@@ -23,6 +23,8 @@ const TABLE := 10
 const PLACE := 11			# two numbers in hundredths
 const GONE := 12			# only in a difference: this key is no longer there
 const DIG := 13				# only in a difference: look inside, only some of it changed
+const STEP := 14			# only in a difference: a place this many hundredths from the old one
+const LIKE := 15			# only in a difference: somebody new, who is like one that was there, but for this
 const SMALL := 16			# 16 to 63: the whole numbers 0 to 47
 const NEAR := 64			# 64 to 255: the first 192 words
 
@@ -36,6 +38,7 @@ const WORDS := ["at", "facing", "seen", "me", "time", "act", "state", "friends",
 	"ready", "fixed", "seat", "match", "mark", "game", "wire", "print", "round", "you", "again", "running",
 	"tracks", "points", "all", "steps", "drag", "even", "snow", "x", "z", "width", "ear", "harm", "bags", "wrecked", "lamp"]
 
+static var quick := true	# false: the old way, for whoever compares
 var bad := false			# what was read last made no sense
 
 var _words := []
@@ -116,6 +119,8 @@ static func same(a, b) -> bool:
 	var t := typeof(a)
 	if t != typeof(b):
 		return false
+	if quick:
+		return a == b			# the engine looks inside of lists and tables, too, and takes 1 and 1.0 in them for two things
 	if t == TYPE_DICTIONARY:
 		if a.size() != b.size():
 			return false
@@ -160,15 +165,27 @@ func _put_change(old, new) -> void:
 				gone.append(k)
 		_b.append(DIG)
 		_number(keys.size() + gone.size())
+		var there := {}				# made only if a name needs it
+		var like := {}
 		for k in gone:
-			_key(k)
+			_key_of(k, old, there)
 			_b.append(GONE)
 		for k in keys:
-			_key(k)
+			_key_of(k, old, there)
 			if old.has(k):
 				_put_change(old[k], new[k])
-			else:
+				continue
+			var twin := _twin(new[k], old, like)
+			if twin == "":
 				_put(new[k])
+			else:
+				_b.append(LIKE)
+				_key_of(twin, old, there)
+				_put_change(old[twin], new[k])
+	elif _is_place(old) and _is_place(new) and absf(new[0] - old[0]) < 80.0 and absf(new[1] - old[1]) < 80.0:
+		_b.append(STEP)
+		for i in 2:
+			_signed(roundi(new[i] * 100.0) - roundi(old[i] * 100.0))
 	elif old is Array and new is Array and old.size() == new.size() and new.size() > 2:
 		var which := []
 		for i in new.size():
@@ -200,6 +217,41 @@ func _key(k: String) -> void:
 	else:
 		_number(0)
 		_letters(k)
+
+
+## A name that isn't one of the words, but both sides have it in `old`: its number there is enough. In the order of the letters,
+## because the two of them don't have their keys in the same order.
+func _key_of(k: String, old: Dictionary, there: Dictionary) -> void:
+	if _at.has(k) or not old.has(k):
+		_key(k)
+		return
+	if there.is_empty():
+		var names := _names_in(old)
+		for i in names.size():
+			there[names[i]] = i
+	_number(_words.size() + 1 + there[k])
+
+
+## Who in `old` looks the same as somebody new. What there is to say about them is then mostly where they are.
+func _twin(e, old: Dictionary, like: Dictionary) -> String:
+	if not e is Dictionary or not e.has("kind"):
+		return ""
+	if like.is_empty():
+		like[""] = ""
+		for k in _names_in(old):
+			if old[k] is Dictionary and old[k].has("kind"):
+				like[_looks(old[k])] = k
+	return like.get(_looks(e), "")
+
+
+static func _looks(e: Dictionary) -> String:
+	return "%s|%s|%s" % [e.kind, e.get("type"), e.get("look")]
+
+
+func _names_in(d: Dictionary) -> Array:
+	var out := d.keys().filter(func(k): return not _at.has(k))
+	out.sort()
+	return out
 
 
 func _letters(t: String) -> void:
@@ -250,7 +302,7 @@ func _put(v) -> void:
 				_b.append(TEXT)
 				_letters(v)
 		TYPE_ARRAY:
-			if v.size() == 2 and v[0] is float and v[1] is float and _is_hundredths(v[0]) and _is_hundredths(v[1]):
+			if _is_place(v):
 				_b.append(PLACE)
 				_signed(roundi(v[0] * 100.0))
 				_signed(roundi(v[1] * 100.0))
@@ -267,6 +319,10 @@ func _put(v) -> void:
 				_put(v[k])
 		_:
 			_b.append(NOTHING)
+
+
+static func _is_place(v) -> bool:
+	return v is Array and v.size() == 2 and v[0] is float and v[1] is float and _is_hundredths(v[0]) and _is_hundredths(v[1])
 
 
 static func _is_hundredths(x: float) -> bool:
@@ -347,14 +403,14 @@ func _many() -> int:
 	return n
 
 
-func _take_key() -> String:
+func _take_key(there := []) -> String:
 	var n := _take_number()
 	if n == 0:
 		return _take_letters()
-	if n > _words.size():
+	if n > _words.size() + there.size():
 		bad = true
 		return ""
-	return _words[n - 1]
+	return _words[n - 1] if n <= _words.size() else there[n - 1 - _words.size()]
 
 
 func _take_letters() -> String:
@@ -468,15 +524,36 @@ func _take_change(old, deep: int):
 		bad = true
 		return null
 	var what := _byte()
+	if what == STEP:
+		if not _is_place(old):
+			bad = true
+			return null
+		var to := []
+		for i in 2:
+			var by := _take_signed()
+			if absi(by) > 8001:
+				bad = true
+				return null
+			to.append((roundi(old[i] * 100.0) + by) * 10 / 1000.0)
+		return to
 	if what != DIG:
 		return _of(what, deep)
 	if old is Dictionary:
 		var out: Dictionary = old.duplicate()
-		for i in _many():
-			var k := _take_key()
+		var many := _many()
+		var there := _names_in(old) if many > 0 else []
+		for i in many:
+			var k := _take_key(there)
 			if _p < _b.size() and _b[_p] == GONE:
 				_p += 1
 				out.erase(k)
+			elif _p < _b.size() and _b[_p] == LIKE:
+				_p += 1
+				var twin := _take_key(there)
+				if not old.has(twin):
+					bad = true
+					return null
+				out[k] = _take_change(old[twin], deep + 1)
 			else:
 				out[k] = _take_change(old.get(k), deep + 1)
 			if bad:

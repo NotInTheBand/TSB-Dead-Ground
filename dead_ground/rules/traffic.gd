@@ -68,14 +68,21 @@ class Car:
 	var brakes := false                # a player wants to stop
 	var then := Vector2.INF            # where a player wanted to go before the car had to back out
 	var born := 0.0
+	var flashes := 0.0                 # to warn others: -1 once it meets a player, then the time until which it does
 
 const EVERY := 3                       # each car thinks in every third tick
+const NEARBY := 120.0                  # metres. An order to a place so near means the street it lies in
 const FAR := 180.0                     # metres. So far from every player a car thinks half as often
 
 var cars := {}                         # id -> Car
 var all: Array[Car] = []
 var roads                              # rules/roads
+var short_way := {}                    # cars of players that go through side streets, because the main roads lead far around
 var broken := false                    # everybody leaves
+var shut := false                      # nobody drives in by themselves any more
+var trips := []                         # who is on a long drive over a large land (rules/trips.gd)
+var trips_at := 0.0
+var stranded := []                      # their cars that never arrived
 var gone := {"left": 0, "fled": 0, "crashes": 0, "abandoned": 0, "struck": 0}
 
 var _parts := {}
@@ -101,6 +108,7 @@ var _struck := {}
 var _infected := {}
 var _paces := false
 var _halts := false
+var _far_ones = null                    # rules/trips.gd, if the scene has some
 
 
 func setup(lib, parts: Dictionary, scene: Dictionary, seed_: int) -> void:
@@ -115,17 +123,7 @@ func setup(lib, parts: Dictionary, scene: Dictionary, seed_: int) -> void:
 	_net = scene.get("roads", {})
 	roads = lib.of("rules/roads").new()
 	roads.setup(_net)
-	for b in scene.get("buildings", []):
-		_solid.append(_rect(b.rect))
-	for p in scene.get("props", []):
-		if p.get("blocks", "none") != "none":
-			var size: Array = p.get("size", [1, 1])
-			var turned := absf(sin(float(p.get("turn", 0.0)))) > 0.7
-			var w := Vector2(size[1], size[0]) if turned else Vector2(size[0], size[1])
-			_solid.append(Rect2(_v(p.at) - w * 0.5, w))
-	for g in scene.get("ground", []):
-		if g.get("kind", "") == "road":
-			_road.append(_rect(g.rect))
+	land(scene)
 	for p in _net.get("parking", []):
 		_parking[p.id] = ""
 	for l in _net.get("lines", []):
@@ -136,6 +134,36 @@ func setup(lib, parts: Dictionary, scene: Dictionary, seed_: int) -> void:
 	for i in int(_net.get("moving", 0)):
 		_put_on_road(true)
 	_next_in = _between(_net.get("every", [3, 7]))
+	if _net.has("trips"):
+		_far_ones = lib.of("rules/trips").new()
+		_far_ones.setup(self, _net)
+
+
+## What stands in the way of cars and where the road lies. Told anew when a place of a land wakes or falls asleep, then with `parts`:
+## what `in_the_way` gave for each piece of it, because going through a whole city again took 10 ms.
+func land(scene: Dictionary, parts := []) -> void:
+	_solid.clear()
+	_road.clear()
+	for p in (parts if not parts.is_empty() else [in_the_way(scene)]):
+		_solid.append_array(p[0])
+		_road.append_array(p[1])
+
+
+static func in_the_way(scene: Dictionary) -> Array:
+	var solid: Array[Rect2] = []
+	var road: Array[Rect2] = []
+	for b in scene.get("buildings", []):
+		solid.append(Rect2(b.rect[0], b.rect[1], b.rect[2], b.rect[3]))
+	for p in scene.get("props", []):
+		if p.get("blocks", "none") != "none":
+			var size: Array = p.get("size", [1, 1])
+			var turned := absf(sin(float(p.get("turn", 0.0)))) > 0.7
+			var w := Vector2(size[1], size[0]) if turned else Vector2(size[0], size[1])
+			solid.append(Rect2((p.at if p.at is Vector2 else Vector2(p.at[0], p.at[1])) - w * 0.5, w))
+	for g in scene.get("ground", []):
+		if g.get("kind", "") == "road":
+			road.append(Rect2(g.rect[0], g.rect[1], g.rect[2], g.rect[3]))
+	return [solid, road]
 
 
 func _rect(r: Array) -> Rect2:
@@ -268,7 +296,8 @@ func _is_free(at: Vector2, room: float) -> bool:
 # --- Ways ------------------------------------------------------------------------------------------------------------
 
 ## Sends a car to the end of the road called `goal`, or to the parking place it has. False if no way leads there.
-func _to(c: Car, goal: String, lane := -1, s := 0.0) -> bool:
+## `given`: the lanes to take, if somebody knows them already.
+func _to(c: Car, goal: String, lane := -1, s := 0.0, given := []) -> bool:
 	c.goal = goal
 	var line := PackedVector2Array()
 	var on := PackedInt32Array()
@@ -311,7 +340,7 @@ func _to(c: Car, goal: String, lane := -1, s := 0.0) -> bool:
 			stop_at = got.s - 9.5
 			if stop_at < 1.0:
 				last_lane = -1
-	var lanes: Array = roads.route(lane, goal, last_lane, _dice.randf)
+	var lanes: Array = given if not given.is_empty() else roads.route(lane, goal, last_lane, _dice.randf)
 	if lanes.is_empty() and last_lane >= 0:
 		stop_at = -1.0
 		lanes = roads.route(lane, goal, -1, _dice.randf)
@@ -439,6 +468,8 @@ func tick(dt: float) -> void:
 	if _n % 4 == 1 and _parts.has("infected"):
 		_infected = _parts.infected.call()
 	_flow()
+	if _far_ones != null and _n % 20 == 11:
+		_far_ones.tick()
 	for i in range(all.size() - 1, -1, -1):
 		var c := all[i]
 		if (i + _n) % EVERY == 0:
@@ -464,7 +495,9 @@ func tick(dt: float) -> void:
 		if not _slide_by(c, dt):
 			continue
 		var n := c.path.size()
-		while c.seg < n - 2 and (c.at - c.path[c.seg + 1]).dot(c.path[c.seg + 2] - c.path[c.seg]) > 0.0:
+		# a player's car that turned round cuts the last corner of it. It would crawl along the whole road at that corner's speed
+		while c.seg < n - 2 and ((c.at - c.path[c.seg + 1]).dot(c.path[c.seg + 2] - c.path[c.seg]) > 0.0
+				or c.hero and c.at.distance_to(c.path[c.seg + 1]) > 1.5 and range(2, mini(5, n - c.seg)).any(func(k): return c.at.distance_to(c.path[c.seg + k]) < c.at.distance_to(c.path[c.seg + 1]))):
 			c.seg += 1
 		if c.seg < n - 1:
 			var a := c.path[c.seg]
@@ -594,6 +627,8 @@ func _flow() -> void:
 		elif l.car != "" and not cars.has(l.car):
 			l.car = ""
 			l.next = _time + float(l.what.get("every", 60.0))
+	if shut:
+		return
 	if _time >= _next_in and not _net.get("in", []).is_empty():
 		_next_in = _time + _between(_net.get("every", [3, 7]))
 		if moving() < int(_net.get("moving", 0)):
@@ -1318,6 +1353,12 @@ func _strike(c: Car, id: String, v: float, at: Vector2, infected: bool) -> void:
 
 
 func _look_after(c: Car, dt: float) -> void:
+	if c.flashes != 0.0:
+		if c.flashes < 0.0 and _parts.has("heroes") and _parts.heroes.call().any(func(h): return h.at.distance_to(c.at) < 75.0 and (h.at - c.at).dot(c.nose) > 0.0):
+			c.flashes = _time + 1.6
+		c.dark = c.flashes > 0.0 and fposmod(c.flashes - _time, 0.8) > 0.4 and _time < c.flashes
+		if c.flashes > 0.0 and _time >= c.flashes:
+			c.flashes = 0.0
 	if c.mode == "starting" and _time >= c.turns and _time < c.ready_at and not c.engine:
 		c.turns = _time + 2.5           # a cold engine: everybody hears it, again and again
 		_noise("start", c.at, _d.loud.start, c.id)
@@ -1642,6 +1683,7 @@ func drive_to(who: String, at: Vector2) -> String:
 		line = _steer(c, c.at, c.facing + PI, at)
 		back = not line.is_empty()
 	c.then = Vector2.INF
+	short_way.erase(c.id)
 	if not back and _nose_stuck(c):		# out of there first, as anybody would
 		var out := _straight_back(c, 7.0)
 		if out.size() > 2:
@@ -1652,17 +1694,24 @@ func drive_to(who: String, at: Vector2) -> String:
 			return "Stuck. Get out, another car stands behind you."
 	if line.is_empty():
 		line = _by_road(c, at)
+	if line.size() < 2:		# in the middle of a crossing no road begins: a little ahead, and on from there
+		for far in [20.0, 12.0]:
+			if line.size() < 2 and c.at.distance_to(at) > far + 4.0:
+				line = _steer(c, c.at, c.facing, c.at.move_toward(at, far))
+				c.then = at
 	if line.size() < 2:
+		c.then = Vector2.INF
 		return "No way for a car."
 	c.path = line
 	c.on = PackedInt32Array()
 	c.lim = PackedFloat32Array()
+	var fastest := float(_net.get("players", 12.0))		# long roads through open land may say more
 	for i in line.size():
 		c.on.append(-1)
 		var bend := 0.0
 		if i > 0 and i < line.size() - 1:
 			bend = absf((line[i] - line[i - 1]).angle_to(line[i + 1] - line[i]))
-		c.lim.append(clampf(12.0 - bend * 22.0, 4.0, 12.0))
+		c.lim.append(clampf(fastest - bend * 22.0, 4.0, fastest))
 	c.marks = []
 	_release(c)
 	_begin(c)
@@ -1698,7 +1747,7 @@ func _by_road(c: Car, at: Vector2) -> PackedVector2Array:
 		return PackedVector2Array()
 	var pa = roads.pieces[a.piece]
 	var s0 := minf(a.s + clampf(a.off * 2.5, 6.0, 14.0), pa.length)
-	var best := _along_lanes(c, PackedVector2Array([c.at]), a.piece, s0, at)
+	var best := _on_from(c, _along_lanes(c, PackedVector2Array([c.at]), a.piece, s0, at))
 	if best.is_empty() and pa.back >= 0:
 		# Only the other way leads there: turn round, as tightly as the place allows
 		var back = roads.pieces[pa.back]
@@ -1715,12 +1764,30 @@ func _by_road(c: Car, at: Vector2) -> PackedVector2Array:
 	return best
 
 
+## In a bend between two lanes the way begins with the end of the lane that lies behind: without that, or a click in a bend
+## would send the car back.
+func _on_from(c: Car, line: PackedVector2Array) -> PackedVector2Array:
+	if line.size() < 3 or (line[1] - c.at).dot(c.nose) > 0.0:
+		return line
+	var best := 0
+	var least := 5.0
+	for i in range(1, mini(16, line.size() - 1)):
+		var far := Geometry2D.get_closest_point_to_segment(c.at, line[i], line[i + 1]).distance_to(c.at)
+		if far < least and (line[i + 1] - line[i]).dot(c.nose) > 0.0:
+			least = far
+			best = i + 1
+	while best > 0 and best < line.size() - 1 and (line[best].distance_to(c.at) < 4.0 or (line[best] - c.at).dot(c.nose) < 0.0):
+		best += 1
+	return line if best == 0 else PackedVector2Array([c.at]) + line.slice(best)
+
+
 ## On from what is there already, from `s0` on a lane, to a place near a road.
 func _along_lanes(c: Car, so_far: PackedVector2Array, from: int, s0: float, at: Vector2) -> PackedVector2Array:
 	var best := PackedVector2Array()
 	var b: Dictionary = roads.nearest(at)
 	if b.piece < 0:
 		return best
+	var side := false
 	# Of the two sides of the road the one that is reached sooner
 	for lane in [b.piece, roads.pieces[b.piece].back]:
 		if lane < 0:
@@ -1733,7 +1800,7 @@ func _along_lanes(c: Car, so_far: PackedVector2Array, from: int, s0: float, at: 
 				if pf.far[i] > s0 and pf.far[i] < s1 - 3.0:
 					line.append(pf.points[i])
 		else:
-			var lanes: Array = roads.route(from, "", lane)
+			var lanes := _keep_to_main(c, from, lane, at)
 			if lanes.is_empty():
 				continue
 			for k in lanes.size():
@@ -1748,7 +1815,27 @@ func _along_lanes(c: Car, so_far: PackedVector2Array, from: int, s0: float, at: 
 				line.append(tail[i])
 			if best.is_empty() or roads.lengths(line)[-1] < roads.lengths(best)[-1]:
 				best = line
+				side = short_way.has(c.id)
+	short_way.erase(c.id)
+	if side:
+		short_way[c.id] = true
 	return best
+
+
+## Side streets are full of infected, so a player's car stays on main roads as long as it can, unless that is more than half as
+## long again. Then it takes the short way, and its card says so. To a place nearby it goes as it was told, through any street.
+func _keep_to_main(c: Car, from: int, lane: int, at: Vector2) -> Array:
+	short_way.erase(c.id)
+	var short: Array = roads.way(from, lane)
+	if short.is_empty() or c.at.distance_to(at) < NEARBY:
+		return short
+	for side in [6.0, 2.5]:
+		var main: Array = roads.way(from, lane, side)
+		if roads.long(main) <= roads.long(short) * 1.5:
+			return main
+	if short.any(func(n): return not roads.pieces[n].main and roads.pieces[n].length > 40.0):
+		short_way[c.id] = true
+	return short
 
 
 ## Whoever hangs on to it lets go for a moment.
@@ -1759,13 +1846,15 @@ func fright_off(car: String) -> void:
 
 # --- A copy, for when a stretch begins again -------------------------------------------------------------------------
 
-const KEPT := ["broken", "gone", "_time", "_n", "_made", "_held", "_asks", "_parking", "_next_in", "_next_out", "_more", "_lines", "_struck"]
+const KEPT := ["broken", "shut", "gone", "_time", "_n", "_made", "_held", "_asks", "_parking", "_next_in", "_next_out", "_more", "_lines", "_struck", "trips", "trips_at", "stranded"]
 
 
 func unfit(from: Dictionary, exact: bool) -> String:
 	var no: String = _people._unfit(self, from, "cars", Car.new(), exact)
 	if no == "" and from.cars.any(func(c): return not _d.kinds.has(c.kind)):
 		no = "a car of no kind"
+	if no == "" and _far_ones != null:
+		no = _far_ones.unfit(from)
 	return no
 
 
@@ -1815,8 +1904,10 @@ func put_back(from: Dictionary, exact := false) -> void:
 # --- For the scene's course ------------------------------------------------------------------------------------------
 
 ## One more car that comes in at a point of the net and wants to go to another.
-func bring(kind: String, from: String, goal: String) -> void:
-	_put_on_road(false, kind, from, goal)
+func bring(kind: String, from: String, goal: String, flash := false) -> void:
+	var c := _put_on_road(false, kind, from, goal)
+	if c and flash:
+		c.flashes = -1.0
 
 
 ## One that nobody steers: drives straight from here to there, whatever is in the way, and stays where it stops.

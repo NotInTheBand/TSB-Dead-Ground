@@ -1,14 +1,14 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_test_disabled, shadows_disabled, cull_disabled;
-// The answer to a click: a ring that closes in, with four points toward its middle. Bright with a dark edge, so that it
-// reads on snow and in shade.
+// The answer to a click: a ring that closes in, with four points toward its middle. Bright and soft, with a faint shade
+// around it for snow.
 
 instance uniform vec4 tint : source_color = vec4(0.75, 0.88, 1.0, 1.0);
 instance uniform float age = 0.0;	// 0 to 1
 instance uniform float seed = 0.0;
 
 float band(float off, float half_wide) {
-	return 1.0 - smoothstep(half_wide - 0.02, half_wide + 0.02, off);
+	return 1.0 - smoothstep(half_wide - 0.045, half_wide + 0.045, off);
 }
 
 void fragment() {
@@ -29,5 +29,5 @@ void fragment() {
 	dark = max(dark, band(length(v), 0.12));
 	float gone = 1.0 - smoothstep(0.65, 1.0, age);
 	ALBEDO = mix(vec3(0.03, 0.045, 0.06), tint.rgb, bright);
-	ALPHA = max(bright, dark * 0.8) * gone;
+	ALPHA = max(bright, dark * 0.3) * gone;
 }

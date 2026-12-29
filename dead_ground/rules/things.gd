@@ -10,23 +10,8 @@ static func setup(w) -> void:
 	w.s.lit = {}
 	w.s.dark = {}
 	w.s.question = {}
-	var n: int = w.players.size()
 	for e in w.scene.get("spots", []):
-		var x: Dictionary = e.duplicate(true)
-		x.at = w.from_plain(e.at)
-		x.portions = 1
-		if e.get("for_each", false):
-			x.portions = n
-		elif e.get("for_each_two", false):
-			x.portions = (n + 1) / 2
-		elif e.has("choose"):
-			x.portions = n
-			for t in x.holds:
-				t.count = int(t.count) * n
-		if n >= int(e.get("more_from", 99)):
-			x.holds += e.more.duplicate(true)
-		x.took = {}
-		w.s.spots[e.id] = x
+		w.s.spots[e.id] = fresh(w, e)
 	for p in w.scene.get("props", []):
 		if p.get("light", false):
 			var house: String = w.body.is_inside(w.from_plain(p.at))
@@ -36,10 +21,47 @@ static func setup(w) -> void:
 		lay(w, t.thing, int(t.get("count", 1)), w.from_plain(t.at))
 
 
+## A tin that stands there to be shot at. The one nearest to `at`, or null.
+static func tin_at(w, at: Vector2):
+	var best = null
+	for x in w.s.spots.values():
+		if x.kind == "tin" and x.portions > 0 and is_there(w, x) and x.at.distance_to(at) < 0.6 and (best == null or x.at.distance_to(at) < best.at.distance_to(at)):
+			best = x
+	return best
+
+
+## A spot as nobody has touched it yet.
+static func fresh(w, e: Dictionary) -> Dictionary:
+	var n: int = w.players.size()
+	var x: Dictionary = e.duplicate(true)
+	x.at = w.from_plain(e.at)
+	x.portions = 1
+	if e.get("for_each", false):
+		x.portions = n
+	elif e.get("for_each_two", false):
+		x.portions = (n + 1) / 2
+	elif e.has("choose"):
+		x.portions = n
+		for t in x.holds:
+			t.count = int(t.count) * n
+	if n >= int(e.get("more_from", 99)):
+		x.holds += e.more.duplicate(true)
+	if x.has("boot"):		# the boot of a car that only stands there
+		x.kind = "boot"
+	x.took = {}
+	return x
+
+
 static func lay(w, thing: String, count: int, at: Vector2, more := {}) -> String:
 	var id: String = w.new_id("thing")
 	w.s.things[id] = {"thing": thing, "count": count, "at": at}
 	w.s.things[id].merge(more)
+	if w.vest.pouches_of(w, thing) > 0:
+		if not more.has("plates"):
+			w.s.things[id].plates = w.things_data[thing].plates.duplicate()
+		if not more.has("holds"):
+			w.s.things[id].holds = range(w.vest.pouches_of(w, thing)).map(func(_n): return {})
+		w.s.things[id].plates = w.s.things[id].plates.map(func(p): return int(p))
 	return id
 
 
@@ -47,76 +69,166 @@ static func lay(w, thing: String, count: int, at: Vector2, more := {}) -> String
 
 static func has(h: Dictionary, thing: String) -> int:
 	var n := 0
-	for b in h.bag:
-		if b.get("thing", "") == thing:
-			n += b.count
+	for list in _all(h):
+		for b in list:
+			if b.get("thing", "") == thing:
+				n += b.count
 	for x in [h.weapon, h.other]:
 		if x.get("id", "") == thing:
 			n += 1
-	return n
+	return n + int(h.get("pack", {}).get("thing", "") == thing) + int(h.get("vest", {}).get("thing", "") == thing)
+
+
+## The pockets, and after them the places of the backpack.
+static func _lists(h: Dictionary) -> Array:
+	return [h.bag, h.pack.holds] if not h.get("pack", {}).is_empty() else [h.bag]
+
+
+## Those, and the pouches of a plate carrier before them: rounds come out of there first.
+static func _all(h: Dictionary) -> Array:
+	return _lists(h) if h.get("vest", {}).is_empty() else [h.vest.holds] + _lists(h)
+
+
+## Whether it is only in the backpack and has to be dug out first.
+static func _dig(w, h: Dictionary, thing: String) -> float:
+	if h.bag.any(func(b): return b.get("thing", "") == thing) or has(h, thing) == 0 or thing in [h.weapon.get("id", ""), h.other.get("id", "")]:
+		return 0.0
+	return w.numbers.bag.out
 
 
 static func spend(h: Dictionary, thing: String, count: int) -> void:
-	for n in range(h.bag.size() - 1, -1, -1):
-		var b: Dictionary = h.bag[n]
-		if count > 0 and b.get("thing", "") == thing and b.count > 0:
-			var now := mini(count, b.count)
-			b.count -= now
-			count -= now
-			if b.count <= 0:
-				h.bag[n] = {}
+	for list in _all(h):
+		for n in range(list.size() - 1, -1, -1):
+			var b: Dictionary = list[n]
+			if count > 0 and b.get("thing", "") == thing and b.count > 0:
+				var now := mini(count, b.count)
+				b.count -= now
+				count -= now
+				if b.count <= 0:
+					list[n] = {}
 	_tidy(h, thing)
 
 
 ## A heavy thing lies in one place of the bag and fills others, which hold it with a count of 0. Without it they are free.
 static func _tidy(h: Dictionary, thing: String) -> void:
 	if has(h, thing) == 0:
-		for n in h.bag.size():
-			if h.bag[n].get("thing", "") == thing:
-				h.bag[n] = {}
+		for list in _all(h):
+			for n in list.size():
+				if list[n].get("thing", "") == thing:
+					list[n] = {}
 
 
-## Puts it where it fits and gives back how many didn't.
+## Puts it where it fits, first into the pockets, then into the backpack, and gives back how many didn't.
 static func give(w, h: Dictionary, thing: String, count: int, rounds := -1) -> int:
-	if w.weapons.has(thing):
-		var one := {"id": thing, "rounds": rounds if rounds >= 0 else int(w.weapons[thing].get("starts", 0))}
-		if h.weapon.is_empty():
-			h.weapon = one
-		elif h.other.is_empty():
-			h.other = one
-		else:
-			for n in h.bag.size():
-				if h.bag[n].is_empty():
-					h.bag[n] = {"thing": thing, "count": 1, "rounds": one.rounds}
-					return count - 1
+	if w.purse.is_money(thing):
+		w.money(h, thing, count, "found", w.boots.name_of(w, h.boot) if h.boot != "" else "")
+		return 0
+	if w.pack.places_of(w, thing) > 0:
+		if not h.pack.is_empty() or count < 1:
 			return count
+		w.pack.put_on(w, h, thing, [])
 		return count - 1
-	if thing == "torch" and count > 0 and w.light.is_night(w) and has(h, "torch") == 0:
+	if w.vest.pouches_of(w, thing) > 0:
+		if not h.vest.is_empty() or count < 1:
+			return count
+		w.vest.put_on(w, h, thing)
+		return count - 1
+	if w.weapons.has(thing):
+		if rounds < 0:
+			rounds = int(w.weapons[thing].get("starts", 0))
+		var one := {"id": thing, "rounds": rounds}
+		if h.weapon.is_empty() and count > 0:
+			h.weapon = one
+			return count - 1
+		if h.other.is_empty() and count > 0:
+			h.other = one
+			return count - 1
+	elif thing == "torch" and count > 0 and w.light.is_night(w) and has(h, "torch") == 0:
 		h.torch = true		# at night nobody puts one into a pocket. Whoever wants the dark puts it out
-	var stack := int(w.things_data.get(thing, {}).get("stack", 1))
+	elif int(w.things_data.get(thing, {}).get("places", 1)) > 1 and has(h, thing) > 0:
+		return count
+	if w.vest.is_ammo(w, thing) and not h.vest.is_empty():
+		count = put(w, h.vest.holds, thing, count)
+	for list in _lists(h):
+		count = put(w, list, thing, count, rounds)
+	return count
+
+
+static func is_gun(w, thing: String) -> bool:
+	return w.weapons.has(thing) and w.weapons[thing].kind == "shot"
+
+
+## Any gun, also one that is in a pocket: whoever has the muffled pistol has a pistol.
+static func has_gun(w, h: Dictionary) -> bool:
+	return is_gun(w, h.weapon.get("id", "")) or is_gun(w, h.other.get("id", "")) or _lists(h).any(func(list): return list.any(func(b): return is_gun(w, b.get("thing", ""))))
+
+
+## A gun that is handed over goes into the hand, so that nobody misses it: what was there is the second weapon now, and what
+## was second goes into a pocket, the backpack, or on the ground, with a word.
+static func arm(w, h: Dictionary, thing: String, rounds := -1) -> void:
+	var second: Dictionary = h.other
+	if not h.weapon.is_empty():
+		h.other = h.weapon
+		if not second.is_empty():
+			var left := 1
+			for list in _lists(h):
+				if left > 0:
+					left = put(w, list, second.id, left, int(second.get("rounds", 0)))
+			if left > 0:
+				lay(w, second.id, 1, h.at, {"rounds": int(second.get("rounds", 0))})
+				w.tell(h.id, {"kind": "no", "text": "You put down: %s" % w.weapons[second.id].name})
+	h.weapon = {"id": thing, "rounds": int(w.weapons[thing].get("starts", 0)) if rounds < 0 else rounds}
+	h.reload = 0.0
+	h.cool = maxf(h.cool, 0.4)
+	w.count.found += 1
+	w.tell(h.id, {"kind": "found", "thing": thing, "count": 1})
+
+
+## What the story hands to everybody: [[thing, how many], ...]. `lacking`: only what they don't have, up to that number.
+static func hand_out(w, h: Dictionary, all: Array, lacking := false) -> void:
+	for g in all:
+		var n := int(g[1])
+		if is_gun(w, g[0]):
+			if not has_gun(w, h):
+				arm(w, h, g[0])
+			continue
+		if lacking or w.weapons.has(g[0]):		# nobody needs a second spade
+			n -= has(h, g[0])
+		if n > 0:
+			_found(w, h, g[0], n)
+
+
+## Into these places, wherever it fits. Gives back how many didn't.
+static func put(w, list: Array, thing: String, count: int, rounds := -1) -> int:
+	var gun: bool = w.weapons.has(thing)
+	var stack := 1 if gun else int(w.things_data.get(thing, {}).get("stack", 1))
 	var places := int(w.things_data.get(thing, {}).get("places", 1))
 	if places > 1:
-		var free: Array = range(h.bag.size()).filter(func(n): return h.bag[n].is_empty())
-		if count < 1 or free.size() < places or has(h, thing) > 0:
+		var free: Array = range(list.size()).filter(func(n): return list[n].is_empty())
+		if count < 1 or free.size() < places:
 			return count
 		for k in places:
-			h.bag[free[k]] = {"thing": thing, "count": 1 if k == 0 else 0}
+			list[free[k]] = {"thing": thing, "count": 1 if k == 0 else 0}
 		return count - 1
-	for b in h.bag:
+	for b in list:
 		if count > 0 and b.get("thing", "") == thing and b.count < stack:
 			var now := mini(count, stack - b.count)
 			b.count += now
 			count -= now
-	for n in h.bag.size():
-		if count > 0 and h.bag[n].is_empty():
+	for n in list.size():
+		if count > 0 and list[n].is_empty():
 			var now := mini(count, stack)
-			h.bag[n] = {"thing": thing, "count": now}
+			list[n] = {"thing": thing, "count": now}
+			if rounds >= 0:
+				list[n].rounds = rounds
 			count -= now
 	return count
 
 
 ## For something heavy: what matters least goes on the ground, so that nobody has to know that this needs two places.
 static func _make_room(w, h: Dictionary, places: int) -> void:
+	if h.pack.get("holds", []).filter(func(b): return b.is_empty()).size() >= places:
+		return
 	for thing in ["bottle", "overshoes", "tin", "pistol_rounds", "crowbar", "spade", "torch", "dressing"]:
 		for n in h.bag.size():
 			if h.bag.filter(func(b): return b.is_empty()).size() >= places:
@@ -128,36 +240,57 @@ static func _make_room(w, h: Dictionary, places: int) -> void:
 
 ## Whether at least one of it can be taken up. Otherwise it would only fall down again beside them.
 static func _has_room(w, h: Dictionary, t: Dictionary) -> bool:
+	if w.purse.is_money(t.thing):
+		return true
 	var stack := int(w.things_data.get(t.thing, {}).get("stack", 1))
 	var places := int(w.things_data.get(t.thing, {}).get("places", 1))
 	if w.weapons.has(t.thing) and (h.weapon.is_empty() or h.other.is_empty()):
 		return true
-	if h.bag.filter(func(b): return b.is_empty()).size() >= places:
+	if w.vest.is_ammo(w, t.thing) and h.vest.get("holds", []).any(func(b): return b.is_empty() or b.thing == t.thing and b.count < stack):
+		return true
+	if _lists(h).any(func(list): return list.filter(func(b): return b.is_empty()).size() >= places):
 		return places == 1 or has(h, t.thing) == 0
 	if places > 1 and w.lv("fights"):
 		return has(h, t.thing) == 0      # room is made for it
-	return not w.weapons.has(t.thing) and h.bag.any(func(b): return b.get("thing", "") == t.thing and b.count > 0 and b.count < stack)
+	return not w.weapons.has(t.thing) and _lists(h).any(func(list): return list.any(func(b): return b.get("thing", "") == t.thing and b.count > 0 and b.count < stack))
 
 
 static func _found(w, h: Dictionary, thing: String, count: int, rounds := -1) -> void:
+	if w.pack.places_of(w, thing) > 0:
+		w.pack.found(w, h, thing)
+		return
+	if w.vest.pouches_of(w, thing) > 0:
+		w.vest.found(w, h, thing)
+		return
+	var before: Array = h.pack.get("holds", []).duplicate(true)
 	if int(w.things_data.get(thing, {}).get("places", 1)) > 1 and w.lv("fights") and has(h, thing) == 0:
 		_make_room(w, h, int(w.things_data[thing].places))
 	var left := give(w, h, thing, count, rounds)
 	if left < count:
 		w.count.found += 1
-		w.tell(h.id, {"kind": "found", "thing": thing, "count": count - left})
+		var what := {"kind": "found", "thing": thing, "count": count - left}
+		if h.pack.get("holds", []) != before:
+			what.pack = true
+		if not w.purse.is_money(thing):
+			w.tell(h.id, what)
 	if left > 0:
 		lay(w, thing, left, w.body.nearest(h.at, h.at + Vector2.from_angle(w.rng.randf() * TAU) * 0.6) if w.body.has_method("nearest") else h.at, {} if rounds < 0 else {"rounds": rounds})
 		w.tell(h.id, {"kind": "no", "text": "No room for it: %s" % w.things_data.get(thing, {}).get("name", thing)})
 
 
+## `n` counts on into the backpack: after the last pocket comes its first place.
 static func drop(w, h: Dictionary, n: int) -> String:
-	if n < 0 or n >= h.bag.size() or h.bag[n].is_empty():
+	var list: Array = h.bag
+	if n >= h.bag.size():
+		list = h.pack.get("holds", [])
+		n -= h.bag.size()
+	if n < 0 or n >= list.size() or list[n].is_empty():
 		return "Nothing there"
-	var b: Dictionary = h.bag[n]
+	var b: Dictionary = list[n]
 	if b.count == 0:
-		return drop(w, h, h.bag.find_custom(func(o): return o.get("thing", "") == b.thing and o.count > 0))
-	h.bag[n] = {}
+		n = list.find_custom(func(o): return o.get("thing", "") == b.thing and o.count > 0)
+		b = list[n]
+	list[n] = {}
 	_tidy(h, b.thing)
 	lay(w, b.thing, b.count, h.at, {"rounds": b.rounds} if b.has("rounds") else {})
 	if b.thing == "overshoes" and has(h, "overshoes") == 0:
@@ -169,15 +302,34 @@ static func drop(w, h: Dictionary, n: int) -> String:
 
 static func pocket(w, h: Dictionary, what: Dictionary) -> String:
 	var n := int(what.get("n", -1))
-	if n < 0 or n >= h.bag.size() or h.bag[n].is_empty():
+	if n >= w.boots.FROM:
+		return w.boots.use(w, h, n)
+	if n >= w.vest.POUCH:				# only what a weapon needs is in there
+		return "" if w.fight.reload(w, h) else ("Nothing to load" if w.fight.data(w, h).kind != "shot" else "It is full")
+	var deep: bool = n >= h.bag.size()
+	var list: Array = h.pack.get("holds", []) if deep else h.bag
+	if deep:
+		n -= h.bag.size()
+	if n < 0 or n >= list.size() or list[n].is_empty():
 		return "Nothing there"
-	var b: Dictionary = h.bag[n]
+	var b: Dictionary = list[n]
 	var c: Dictionary = w.numbers.care
 	if h.state == "down":
 		if b.thing != "stim":
 			return "You are down"
-		_do(w, h, "stim", "Stim", w.numbers.down.stim, "", h.at)
+		_do(w, h, "stim", "Stim", w.numbers.down.stim + (w.numbers.bag.out if deep else 0.0), "", h.at)
 		return ""
+	if b.thing == w.vest.PLATE:
+		return w.vest.fit(w, h)
+	# out of the backpack it is used like out of a pocket, only the hand has to find it first
+	var more: float = w.numbers.bag.out if deep else 0.0
+	if deep and w.weapons.has(b.thing):
+		_stop(w, h)
+		_do(w, h, "draw", w.pack._name(w, b.thing), more, "", h.at)
+		h.doing.merge({"n": n, "thing": b.thing})
+		return ""
+	if deep and b.thing in ["torch", "overshoes"] or deep and not b.thing in ["dressing", "tin", "stim", "bottle", "pistol_rounds"]:
+		return w.pack.wish(w, h, {"n": n + h.bag.size()})
 	match b.thing:
 		"dressing":
 			var target := str(what.get("target", ""))
@@ -186,12 +338,12 @@ static func pocket(w, h: Dictionary, what: Dictionary) -> String:
 			if h.health >= w.hero.most(w, h):
 				return "You don't need it"
 			_stop(w, h)
-			_do(w, h, "bandage", "Dressing", c.dressing_seconds, "", h.at)
+			_do(w, h, "bandage", "Dressing", c.dressing_seconds + more, "", h.at)
 		"tin":
 			if h.health >= w.hero.most(w, h):
 				return "Later. You aren't hurt"
 			_stop(w, h)
-			_do(w, h, "eat", "Peaches", c.tin_seconds, "", h.at)
+			_do(w, h, "eat", "Peaches", c.tin_seconds + more, "", h.at)
 		"stim":
 			return "For when you are down"
 		"bottle":
@@ -224,6 +376,52 @@ static func pocket(w, h: Dictionary, what: Dictionary) -> String:
 				return ""
 			return "Nothing to do with it here"
 	return ""
+
+
+## The smallest thing that helps, from the pockets or else from the backpack. A tin only if it is enough, or if there is nothing else.
+static func heal(w, h: Dictionary) -> String:
+	var n := -1
+	if h.state == "down":
+		n = _place_with(h, "stim")
+		return pocket(w, h, {"n": n}) if n >= 0 else "You are down. A friend can help you up"
+	var lacks: float = w.hero.most(w, h) - h.health
+	if lacks <= 0.0:
+		return "You aren't hurt"
+	if h.doing.get("how", "") in ["bandage", "eat"]:
+		return ""
+	for thing in ["tin", "dressing"] if lacks <= w.numbers.care.tin else ["dressing", "tin"]:
+		n = _place_with(h, thing)
+		if n >= 0:
+			return pocket(w, h, {"n": n})
+	return "You have no dressing and nothing to eat"
+
+
+## The first place with it, those of the backpack after the pockets. -1: nowhere.
+static func _place_with(h: Dictionary, thing: String) -> int:
+	var all: Array = h.bag + h.pack.get("holds", [])
+	for n in all.size():
+		if all[n].get("thing", "") == thing and all[n].get("count", 0) > 0:
+			return n
+	return -1
+
+
+## A weapon out of the backpack: it changes with the one in the hands.
+static func _drawn(w, h: Dictionary, d: Dictionary) -> void:
+	var list: Array = h.pack.get("holds", []).duplicate(true)
+	if d.n >= list.size() or list[d.n].get("thing", "") != d.thing:
+		return
+	var one: Dictionary = w.pack.lift(w, list, d.n)
+	var old: Dictionary = h.weapon
+	if not old.is_empty():
+		if h.other.is_empty():
+			h.other = old
+		elif not w.pack._into(w, list, {"thing": old.id, "count": 1, "rounds": old.get("rounds", 0)}, d.n):
+			w.tell(h.id, {"kind": "no", "text": "No room for what you hold"})
+			return
+	h.pack.holds = list
+	h.weapon = {"id": d.thing, "rounds": maxi(0, one.get("rounds", 0))}
+	h.cool = maxf(h.cool, 0.6)
+	h.reload = 0.0
 
 
 static func _stop(w, h: Dictionary) -> void:
@@ -261,6 +459,8 @@ static func place_of(w, target: String, from: Vector2) -> Vector2:
 		return w.s.things[target].at
 	if w.s.heroes.has(target):
 		return w.s.heroes[target].at
+	if w.loot.is_body(w, target):
+		return w.loot.at(w, target)
 	return from
 
 
@@ -313,6 +513,8 @@ static func is_there(w, x: Dictionary) -> bool:
 
 
 static func is_empty_for(w, h: Dictionary, x: Dictionary) -> bool:
+	if x.kind == "tin":
+		return x.portions <= 0
 	if x.kind != "search":
 		return x.kind == "read" and x.took.has(h.id)
 	return x.portions <= 0 or (x.get("for_each", false) and x.took.has(h.id)) or (x.has("choose") and x.took.get(h.id, 0) >= int(x.choose))
@@ -333,9 +535,11 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 			"search":
 				if is_empty_for(w, h, x):
 					return []
-				return [_verb("search", x.get("verb", "Search"), minf(x.seconds * quick, w.lv("search")), x.get("loud", 0.0))]
+				return [_verb("search", x.get("verb", "Take" if x.has("looks") and x.holds.size() == 1 else "Search"), minf(x.seconds * quick, w.lv("search")), x.get("loud", 0.0))]
 			"read":
 				return [_verb("read", "Look", 0.6)]
+			"boot":
+				return [w.boots.verb(w, target)] if h.boot != target else []
 			"radio":
 				if w.s.did.has(target):		# whoever took it was asked once, and that was all
 					return []
@@ -351,6 +555,8 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 						if out.any(func(v): return v.how == way):
 							continue
 						out.append(_verb(way, "Make it the %s" % w.weapons[way].name.to_lower(), x.seconds * quick, x.get("loud", 0.0), has(h, "parts") > 0, "You carry no weapon parts"))
+				for v in out:
+					v.seconds = snappedf(v.seconds + _dig(w, h, "parts"), 0.1)
 				return out
 		return []
 	if w.s.doors.has(target) and h.doors.has(target):
@@ -376,10 +582,10 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 		if d.locked:
 			var out := []
 			if d.key != "":
-				out.append(_verb("key", "Unlock", dn.key, 2.0, has(h, d.key) > 0, "You need the key"))
+				out.append(_verb("key", "Unlock", dn.key + _dig(w, h, d.key), 2.0, has(h, d.key) > 0, "You need the key"))
 			if h.role == "driver":
 				out.append(_verb("pick", "Open it quietly", dn.pick, 0.0))
-			out.append(_verb("force", "Break it open", dn.crowbar, n.loud.crowbar, has(h, "crowbar") > 0, "Locked. You need a crowbar"))
+			out.append(_verb("force", "Break it open", dn.crowbar + _dig(w, h, "crowbar"), n.loud.crowbar, has(h, "crowbar") > 0, "Locked. You need a crowbar"))
 			return out
 		var both := [_verb("open", "Open", swings[0], n.loud.gate if d.kind == "gate" else n.loud.door)]
 		if bar:
@@ -389,17 +595,37 @@ static func verbs(w, h: Dictionary, target: String) -> Array:
 		var t: Dictionary = w.s.things[target]
 		if t.thing == "set":
 			return [_verb("fetch", "Take the set", 0.8, 0.0, t.owner == h.id, "It isn't yours")]
+		if t.thing == w.boots.BOX:
+			return [w.boots.verb(w, target)] if h.boot != target else []
+		if w.pack.places_of(w, t.thing) > 0:
+			return w.pack.verbs(w, h, target, t)
+		if t.has("plates"):
+			return w.vest.verbs(w, h, target, t)
 		return [_verb("take", "Take: %s" % w.things_data.get(t.thing, {}).get("name", t.thing), 0.3, 0.0, _has_room(w, h, t), "No room for it")]
 	if w.s.heroes.has(target) and target != h.id and w.s.heroes[target].state == "down":
 		var out := [_verb("help", "Get them up", _help_seconds(w, h))]
 		if h.role == "medic":
 			out.append(_verb("drag", "Drag", 0.4))
+		if w.pack.has_goods(w, w.s.heroes[target]):
+			out.append(w.pack.look_in(w))
 		return out
+	if w.s.heroes.has(target) and target != h.id and w.s.heroes[target].state == "dead" and w.pack.has_goods(w, w.s.heroes[target]):
+		return [w.pack.look_in(w)]
+	if _wants_plate(w, h, target):
+		return [w.vest.friend_verb(w)]
+	if h.seen.has(target) and h.boot != target and w.boots._gear(w, target) != null and w.boots._gear(w, target).is_dead(target):
+		return w.boots._gear(w, target).body_verbs(target)
+	if h.seen.has(target) and h.boot != target and w.loot.is_body(w, target) and not w.boots.is_empty(w, target):
+		return [w.loot.verb(w)]
 	return []
 
 
+static func _wants_plate(w, h: Dictionary, target: String) -> bool:
+	return w.s.heroes.has(target) and target != h.id and w.s.heroes[target].state == "up" and h.seen.has(target) and w.vest.why_not(w, h, w.s.heroes[target]) == ""
+
+
 static func _help_seconds(w, h: Dictionary) -> float:
-	return w.numbers.down.help_dressing if has(h, "dressing") > 0 else w.numbers.down.help
+	return minf(w.numbers.down.help_dressing + _dig(w, h, "dressing"), w.numbers.down.help) if has(h, "dressing") > 0 else w.numbers.down.help
 
 
 static func why_not(w, h: Dictionary, target: String, how: String, known: bool) -> String:
@@ -421,10 +647,14 @@ static func at_hand(w, h: Dictionary):
 	for o in w.s.heroes.values():
 		if o.id != h.id and o.state == "down" and h.at.distance_to(o.at) < least:
 			return {"target": o.id, "label": o.name, "verbs": verbs(w, h, o.id)}
+	for o in w.s.heroes.values():
+		if o.id != h.id and o.state == "dead" and h.at.distance_to(o.at) < least and w.pack.has_goods(w, o):
+			least = h.at.distance_to(o.at)
+			best = o.id
 	var doing: String = h.doing.get("target", "")
 	for id in h.things:
 		var far: float = h.at.distance_to(h.things[id].at)
-		if far < least and w.s.things.has(id):
+		if far < least and w.s.things.has(id) and not (w.pack.is_no_better(w, h, w.s.things[id]) and w.pack.is_empty(w.s.things[id])):
 			least = far
 			best = id
 	for id in h.spots:
@@ -453,9 +683,20 @@ static func at_hand(w, h: Dictionary):
 					car = hand		# a car stands about anywhere: whatever else is there goes first
 		if car != null:
 			return car
+	if best == "":		# a friend whose plate is broken, and nothing else to do
+		for o in w.s.heroes.values():
+			if h.at.distance_to(o.at) < least and _wants_plate(w, h, o.id):
+				best = o.id
+	if best == "":		# the dead come last of all
+		for id in h.seen:
+			if not w.s.heroes.has(id) and w.body.where(id).distance_squared_to(h.at) < least * least and w.loot.is_body(w, id) and not verbs(w, h, id).is_empty():
+				least = w.body.where(id).distance_to(h.at)
+				best = id
 	if best == "":
 		return null
 	var v := verbs(w, h, best)
+	if w.s.things.has(best) and w.pack.is_no_better(w, h, w.s.things[best]):
+		v = v.filter(func(x): return x.how != "take")		# what is in it, but not the bag itself: that takes a click on it
 	if v.is_empty():
 		return null
 	var label := ""
@@ -463,8 +704,12 @@ static func at_hand(w, h: Dictionary):
 		label = w.s.spots[best].label
 	elif w.s.doors.has(best):
 		label = w.s.doors[best].label
+	elif w.s.heroes.has(best):
+		label = w.s.heroes[best].name
 	elif w.s.things.has(best):
 		label = w.things_data.get(w.s.things[best].thing, {}).get("name", "")
+	elif w.loot.is_body(w, best):
+		label = w.loot.name_of(w, best)
 	return {"target": best, "label": label, "verbs": v}
 
 
@@ -472,7 +717,7 @@ static func at_hand(w, h: Dictionary):
 
 static func _do(w, h: Dictionary, how: String, label: String, seconds: float, target: String, at: Vector2) -> void:
 	h.doing = {"how": how, "label": label, "seconds": maxf(0.05, seconds), "done": 0.0, "target": target, "at": at, "noise": 0.0}
-	w.act(h.id, "kneel" if how in ["help", "bandage"] else ("search" if how != "stim" else "down"))
+	w.act(h.id, "kneel" if how in ["help", "bandage", "fit"] else ("search" if how != "stim" else "down"))
 
 
 static func begin(w, h: Dictionary, target: String, how: String) -> void:
@@ -484,7 +729,7 @@ static func begin(w, h: Dictionary, target: String, how: String) -> void:
 				h.doing.done = h.begun_share * h.doing.seconds       # goes on where they broke off
 			if v.how == "help":
 				h.doing.dressing = has(h, "dressing") > 0
-			if v.how in ["search"] + w.weapons.keys():
+			if v.how in ["search", "boot"] + w.weapons.keys():
 				w.noise.make(w, "rummage", h.at, v.loud, h.id)
 			return
 	w.tell(h.id, {"kind": "no", "text": why_not(w, h, target, how, true)})
@@ -508,7 +753,28 @@ static func open_on_the_way(w, h: Dictionary, want: Dictionary) -> bool:
 		h.doing.then = want.at
 		h.doing.then_run = want.get("run", false) == true
 		return true
-	return false
+	return _to_the_door(w, h, want)
+
+
+## They ended up beside the door instead of in front of it, at the wall that is nearest to the place: to the door, then, and on.
+static func _to_the_door(w, h: Dictionary, want: Dictionary) -> bool:
+	var best := ""
+	var least: float = h.at.distance_to(want.at) * 1.5 + 6.0
+	for id in h.doors:
+		var d: Dictionary = w.s.doors[id]
+		var there: float = h.at.distance_to(d.at)
+		if d.open or d.broken or h.doors[id].open or there > 10.0 or there + d.at.distance_to(want.at) >= least:
+			continue
+		var along: Vector2 = d.to - d.from
+		if along.cross(h.at - d.from) * along.cross(want.at - d.from) >= 0.0:		# they are on the same side of it
+			continue
+		if verbs(w, h, id).any(func(v): return v.how == "open" and v.can and v.seconds < 3.0):
+			best = id
+			least = there + d.at.distance_to(want.at)
+	if best == "":
+		return false
+	h.want = {"kind": "use", "target": best, "how": "open", "then": want.at, "run": want.get("run", false) == true}
+	return true
 
 
 static func work(w, h: Dictionary, dt: float) -> void:
@@ -529,6 +795,12 @@ static func work(w, h: Dictionary, dt: float) -> void:
 			o.want = {}
 			w.body.stop(o.id)
 		d.at = o.at
+	if _is_plate(w, d) and d.target != "":
+		var o = w.s.heroes.get(d.target)
+		if o == null or o.state != "up" or o.at.distance_to(h.at) > w.numbers.walk.reach + 0.8:
+			h.doing = {}
+			return
+		d.at = o.at
 	d.done += dt
 	if d.how == "search":
 		h.begun = d.target
@@ -541,13 +813,28 @@ static func work(w, h: Dictionary, dt: float) -> void:
 	_finish(w, h, d)
 	if d.get("then") is Vector2 and h.want.is_empty():
 		h.want = {"kind": "go", "at": d.then, "run": d.get("then_run", false) == true}
-	if h.spots.has(d.target):
+	if h.spots.has(d.target) and w.s.spots[d.target].kind != "boot":
 		h.spots[d.target] = is_empty_for(w, h, w.s.spots[d.target])
+
+
+## A plate goes in, their own or a friend's. A battery is fitted into a car, too, which is rules/town.gd's work.
+static func _is_plate(w, d: Dictionary) -> bool:
+	return d.how == "fit" and (d.target == "" or w.s.heroes.has(d.target))
 
 
 static func _finish(w, h: Dictionary, d: Dictionary) -> void:
 	var c: Dictionary = w.numbers.care
 	match d.how:
+		"pack_out", "pack_in":
+			w.pack.moved(w, h, d)
+		"draw":
+			_drawn(w, h, d)
+		"from_pack":
+			w.pack.offer(w, h, d.target)
+		"boot":
+			w.boots.opened(w, h, d.target)
+		"fit" when _is_plate(w, d):
+			w.vest.fitted(w, h, h if d.target == "" else w.s.heroes[d.target])
 		"bandage":
 			if has(h, "dressing") > 0:
 				spend(h, "dressing", 1)
@@ -557,6 +844,9 @@ static func _finish(w, h: Dictionary, d: Dictionary) -> void:
 			if has(h, "tin") > 0:
 				spend(h, "tin", 1)
 				h.health = minf(w.hero.most(w, h), h.health + c.tin)
+				for g in w.guests:
+					if g.has_method("ate"):
+						g.ate(h)
 		"stim":
 			if has(h, "stim") > 0:
 				spend(h, "stim", 1)
@@ -572,6 +862,13 @@ static func _finish(w, h: Dictionary, d: Dictionary) -> void:
 		"take", "fetch":
 			var t = w.s.things.get(d.target)
 			if t == null:
+				w.tell(h.id, {"kind": "no", "text": "It is gone"})
+				return
+			if w.pack.places_of(w, t.thing) > 0:
+				w.pack.wear(w, h, d.target)
+				return
+			if t.has("plates"):
+				w.vest.wear(w, h, d.target)
 				return
 			w.s.things.erase(d.target)
 			h.things.erase(d.target)
@@ -617,7 +914,11 @@ static func _at_spot(w, h: Dictionary, x: Dictionary, how: String) -> void:
 			x.portions -= 1
 			x.took[h.id] = 1
 			for t in x.holds + x.get("by_level", {}).get(w.level, []):
-				_found(w, h, t.thing, int(t.count))
+				if is_gun(w, t.thing) and x.get("in_hand", false):
+					if not has_gun(w, h):
+						arm(w, h, t.thing)
+				else:
+					_found(w, h, t.thing, int(t.count))
 			if x.holds.is_empty():
 				w.tell(h.id, {"kind": "no", "text": "Empty"})
 			w.course.did(w, x.id, h)
@@ -655,11 +956,13 @@ static func _offer(w, h: Dictionary, x: Dictionary) -> void:
 	if names.is_empty():
 		h.choice = {}
 		return
-	h.choice = {"id": x.id, "text": w.words.get("choices", {}).get(x.id, x.label), "answers": names, "things": which}
+	h.choice = {"id": x.id, "text": w.words.get("choices", {}).get(x.id, x.label), "answers": names, "things": which, "takes": int(x.choose) - int(x.took[h.id]) if x.took.has(h.id) else 0}		# so many more, once one is taken
 
 
 static func choose(w, h: Dictionary, id: String, n: int) -> String:
 	if not h.choice.is_empty() and h.choice.id == id:
+		if h.choice.has("pack"):
+			return w.pack.chosen(w, h, n)
 		if n < 0 or n >= h.choice.things.size():
 			return "Which one?"
 		var x: Dictionary = w.s.spots[id]

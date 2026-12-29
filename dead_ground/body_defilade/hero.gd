@@ -47,6 +47,8 @@ func tick(m, _dt: float) -> void:
 		_lay(m, s)
 	if not s.downed:
 		s.hp = m._hp
+		if s.limp_leg >= 0:              # the game lets whoever got up limp for a while. How fast he is say our rules
+			s.heal_wound_limp()
 
 
 func frame(m, _dt: float) -> void:
@@ -64,8 +66,20 @@ func hand(m, weapon: String) -> void:
 		m.body_of().set_weapon_hidden(not weapon.begins_with("pistol"))
 
 
-func end(m) -> void:
+func dress(_m) -> void:
+	pass
+
+
+func keep_dressed(_m, _dt: float) -> void:
+	pass
+
+
+func undress(m) -> void:
 	if m.names.can("looks"):
 		m.body_of().set_weapon_hidden(false)
+
+
+func end(m) -> void:
+	undress(m)
 	m._get_up(m.body_of())
 	m.names.script("modes/sandbox_test.gd").set_guard(m.body_of(), false)

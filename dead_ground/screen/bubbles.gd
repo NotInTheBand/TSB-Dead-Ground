@@ -3,10 +3,10 @@ extends Control
 ## Whoever can't be seen is shown roughly where they were heard, with a broken edge.
 
 const MOST := 6  ## at once
-const TEXT := Color("e9e7dc")
-const QUIET := Color("b4b9ae")
-const PLATE := Color("171c1be6")
-const EDGE := Color("59605a")
+const TEXT := Color("f2ede1")
+const QUIET := Color("cfcbbc")
+const PLATE := Color("2b2d27ec")
+const EDGE := Color("5d6055")
 const MINE := Color("e7be7c")  ## edge of what one's own men say
 
 ## Where somebody's head is on the screen: Callable(id) -> {at: Vector2, seen: bool, mine: bool}, or {} if nobody would hear it.
@@ -39,8 +39,8 @@ func _draw() -> void:
 	if not where.is_valid():
 		return
 	var font := get_theme_default_font()
-	var big := roundi(17 * larger)
-	var little := roundi(14 * larger)
+	var big := roundi(20 * larger)
+	var little := roundi(18 * larger)
 	var taken: Array[Rect2] = []
 	for line in lines:
 		var head: Dictionary = where.call(line.who)

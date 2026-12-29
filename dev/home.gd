@@ -34,18 +34,18 @@ func _go() -> void:
 	await _keep("begin")
 	await _walk(Vector2(-1, 2))
 	await _keep("signs")
-	crew.jobs.found(1100)
+	crew.jobs.earn(1100)
 	await _walk(crew.world.place("counter"))
 	yard.wish({"do": "use", "target": "crew", "how": "counter"})
 	await _pass(0.4)
-	_ok("the counter is there", yard.plates.counter.visible)
-	await _press("pick_timur")
-	await _press("pick_kostya")
+	_ok("the counter is there", yard.screen.hire.p.visible)
+	await _press("man.timur")
+	await _press("man.kostya")
 	await _keep("counter")
-	_ok("a click on it is no order to walk", yard._over_plate(yard.plates.counter.get_global_rect().get_center()))
-	await _press("buy")
+	_ok("a click on it is no order to walk", yard._over_plate((yard.screen.hire.p.spots["man.zakhar"] as Rect2).get_center()))
+	await _press("go")
 	await _pass(0.5)
-	_ok("two men, and it has closed", w.view("p1").me.get("men", []).size() == 2 and not yard.plates.counter.visible)
+	_ok("two men, and it has closed", w.view("p1").me.get("men", []).size() == 2 and not yard.screen.hire.p.visible)
 	await _walk(Vector2(16, 6))
 	await _pass(4.0)
 	yard.screen.press_own("timur")
@@ -84,10 +84,8 @@ func _walk(to: Vector2) -> void:
 
 
 func _press(what: String) -> void:
-	var b = yard.plates.counter.find_child(what, true, false)
-	_ok("button " + what, b != null and not b.disabled)
-	if b != null:
-		b.pressed.emit()
+	_ok("button " + what, yard.screen.hire.p.spots.has(what))
+	yard.screen.hire._pressed(what, MOUSE_BUTTON_LEFT)
 	await _pass(0.2)
 
 

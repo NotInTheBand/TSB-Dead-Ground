@@ -1,0 +1,418 @@
+{
+	"format": 1,
+	"version": "0.1",
+	"difficulty": {
+		"easy": {},
+		"hard": {},
+		"says": {
+			"easy": "They notice you late, and you get up again. Begin here if you are new.",
+			"normal": "They come faster and hurt more. A mistake costs you something.",
+			"hard": "Your person does only what you say, and every noise counts."
+		}
+	},
+	"title": "@cooper.title",
+	"about": "@cooper.about",
+	"minutes": 25,
+	"tried_with": [],
+	"needs": [],
+	"note": "The Yard's Cooper Street in Defilade. The land is empty but for a wood, because every house, wall, lamp, car and person is Dead Ground's own. Easy, Normal and Hard are Dead Ground's levels, so they change nothing in the game's own men. Written by dev/make_cooper_street.py.",
+	"map": {
+		"code": "W3-0C7T-R0H0W2-F-3PWJI",
+		"game": "0.1.261",
+		"country": {
+			"towns": {},
+			"roads": {},
+			"rivers": {},
+			"plateaus": {},
+			"hills": {},
+			"fields": {},
+			"lakes": {},
+			"woods": {
+				"west": {
+					"outline": [
+						[
+							-150,
+							-224
+						],
+						[
+							-60,
+							-224
+						],
+						[
+							-60,
+							222
+						],
+						[
+							-150,
+							222
+						]
+					],
+					"density": 60
+				},
+				"east": {
+					"outline": [
+						[
+							60,
+							-224
+						],
+						[
+							150,
+							-224
+						],
+						[
+							150,
+							222
+						],
+						[
+							60,
+							222
+						]
+					],
+					"density": 60
+				},
+				"north": {
+					"outline": [
+						[
+							-60,
+							-224
+						],
+						[
+							60,
+							-224
+						],
+						[
+							60,
+							-134
+						],
+						[
+							-60,
+							-134
+						]
+					],
+					"density": 60
+				},
+				"south": {
+					"outline": [
+						[
+							-60,
+							132
+						],
+						[
+							60,
+							132
+						],
+						[
+							60,
+							222
+						],
+						[
+							-60,
+							222
+						]
+					],
+					"density": 60
+				}
+			},
+			"starts": {
+				"west": {
+					"side": "west",
+					"at": [
+						-420,
+						0
+					]
+				},
+				"east": {
+					"side": "east",
+					"at": [
+						420,
+						0
+					]
+				}
+			}
+		}
+	},
+	"sides": {
+		"west": {
+			"led_by": "players"
+		},
+		"east": {
+			"led_by": "story"
+		}
+	},
+	"seats": {
+		"medic": {
+			"side": "west",
+			"name": "@friends.medic"
+		},
+		"driver": {
+			"side": "west",
+			"name": "@friends.driver"
+		},
+		"scout": {
+			"side": "west",
+			"name": "@friends.scout"
+		},
+		"signaller": {
+			"side": "west",
+			"name": "@friends.signaller"
+		}
+	},
+	"places": {
+		"street": {
+			"at": [
+				0,
+				-98
+			],
+			"radius": 20
+		},
+		"start_medic": {
+			"at": [
+				0,
+				-111
+			],
+			"radius": 2
+		},
+		"start_driver": {
+			"at": [
+				-1.6,
+				-111.2
+			],
+			"radius": 2
+		},
+		"start_scout": {
+			"at": [
+				1.6,
+				-111.2
+			],
+			"radius": 2
+		},
+		"start_signaller": {
+			"at": [
+				3.2,
+				-111
+			],
+			"radius": 2
+		}
+	},
+	"groups": {
+		"hero_medic": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_medic",
+			"seat": "medic",
+			"owner": "player"
+		},
+		"hero_driver": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_driver",
+			"seat": "driver",
+			"owner": "player"
+		},
+		"hero_scout": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_scout",
+			"seat": "scout",
+			"owner": "player"
+		},
+		"hero_signaller": {
+			"side": "west",
+			"units": [
+				"rifles:1"
+			],
+			"at": "start_signaller",
+			"seat": "signaller",
+			"owner": "player"
+		}
+	},
+	"values": {
+		"dead_ground_done": {
+			"type": "switch",
+			"start": false
+		},
+		"dead_ground_runs": {
+			"type": "switch",
+			"start": false
+		},
+		"infected_down": {
+			"type": "number",
+			"start": 0
+		},
+		"times_down": {
+			"type": "number",
+			"start": 0
+		},
+		"shots_fired": {
+			"type": "number",
+			"start": 0
+		},
+		"took_pistol": {
+			"type": "switch",
+			"start": false
+		},
+		"said_her_name": {
+			"type": "switch",
+			"start": false
+		}
+	},
+	"ends_by": "events",
+	"wiped_out": "goes_on",
+	"events": {
+		"through": {
+			"when": {
+				"value": "dead_ground_done",
+				"equals": true
+			},
+			"do": [
+				{
+					"start": "through"
+				},
+				{
+					"finish": "through"
+				},
+				{
+					"start": "pistol"
+				},
+				{
+					"if": {
+						"value": "took_pistol"
+					},
+					"then": [
+						{
+							"finish": "pistol"
+						}
+					],
+					"else": [
+						{
+							"fail": "pistol"
+						}
+					]
+				},
+				{
+					"start": "on_your_feet"
+				},
+				{
+					"if": {
+						"value": "times_down",
+						"equals": 0
+					},
+					"then": [
+						{
+							"finish": "on_your_feet"
+						}
+					],
+					"else": [
+						{
+							"fail": "on_your_feet"
+						}
+					]
+				},
+				{
+					"if": {
+						"value": "said_her_name"
+					},
+					"then": [
+						{
+							"start": "her_name"
+						},
+						{
+							"finish": "her_name"
+						}
+					]
+				},
+				{
+					"end": "through"
+				}
+			]
+		},
+		"missing": {
+			"when": {
+				"all": [
+					{
+						"after": "0:05"
+					},
+					{
+						"value": "dead_ground_runs",
+						"equals": false
+					}
+				]
+			},
+			"do": [
+				{
+					"end": "lost",
+					"why": "@try.missing"
+				}
+			]
+		}
+	},
+	"with_mods": {
+		"dead_ground": {
+			"scene": "cooper_street",
+			"at": "street",
+			"heroes": {
+				"medic": "hero_medic",
+				"driver": "hero_driver",
+				"scout": "hero_scout",
+				"signaller": "hero_signaller"
+			},
+			"level": "chosen",
+			"roles": {
+				"medic": "medic",
+				"driver": "driver",
+				"scout": "scout",
+				"signaller": "signaller"
+			},
+			"models": true,
+			"homes": true,
+			"counts": {
+				"infected_down": "killed",
+				"times_down": "down",
+				"shots_fired": "shots",
+				"took_pistol": "course gun",
+				"said_her_name": "goal ilka"
+			}
+		}
+	},
+	"saved_as": "notes",
+	"goals": {
+		"through": {
+			"do": "story",
+			"waits": true,
+			"text": "@cooper.goal.through"
+		},
+		"pistol": {
+			"do": "story",
+			"waits": true,
+			"text": "@cooper.goal.pistol",
+			"optional": true
+		},
+		"on_your_feet": {
+			"do": "story",
+			"waits": true,
+			"text": "@cooper.goal.feet",
+			"optional": true
+		},
+		"her_name": {
+			"do": "story",
+			"waits": true,
+			"text": "@cooper.goal.name",
+			"optional": true
+		}
+	},
+	"endings": {
+		"through": {
+			"result": "won",
+			"title": "@cooper.done",
+			"text": "@cooper.told"
+		}
+	},
+	"losses": false,
+	"colours": "by_side"
+}
