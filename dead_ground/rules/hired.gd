@@ -292,9 +292,8 @@ func _look_about(man: String, now: Dictionary) -> void:
 	var hero := leader(man)
 	var look: float = w.look(man)
 	var seen := {}
-	for foe in w.foes_near(at, float(kind(man).sees)):
-		if w.sees(man, look, foe, float(kind(man).sees), float(kind(man).wide)) or w.sees(man, look, foe, EAR, 360.0):
-			seen[foe] = now.seen.get(foe, w.time)
+	for foe in w.foes_seen(man, look, float(kind(man).sees), float(kind(man).wide), EAR):
+		seen[foe] = now.seen.get(foe, w.time)
 	var new := seen.keys().filter(func(f): return not now.seen.has(f))
 	now.seen = seen
 	if new.is_empty() or hero == "" or not w.is_up(hero):
@@ -351,7 +350,7 @@ func _walk(man: String, now: Dictionary, dt: float) -> void:
 		_attack(man, now, dt)
 		return
 	# Whoever has one of them at his throat doesn't turn his back, unless he was just called away.
-	if w.time > float(now.get("goes_until", 0.0)) and now.seen.keys().any(func(f): return w.is_foe(f) and w.at(f).distance_to(at) < 2.2):
+	if w.time > float(now.get("goes_until", 0.0)) and w.is_one_within(now.seen, at, 2.2):
 		w.stop(man)
 		return
 	match now.order:
@@ -560,20 +559,7 @@ func _fight(man: String, now: Dictionary, dt: float) -> void:
 		if _butt(man, now, now.target, dt):		# once is enough to be sure
 			_stay(now, at)
 		return
-	var best_worth := -INF
-	for foe in now.seen:
-		if not w.is_foe(foe):
-			continue
-		var far := at.distance_to(w.at(foe))
-		# Whoever is close and coming counts most, then whoever is close to the player.
-		var worth := -far + (15.0 if w.is_after(foe) else 0.0)
-		if leader(man) != "" and w.at(foe).distance_to(w.at(leader(man))) < 6.0:
-			worth += 20.0
-		if foe == now.target:
-			worth += 200.0
-		if worth > best_worth:
-			best = foe
-			best_worth = worth
+	best = w.worst_foe(now.seen.keys(), at, leader(man), now.target)
 	if best == "":
 		if w.time < float(now.get("eyes_until", -1.0)):
 			w.turn(man, now.eyes, dt)

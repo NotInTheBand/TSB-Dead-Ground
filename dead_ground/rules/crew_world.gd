@@ -457,7 +457,67 @@ func is_after(id: String) -> bool:
 
 
 func foes_near(p: Vector2, reach: float) -> Array:
-	return w.s.infected.keys().filter(func(id): return is_foe(id) and w.s.infected[id].at.distance_squared_to(p) <= reach * reach)
+	var out := []
+	var most := reach * reach
+	for id in w.s.infected:
+		var i: Dictionary = w.s.infected[id]
+		if i.at.distance_squared_to(p) <= most and i.state != "dead" and i.state != "lying":
+			out.append(id)
+	return out
+
+
+## The same as `foes_near` and then `sees` for each, once for the eyes and once for the ears (all around, `ear` metres). With hundreds about,
+## asking one by one was the dearest thing that hired men did.
+func foes_seen(id: String, look_: float, reach: float, wide: float, ear: float) -> Array:
+	var out := []
+	var from := at(id)
+	var half := deg_to_rad(wide / 2.0)
+	var bright: float = w.numbers.night.men if w.light.is_night(w) else INF      # as in `is_light_enough`
+	for foe in w.s.infected:
+		var i: Dictionary = w.s.infected[foe]
+		var d: Vector2 = i.at - from
+		var far := d.length()
+		if far > reach or i.state == "dead" or i.state == "lying":
+			continue
+		if far > ear and far > 2.0 and absf(angle_difference(look_, d.angle())) > half:
+			continue
+		if (far < bright or w.light.is_lit(w, i.at)) and w.body.sees(from, from + d):
+			out.append(foe)
+	return out
+
+
+## Whether one of these is a foe and nearer than that.
+func is_one_within(ids: Dictionary, p: Vector2, reach: float) -> bool:
+	var all: Dictionary = w.s.infected
+	for id in ids:
+		var i = all.get(id)
+		if i != null and i.at.distance_to(p) < reach and i.state != "dead" and i.state != "lying":
+			return true
+	return false
+
+
+## Whom of these somebody at `from` shoots at: whoever is close and coming counts most, then whoever is close to the player he belongs to,
+## and before all whoever he was sent against. "": nobody.
+func worst_foe(ids: Array, from: Vector2, leader: String, target: String) -> String:
+	var best := ""
+	var best_worth := -INF
+	var all: Dictionary = w.s.infected
+	var by: Vector2 = at(leader) if leader != "" else Vector2.INF
+	for foe in ids:
+		var i = all.get(foe)
+		if i == null:
+			continue
+		var worth: float = -from.distance_to(i.at) + (200.0 if foe == target else 0.0)
+		if worth + 35.0 <= best_worth or i.state == "dead" or i.state == "lying":		# most are too far off to be it, whatever else they do
+			continue
+		if w.infected.is_awake(i):
+			worth += 15.0
+		if leader != "" and i.at.distance_to(by) < 6.0:
+			worth += 20.0
+		if worth > best_worth:
+			best = foe
+			best_worth = worth
+	return best
 
 
 func friends_near(p: Vector2, reach: float) -> Array:

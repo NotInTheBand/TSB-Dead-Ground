@@ -37,8 +37,8 @@ def run(name):
 # Opens the project once, so that the tests don't all do that at the same moment.
 subprocess.run([a.godot, "--headless", "--path", str(HERE), "--import"], capture_output=True, timeout=300)
 failed = []
-# What measures time runs alone at the end.
-alone = [n for n in names if n.split()[0] in {"speed", "people", "pages", "map"}]
+# What has a limit in milliseconds runs alone at the end, or the others beside it push it over.
+alone = [n for n in names if n.split()[0] in {"speed", "people", "pages", "map", "camps", "crew", "crowd", "gear", "large_map", "morale", "parked", "pointer", "screen"}]
 with concurrent.futures.ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as pool:
     results = list(pool.map(run, [n for n in names if n not in alone])) + [run(n) for n in alone]
 for name, bad, seconds, out in results:
