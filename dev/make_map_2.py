@@ -96,25 +96,33 @@ def net(roads, closed):
 
 # The way south, so that there is always something to go for: the base from the beginning, and before it the next piece of road. Whoever comes
 # to one by another way has the earlier ones behind them. Nothing is locked, and none of it has to be done. id, area, its middle, text.
-SOUTH = [("barrier", [320, 1560, 60, 40], [350, 1580], "South through the town, to the barrier at its edge"),
-    ("crossroads", [-45, 1735, 90, 70], [0, 1770], "On along the road, to the crossroads"),
-    ("river", [-60, 2125, 120, 60], [0, 2160], "Down to the river. Somebody shoots there"),
-    ("town", [-130, 2600, 260, 60], [0, 2630], "Over the bridge, to the next town"),
-    ("behind", [-130, 3180, 260, 80], [0, 3220], "Through the town and out at its southern end"),
-    ("depot", [20, 3740, 80, 60], [60, 3770], "South Depot. The gate opens for names")]
+GOALS = json.loads((HERE / "scenes" / "map_2.words.json").read_text(encoding="utf-8")).get("goals", {})
+SOUTH = [("barrier", [320, 1560, 60, 40], [350, 1580]), ("crossroads", [-45, 1735, 90, 70], [0, 1770]), ("river", [-60, 2125, 120, 60], [0, 2160]),
+    ("town", [-130, 2600, 260, 60], [0, 2630]), ("behind", [-130, 3180, 260, 80], [0, 3220]), ("depot", [20, 3740, 80, 60], [60, 3770])]
+# where everybody comes by on the way into Ostrel, on foot or by car: on Easy somebody gets up there (the Lead, 29 December 2026)
+FRIGHT = [320, 1438, 60, 16]
+LIE = [["fright_1", 336.0, 1480.0, 1, "coat_grey"], ["fright_2", 344.0, 1455.5, 1, "work_blue"], ["fright_3", 334.5, 1482.5, 1, "coat_brown"], ["fright_4", 341.5, 1481.5, 2, "coat_green"]]       # it takes them 12 s to get up. The second one comes from behind
+BARRIER = {"props": [{"id": "police_barrier", "kind": "barrier_up", "at": [347.7, 1588], "size": [5.9, 1.0], "height": 1.1, "turn": 0, "blocks": "none"},
+        {"id": "police_gabions_w", "kind": "gabions", "at": [341, 1588], "size": [4.4, 1.1], "height": 1.35, "turn": 0, "blocks": "walk"},
+        {"id": "police_gabions_e", "kind": "gabions", "at": [354.4, 1588], "size": [4.4, 1.1], "height": 1.35, "turn": 0, "blocks": "walk"},
+        {"id": "police_crates", "kind": "crates", "at": [342.2, 1585.2], "size": [1.6, 2.4], "height": 1.6, "turn": 1.571, "blocks": "both"},
+        {"id": "police_car", "kind": "small_car", "at": [355, 1583], "size": [1.7, 4.0], "height": 1.5, "turn": 0.3, "blocks": "both", "state": "damaged"}],
+    "spots": [{"id": "police_box", "kind": "search", "at": [342.2, 1583.6], "label": "Box at the barrier", "seconds": 3, "holds": [{"thing": "pistol_rounds", "count": 24}], "for_each": True}]}
 
 
 def south():
-    out = [{"id": "way_begin", "when": {"start": True}, "do": [{"goal": "way_depot", "text": SOUTH[-1][3], "at": SOUTH[-1][2]}]},
+    out = [{"id": "way_begin", "when": {"start": True}, "do": [{"goal": "way_depot", "at": SOUTH[-1][2]}]},
         {"id": "way_out", "when": {"flag": "echo.over"}, "do": [{"flag": "way_barrier"}]},
         # before Bondarnaya Street says it itself: from here one first has to find the gate of its yard, in the north
-        {"id": "way_street", "when": {"after": 0.5, "from": "way_out"}, "do": [{"goal": "street", "text": "Bondarnaya Street: through the yard and south to the post office", "at": [350, 1416], "by": [[350, 1209], [349.3, 1245]]}]},
-        {"id": "way_street_over", "when": {"flag": "street.over"}, "do": [{"goal_gone": "answer"}, {"goal_gone": "ilka"}]},
+        {"id": "way_street", "when": {"after": 0.5, "from": "way_out"}, "do": [{"goal": "street", "text": GOALS["way_street"], "at": [350, 1416], "by": [[350, 1209], [349.3, 1245]]}]},
+        {"id": "way_street_over", "when": {"flag": "street.over"}, "do": [{"goal_gone": "answer"}, {"goal_gone": "ilka"}, {"goal_says": "way_depot", "text": GOALS["way_depot_aska"]}]},
+        {"id": "way_fright", "when": {"enters": ["any", "way_fright"], "level": ["easy"]}, "do": [{"rise": e[0]} for e in LIE]},
+        {"id": "way_fright_comes", "when": {"after": 12.5, "from": "way_fright"}, "do": [{"walk_to": [e[0] for e in LIE], "to": [338, 1472], "heard": 75}]},
         {"id": "way_behind_post", "when": {"flag": "street.over", "before": "way_at_barrier"}, "do": [{"goal_gone": "way_barrier"},
-            {"goal": "way_barrier", "text": SOUTH[0][3], "at": SOUTH[0][2], "by": [[356, 1430], [350, 1444]]}]}]
-    for n, (i, _, at, text) in enumerate(SOUTH):
+            {"goal": "way_barrier", "at": SOUTH[0][2], "by": [[356, 1430], [350, 1444]]}]}]
+    for n, (i, _, at) in enumerate(SOUTH):
         after = [{"flag": f"way_{SOUTH[n + 1][0]}"}] if n + 1 < len(SOUTH) else []
-        if after: out.append({"id": f"way_to_{i}", "when": {"flag": f"way_{i}", "before": f"way_at_{i}"}, "do": [{"goal": f"way_{i}", "text": text, "at": at}]})
+        if after: out.append({"id": f"way_to_{i}", "when": {"flag": f"way_{i}", "before": f"way_at_{i}"}, "do": [{"goal_says": "way_depot", "text": GOALS["way_depot_last"]} if i == "depot" else {"goal": f"way_{i}", "at": at}]})
         out.append({"id": f"way_at_{i}", "when": {"enters": ["any", f"way_{i}"]}, "do": [{"goal_done": f"way_{i}"}] + [{"goal_gone": g} for g in ["street"] + [f"way_{e[0]}" for e in SOUTH[:n]]] + after})
     return out
 
@@ -162,7 +170,8 @@ def main():
         "ground": [{"kind": "grass", "rect": [x[0], z[0], x[1] - x[0], z[1] - z[0]]}] + pieces(roads + more, laid),
         "roads": net(roads + streets, [box(places[0])]),
         "town": {}, "cars": [{"id": "patrol", "kind": "estate", "at": [here[0] + 104, here[1] + 6], "facing": -1.571, "look": {"paint": "#59604a"}, "players": True, "engine": True}],
-        "places": {f"way_{i}": {"rect": q} for i, q, *_ in SOUTH}, "tide": {"budget": 0}, "course": south(), "infected": [], "people": [],
+        "places": {**{f"way_{i}": {"rect": q} for i, q, *_ in SOUTH}, "way_fright": {"rect": FRIGHT}}, **BARRIER, "tide": {"budget": 0}, "course": south(), "people": [],
+        "infected": [{"id": i, "kind": "stander", "at": [x, z], "facing": -1.571, "lying": True, "players": n, "look": {"clothes": c}} for i, x, z, n, c in LIE],
         "crowd": crowd(land, cities, [box(p) for p in places]),
         "roam": roam(land, x, [box(p) for p in places])}
     at = lambda p: min(out["roads"]["points"], key=lambda n: math.dist(out["roads"]["points"][n], p))

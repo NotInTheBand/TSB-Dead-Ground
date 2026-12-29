@@ -7,6 +7,7 @@ extends RefCounted
 const KIND := "town"
 const HEAR := ["engine"]         # too many for the players' news. They see and hear the car itself
 
+const WEAK := 25.0           # of 100: whoever gets in hears that the car won't last long
 var Shape
 var people
 var traffic
@@ -103,6 +104,7 @@ func tick(w, dt: float) -> void:
 	if dwellers:
 		dwellers.tick()
 	people.tick(dt)
+	traffic.soft = w.lv("car")
 	traffic.tick(dt)
 	_break_through()
 	_ride()
@@ -546,6 +548,8 @@ func _ride() -> void:
 				_w.tell(id, {"kind": "no", "text": no})
 				continue
 			h["car"] = c.id
+			if c.health < WEAK:
+				_w.tell(id, {"kind": "no", "text": "This car won't last long. %d of 100 left" % ceili(c.health)})
 			_w.boots.rides(_w, c.id)
 			if _w.body.has_method("seat"):
 				_w.body.seat(id, c.id, c.at)

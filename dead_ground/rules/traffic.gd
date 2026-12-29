@@ -74,6 +74,7 @@ const EVERY := 3                       # each car thinks in every third tick
 const NEARBY := 120.0                  # metres. An order to a place so near means the street it lies in
 const FAR := 180.0                     # metres. So far from every player a car thinks half as often
 
+var soft := 1.0             # how much an infected that is run into harms a car (lv "car")
 var cars := {}                         # id -> Car
 var all: Array[Car] = []
 var roads                              # rules/roads
@@ -1349,7 +1350,7 @@ func _strike(c: Car, id: String, v: float, at: Vector2, infected: bool) -> void:
 		if c.driver != "" and not c.hero:
 			_people.fright(c.driver, _d.struck_seen, at)
 	c.slow_until = _time + 0.5
-	hit(c.id, v * _d.body_hurt)
+	hit(c.id, v * _d.body_hurt * (soft if infected else 1.0))
 
 
 func _look_after(c: Car, dt: float) -> void:

@@ -1,5 +1,16 @@
 {
  "talks": {},
+ "goals": {
+  "way_depot": "Get to South Depot. The base. All the way down the road.",
+  "way_street": "The post office radio. Bondarnaya Street. Through the yard, then south.",
+  "way_barrier": "South, out of Ostrel. The police barrier, where the houses end.",
+  "way_crossroads": "On to the crossroads. There's a light.",
+  "way_river": "Down to the river. There's only the one bridge.",
+  "way_town": "Over the bridge. The next town is called Studyonsk.",
+  "way_behind": "Through Studyonsk. Down the avenue, or around it.",
+  "way_depot_last": "The gate of South Depot. Lights ahead. Somebody is there.",
+  "way_depot_aska": "Get to South Depot. The gate opens for names."
+ },
  "looked_at": {
   "tale_polinas_flat": "Two names, two rows of pencil marks. Polina stopped growing first. On the table: \"I've gone to the bus stop to meet you.\"",
   "tale_boots": "Thirty-one pairs of boots, side by side. Behind the door it is quiet.",
