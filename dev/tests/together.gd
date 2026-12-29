@@ -319,6 +319,8 @@ func _hears_only() -> void:
 	var looks := 0
 	var exact := 0
 	var heard := 0
+	var unread := 0
+	var given := {}			# every view that the host sent, by its number
 	g.w.doors.swing(g.w, "yard_gate", true, "p1")
 	for k in 1800:
 		for n in 2:
@@ -340,13 +342,16 @@ func _hears_only() -> void:
 		for o in g.w.s.heroes.values() + g.w.s.infected.values():
 			before[o.id] = o.id != "p2" and (me.seen.has(o.id) or g.w.sight.is_in_sight(g.w, me, o.at))
 		g.step()
+		given.merge(g.host.seats[1].sent)
 		for b: PackedByteArray in got:
 			var kind := char(b[0])
 			if not kind in ["v", "e"]:
 				continue
 			looks += 1
 			var from := 2 if kind == "e" else 10
-			var v = wire.read(b, from) if kind == "e" or b.decode_u32(6) == 0 else _bare_change(wire, b, from)
+			var v = wire.read(b, from) if kind == "e" or b.decode_u32(6) == 0 else _bare_change(wire, b, from, given.get(b.decode_u32(6)))
+			if v == null:
+				unread += 1
 			var text := JSON.stringify(v)
 			if text.contains("\"off\"") and text.contains("typed"):
 				heard += 1
@@ -358,36 +363,51 @@ func _hears_only() -> void:
 				if o.id != "p2" and not before.get(o.id, false) and not me.seen.has(o.id) and not g.w.sight.is_in_sight(g.w, me, o.at) and me.at.distance_to(o.at) > 1.0 and text.contains(JSON.stringify(g.w.plain(o.at))):
 					exact += 1
 					print("      SEED=", rng.seed, " told: ", o.id, " ", o.at, " ", kind, " ", text.left(600))
+	kit.ok("every one of %d packets can be read (%d not)" % [looks, unread], unread == 0)
 	kit.ok("%d packets: no exact place of anybody out of sight (%d)" % [looks, exact], looks > 500 and exact == 0)
 	kit.ok("but words from there are heard (%d)" % heard, heard > 0)
 
 
-## The difference as a table, without what it belongs to: only for looking inside.
-func _bare_change(wire, b: PackedByteArray, from: int):
+## The difference as a table, without what it belongs to: only for looking inside. `old` is the view it was made against: names,
+## lists and steps in the bytes can only be read beside it. null if that doesn't come out even.
+func _bare_change(wire, b: PackedByteArray, from: int, old):
 	wire._open(b, from)
-	return _loose(wire)
+	var out = _loose(wire, old)
+	return null if wire.bad or wire._p != b.size() else out
 
 
-func _loose(wire):
+func _loose(wire, old):
 	var what: int = wire._byte()
 	if what == wire.GONE:
 		return "gone"
+	if what == wire.STEP:
+		wire._p -= 1
+		return wire._take_change(old, 0)
 	if what != wire.DIG:
 		return wire._of(what, 0)
-	# whether a list or a table was changed isn't in the bytes: here only orders, bag and friends are lists
 	var out := {}
-	for i in wire._many():
-		var k: String = wire._take_key()
-		out[k] = _loose_list(wire) if k in ["orders", "bag", "friends", "goals", "verbs", "at"] and wire._b[wire._p] == wire.DIG else _loose(wire)
-	return out
-
-
-func _loose_list(wire):
-	wire._byte()
-	var out := {}
-	for i in wire._many():
-		var k: int = wire._take_number()
-		out[k] = _loose(wire)
+	if old is Array:
+		for i in wire._many():
+			var k: int = wire._take_number()
+			if wire.bad or k >= old.size():
+				wire.bad = true
+				return null
+			out[k] = _loose(wire, old[k])
+		return out
+	if not old is Dictionary:
+		wire.bad = true
+		return null
+	var many: int = wire._many()
+	var there: Array = wire._names_in(old) if many > 0 else []
+	for i in many:
+		var k: String = wire._take_key(there)
+		var beside = old.get(k)
+		if not wire.bad and wire._p < wire._b.size() and wire._b[wire._p] == wire.LIKE:
+			wire._p += 1
+			beside = old.get(wire._take_key(there))
+		if wire.bad:
+			return null
+		out[k] = _loose(wire, beside)
 	return out
 
 
